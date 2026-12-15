@@ -226,6 +226,40 @@ export class Game {
     progress(1, 'Ready');
   }
 
+  // The places the title's "Choose a place" offers, in the order of the story; only those built.
+  places() {
+    const all = [
+      { zone: 'town', label: 'The square' },
+      { zone: 'greatHall', label: 'The Great Hall' },
+      { zone: 'kursaal', label: 'The Kursaal' },
+      { zone: 'deep.opera', label: 'The drowned city: the Opera' },
+      { zone: 'deep.cabaret', label: 'The drowned city: the Cabaret' },
+    ];
+    const has = (n) => this.world.zones.has(n) || !!(this.deep && this.deep.streamer.entries.has(n));
+    return all.filter((p) => has(p.zone));
+  }
+
+  // Put the player at a place's start: the zone's start spawn, else its 'arrival' (or first)
+  // bookmark. A district of the Deep is built first and its neighbours settled, as if swum to.
+  goTo(name) {
+    let z = this.world.zones.get(name);
+    if (!z && this.deep && this.deep.streamer.entries.has(name)) { this.deep.load(name); z = this.world.zones.get(name); }
+    if (!z) return false;
+    const s = z.spawns && z.spawns.start;
+    const m = z.marks && (z.marks.arrival || Object.values(z.marks)[0]);
+    let pos, yaw = 0;
+    if (s) { pos = s.pos; yaw = s.yaw || 0; } else if (m) {
+      pos = [m.pos[0], m.pos[1] - 1.5, m.pos[2]];   // a bookmark is where the eyes are
+      yaw = Math.atan2(m.pos[0] - m.look[0], m.pos[2] - m.look[2]);
+    } else return false;
+    if (this.deep && name.startsWith('deep.')) this.deep.settle(pos[0], pos[1], pos[2]);
+    this.world.setCurrent(name);
+    if (this.world.refreshColliders) this.world.refreshColliders();
+    this.freeCam = false;
+    this.player.teleport(pos, yaw, 0);
+    return true;
+  }
+
   // Share of the screen's pixels really drawn: the quality's own scale, times what automatic
   // resolution (dynres.js) takes off while frames run long. Shown by the frame-rate meter.
   renderScale() { return this.Q.scale * (this.dynres ? this.dynres.scale : 1); }
@@ -338,11 +372,7 @@ async function boot() {
     // Start in the drowned city: add #deep (or ?start=deep) to the address. Until the story's
     // breach in the Kursaal pit leads down there, this is the way in.
     if (!TEST && (location.hash === '#deep' || params.get('start') === 'deep')) {
-      try {
-        const m = dbg._zone('deep.opera').marks.arrival;
-        dbg.mark('deep.opera', 'arrival'); game.freeCam = false;
-        game.player.teleport([m.pos[0], m.pos[1] - 1.5, m.pos[2]], Math.atan2(m.pos[0] - m.look[0], m.pos[2] - m.look[2]), 0);
-      } catch (e) { console.warn('deep start failed', e); }
+      try { game.goTo('deep.opera'); } catch (e) { console.warn('deep start failed', e); }
     }
     if (!TEST) { game.run(); game.ui.showTitle(); } else game.render();
     bootEl.classList.add('done');

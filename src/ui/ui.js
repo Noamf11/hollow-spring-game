@@ -69,8 +69,9 @@ export class UI {
     this.screens = {
       title: this._buildTitle(), pause: this._buildPause(),
       settings: this._buildSettings(), controls: this._buildControls(), newGame: this._buildConfirm(),
+      places: this._buildPlaces(),
     };
-    this.panelLayer = h('div', { class: 'hs-layer' }, this.screens.settings, this.screens.controls, this.screens.newGame);
+    this.panelLayer = h('div', { class: 'hs-layer' }, this.screens.settings, this.screens.controls, this.screens.newGame, this.screens.places);
     // a click in the shade around a panel closes it, as Back would
     this.panelLayer.addEventListener('click', (e) => { if (e.target === this.panelLayer) this.back(); });
     this.root.append(this.veilEl, this.hud.el, this.screens.title, this.screens.pause, this.panelLayer);
@@ -249,7 +250,7 @@ export class UI {
       this.game.events.emit('menu', { open: this.stack.length > 0, screen: this.screen });
     }
   }
-  open(name) { if (name === 'settings') this._syncSettings(); this.setStack([...this.stack.filter((s) => s !== name), name]); }
+  open(name) { if (name === 'settings') this._syncSettings(); if (name === 'places') this._fillPlaces(); this.setStack([...this.stack.filter((s) => s !== name), name]); }
   back() {
     if (this.screen === 'settings' && this._pendingQuality) this._discardQuality();
     if (this.stack.length > 1) this.setStack(this.stack.slice(0, -1));
@@ -310,8 +311,30 @@ export class UI {
         h('h1', { class: 'hs-name', 'data-box': '' }, 'Hollow Spring'),
         h('p', { class: 'hs-sub', 'data-box': '' }, 'The baths closed long ago. The light still comes in.'),
         this._menu([this.beginBtn,
+          this._btn('Choose a place', () => { this._sound(); this.open('places'); }),
           this._btn('Settings', () => { this._sound(); this.open('settings'); }),
           this._btn('Controls', () => { this._sound(); this.open('controls'); })])));
+  }
+
+  // "Choose a place": start anywhere that is built (game.places() lists them). The list is made
+  // when the panel opens, because places appear as zones are added (the Deep's districts too).
+  _buildPlaces() {
+    this.placesList = h('div', { class: 'hs-clist hs-places' });
+    return h('section', { class: 'hs-panel hs-controls', role: 'dialog', 'aria-label': 'Choose a place' },
+      h('div', { class: 'hs-orn', 'aria-hidden': 'true' }),
+      h('h2', { class: 'hs-heading small', 'data-box': '' }, 'Choose a place'),
+      this.placesList,
+      h('div', { class: 'hs-foot' }, this._btn('Back', () => { this._sound(); this.back(); })));
+  }
+
+  _fillPlaces() {
+    const list = this.game.places ? this.game.places() : [];
+    this.placesList.replaceChildren(this._menu(list.map((p, i) => this._btn(p.label, () => {
+      // a direct click handler, like Begin: begin() asks for pointer lock and starts the sound
+      this.game.goTo(p.zone);
+      this.setStack(['title']);
+      this.begin();
+    }, i === 0 ? { 'data-default': '' } : {}))));
   }
 
   _buildPause() {

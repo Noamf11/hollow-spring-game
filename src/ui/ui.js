@@ -230,6 +230,7 @@ export class UI {
     if (h.t < HAND_DIP) return h.from + (1 - h.from) * smoothstep(0, HAND_DIP, h.t);
     if (!h.swapped) {
       h.swapped = true;
+      if (this.place && g.goTo) { g.goTo(this.place); this.place = null; }   // a place chosen on the title
       if (g.player) g.player.enabled = true;
       if (g.camera && g.settings) { g.camera.fov = g.settings.fov; g.camera.updateProjectionMatrix(); }
       if (g.post) g.post.snapAdapt = true;
@@ -311,9 +312,9 @@ export class UI {
         h('h1', { class: 'hs-name', 'data-box': '' }, 'Hollow Spring'),
         h('p', { class: 'hs-sub', 'data-box': '' }, 'The baths closed long ago. The light still comes in.'),
         this._menu([this.beginBtn,
-          this._btn('Choose a place', () => { this._sound(); this.open('places'); }),
           this._btn('Settings', () => { this._sound(); this.open('settings'); }),
-          this._btn('Controls', () => { this._sound(); this.open('controls'); })])));
+          this._btn('Controls', () => { this._sound(); this.open('controls'); }),
+          this._btn('Choose a place', () => { this._sound(); this.open('places'); })])));
   }
 
   // "Choose a place": start anywhere that is built (game.places() lists them). The list is made
@@ -331,7 +332,9 @@ export class UI {
     const list = this.game.places ? this.game.places() : [];
     this.placesList.replaceChildren(this._menu(list.map((p, i) => this._btn(p.label, () => {
       // a direct click handler, like Begin: begin() asks for pointer lock and starts the sound
-      this.game.goTo(p.zone);
+      // goTo now (the title's picture) and again at the cut to the player's eyes, because the
+      // drifting title camera keeps the zone of its bookmarks current until then.
+      this.game.goTo(p.zone); this.place = p.zone;
       this.setStack(['title']);
       this.begin();
     }, i === 0 ? { 'data-default': '' } : {}))));

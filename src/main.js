@@ -372,7 +372,7 @@ async function boot() {
     // Start in the drowned city: add #deep (or ?start=deep) to the address. Until the story's
     // breach in the Kursaal pit leads down there, this is the way in.
     if (!TEST && (location.hash === '#deep' || params.get('start') === 'deep')) {
-      try { game.goTo('deep.opera'); } catch (e) { console.warn('deep start failed', e); }
+      try { game.goTo('deep.opera'); game.ui.place = 'deep.opera'; } catch (e) { console.warn('deep start failed', e); }
     }
     if (!TEST) { game.run(); game.ui.showTitle(); } else game.render();
     bootEl.classList.add('done');

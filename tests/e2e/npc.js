@@ -23,7 +23,7 @@ fs.mkdirSync(shotDir, { recursive: true });
 
 const server = spawn(process.execPath, [path.join(root, 'tools/serve.js'), String(port)], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 400));
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });
+const browser = await chromium.launch({ args: ['--use-gl=angle', (process.env.HS_ANGLE || '--use-angle=swiftshader'), '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });
 const page = await browser.newPage({ viewport: { width: W, height: H } });
 // a clean save for this run only (the reload later must find what this run saved)
 await page.addInitScript(() => { try { if (!sessionStorage.getItem('npcTest')) { localStorage.clear(); sessionStorage.setItem('npcTest', '1'); } } catch (e) { /* no storage */ } });

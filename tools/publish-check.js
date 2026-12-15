@@ -62,7 +62,7 @@ for (const f of files) {
 const server = spawn(process.execPath, [path.join(root, 'tools/serve.js'), String(port), stage], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 400));
 const { chromium } = require('playwright');
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });
+const browser = await chromium.launch({ args: ['--use-gl=angle', (process.env.HS_ANGLE || '--use-angle=swiftshader'), '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });
 const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
 const origin = `http://127.0.0.1:${port}`;
 const logs = [];

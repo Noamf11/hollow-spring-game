@@ -50,7 +50,7 @@ await new Promise((r) => setTimeout(r, 400));
 // live game, and while the mouse is locked the headless shell slows to about one frame a second
 // and grows by about 26 MB a frame until the machine kills it. Full Chromium runs the same play
 // steadily (about 570 MB), as a player's browser does.
-const browser = await chromium.launch({ channel: 'chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });
+const browser = await chromium.launch({ channel: 'chromium', args: ['--use-gl=angle', (process.env.HS_ANGLE || '--use-angle=swiftshader'), '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });
 const logs = [];
 const watch = (page) => {
   page.on('console', (m) => { const t = m.text(); if (!/GPU stall|GL Driver Message/.test(t) && (m.type() === 'error' || m.type() === 'warning')) logs.push(`[${m.type()}] ${t}`); });

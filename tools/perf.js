@@ -194,7 +194,7 @@ const finish = async (code) => { try { if (browser) await browser.close(); } cat
 process.on('SIGINT', () => finish(130));
 await new Promise((r) => setTimeout(r, 400));
 
-browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });
+browser = await chromium.launch({ args: ['--use-gl=angle', (process.env.HS_ANGLE || '--use-angle=swiftshader'), '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });
 const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: DPR });
 const page = await ctx.newPage();
 await page.addInitScript(glHooks);

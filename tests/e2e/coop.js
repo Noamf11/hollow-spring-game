@@ -24,7 +24,7 @@ const room = 'fake.e2e' + Math.random().toString(36).slice(2, 8);
 
 const server = spawn(process.execPath, [path.join(root, 'tools/serve.js'), String(port)], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 400));
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });
+const browser = await chromium.launch({ args: ['--use-gl=angle', (process.env.HS_ANGLE || '--use-angle=swiftshader'), '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });
 // one context: the pages share storage and BroadcastChannel, like tabs of one browser
 const context = await browser.newContext({ viewport: { width: W, height: H } });
 const logs = [];

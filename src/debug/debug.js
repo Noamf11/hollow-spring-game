@@ -17,11 +17,18 @@ export function installDebug(game) {
     shot(type = 'image/png', q) { game.render(); return game.canvas.toDataURL(type, q); },
     // Put the camera at a named bookmark of a zone (see b.marks in the zone files).
     mark(zoneName, markName) {
-      const z = game.world.zones.get(zoneName); if (!z) throw new Error('no zone ' + zoneName);
+      const z = api._zone(zoneName); if (!z) throw new Error('no zone ' + zoneName);
       const m = z.marks[markName]; if (!m) throw new Error('no mark ' + markName);
       game.world.setCurrent(zoneName);
       api.look(m.pos, m.look, m.fov); game.post.snapAdapt = true;
+      // [deep] a district's neighbours, built and dropped as if the player had swum there
+      if (game.deep && z.deep) { game.deep.settle(m.pos[0], m.pos[1], m.pos[2]); game.world.setCurrent(zoneName); game.world.refreshColliders(); }
       return Object.keys(z.marks);
+    },
+    // A zone by name; a district of the Deep is built first if it is not there yet.
+    _zone(name) {
+      if (!game.world.zones.has(name) && game.deep && game.deep.streamer.entries.has(name)) game.deep.load(name);
+      return game.world.zones.get(name);
     },
     look(pos, target, fov) {
       game.freeCam = true;
@@ -83,7 +90,7 @@ export function installDebug(game) {
       api._probeGroup.visible = on;
       return api._probeGroup.children.length;
     },
-    marks(zoneName) { return Object.keys(game.world.zones.get(zoneName).marks); },
+    marks(zoneName) { return Object.keys(api._zone(zoneName).marks); },
     // [talk] The dialogue engine (src/game/dialogue.js): who is here, the talk going on, echoes.
     get dialogue() { return game.talk ? game.talk.engine : null; },
     // Townsfolk, lines and echoes added at run time (the format of src/game/dialogue/index.js);

@@ -17,6 +17,7 @@ import { EnvProbe } from './engine/envprobe.js';
 import { warmUp } from './engine/warmup.js';
 import { World } from './world/world.js';
 import { buildGreatHall } from './world/zones/greatHall.js';
+import { Deep } from './world/zones/deep.js';   // [deep] the drowned city under the Kursaal, streamed
 import { installDebug } from './debug/debug.js';
 import { Water } from './engine/water.js';
 import { Dust } from './engine/dust.js';
@@ -134,6 +135,7 @@ export class Game {
     this.motion = new Motion(this);      // cloth and hanging things (moved in the zone's wind)
     this.motion.addZone(hall);
     this.world.setCurrent('greatHall');
+    this.deep = new Deep(this);          // [deep] builds nothing until the player goes down
 
     // The baked light (assets/lightmaps/<zone>/), if it was baked for this exact geometry.
     // Loaded before anything is drawn: it decides which light the shaders are built with.
@@ -247,6 +249,7 @@ export class Game {
       this.water.update(dt);
       this.lamps.update(dt);
       this.env.update(dt, this.camera.position, this.time);
+      if (this.deep) this.deep.update(dt);   // [deep] after env: down there it puts the daylight out
       this.lightmaps.update();          // how strong the baked sun, sky and lamp light is right now
       this.gi.update();
     }

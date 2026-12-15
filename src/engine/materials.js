@@ -381,6 +381,16 @@ export function createMaterials(tex) {
 
   // Clear window glass: mostly see-through, a little reflective.
   // Old window glass: see-through, but filmed with grime, streaks and moss (the map's alpha).
+  // The Deep (src/world/zones/deep.*.js): rock and silt, drowned plush, painted canvas (tinted per
+  // piece: each flat its own faded scene), the frozen people (coloured per part), and bulbs that
+  // still glow with no real light of their own (the lamps' pool of lights does the lighting).
+  std('silt', tex.concrete, { color: 0x4d4a3e, roughness: 1, macro: 0.9 });
+  std('velvet', null, { color: 0x5c1218, roughness: 0.95 });
+  std('canvas', tex.plaster, { color: 0xffffff, roughness: 0.95, vertexColors: true, macro: 0.5 });
+  std('figure', null, { color: 0xffffff, roughness: 0.8, vertexColors: true });
+  M.bulb = patchStandard(new THREE.MeshStandardMaterial({ color: 0xfff1d0, roughness: 0.3, emissive: 0xffb45e, emissiveIntensity: 2.5 }));
+  M.bulb.name = 'bulb'; M.bulb.userData.lightmap = false;
+
   M.glass = patchStandard(new THREE.MeshStandardMaterial({
     color: 0xffffff, map: tex.grime ? tex.grime.map : null, roughness: 0.12, metalness: 0, transparent: true, opacity: tex.grime ? 1 : 0.2,
     depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.0,

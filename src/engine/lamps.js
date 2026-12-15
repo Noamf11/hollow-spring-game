@@ -58,6 +58,11 @@ export class Lamps {
     if (zone.lamps.length > 3) zone.lamps[Math.floor(hash(zn ^ 0x5bd1e995) * zone.lamps.length)].tired = true;
   }
 
+  // Forgets the lamps of a zone that was taken away (a district of the Deep left behind).
+  removeZone(zone) {
+    for (const l of zone.lamps) { this.known.delete(l); if (l.onMat) l.onMat.dispose(); }
+  }
+
   // The glowing globe material is first drawn when someone throws a switch. Building its shader
   // then would freeze the game for a moment right at the nicest point, so build it while loading:
   // at the first update, which runs before the loading screen goes away. Not earlier, because the

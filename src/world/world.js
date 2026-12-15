@@ -22,6 +22,20 @@ export class World {
     return zone;
   }
 
+  // Takes a zone out again (the Deep's districts come and go as the player swims, see
+  // src/world/zones/deep.js). Its meshes leave the scene; freeing their memory is the caller's job.
+  remove(name) {
+    const z = this.zones.get(name);
+    if (!z) return null;
+    this.zones.delete(name);
+    this.game.scene.remove(z.group);
+    const keep = (l) => l.zone !== name;
+    this.lamps = this.lamps.filter(keep); this.waters = this.waters.filter(keep);
+    if (this.current === z) this.current = null;
+    this.refreshColliders();
+    return z;
+  }
+
   // Makes `name` the current zone: only it and its neighbors are drawn and collided with.
   setCurrent(name) {
     const z = this.zones.get(name);

@@ -219,12 +219,12 @@ export class ZoneBuilder {
   solid(x0, y0, z0, x1, y1, z1) { this.col.push(boxArrays(Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1), Math.max(x0, x1), Math.max(y0, y1), Math.max(z0, z1), 0).pos); return this; }
 
   // A box turned around the vertical axis (for furniture standing at an angle).
-  obox(cx, cy, cz, sx, sy, sz, rotY, mat, { collide = true, bevel = 0.01, shadow = true } = {}) {
+  obox(cx, cy, cz, sx, sy, sz, rotY, mat, { collide = true, bevel = 0.01, shadow = true, tint = null } = {}) {
     const a = boxArrays(-sx / 2, -sy / 2, -sz / 2, sx / 2, sy / 2, sz / 2, Math.min(bevel, Math.min(sx, sy, sz) * 0.3));
     const c = Math.cos(rotY), s = Math.sin(rotY);
     const rot = (arr, move) => { for (let i = 0; i < arr.length; i += 3) { const x = arr[i], z = arr[i + 2]; arr[i] = x * c + z * s + (move ? cx : 0); arr[i + 2] = -x * s + z * c + (move ? cz : 0); if (move) arr[i + 1] += cy; } };
     rot(a.pos, true); rot(a.nor, false);
-    this.addArrays(a.pos, a.nor, mat, null, [1, 1], false, shadow);
+    this.addArrays(a.pos, a.nor, mat, null, [1, 1], false, shadow, tint);
     if (collide || bigDims(sx, sy, sz)) {
       const k = boxArrays(-sx / 2, -sy / 2, -sz / 2, sx / 2, sy / 2, sz / 2, 0); rot(k.pos, true); rot(k.nor, false);
       if (bigDims(sx, sy, sz)) this._push(this.pbuckets, mat, k.pos, k.nor, this._uv(k.pos, mat, null, [1, 1]));

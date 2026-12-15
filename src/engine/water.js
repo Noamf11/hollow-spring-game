@@ -152,7 +152,9 @@ export class Water {
     }
   }
 
-  query(x, y, z) { return queryBodies(this.bodies, x, y, z); }
+  // `extra` (set by the Deep, src/world/zones/deep.js) answers for water that is no pool: the
+  // drowned city, where everything is under water.
+  query(x, y, z) { return queryBodies(this.bodies, x, y, z) || (this.extra ? this.extra(x, y, z) : null); }
   queryInto(x, y, z, out) { return queryBodiesInto(this.bodies, x, y, z, out); }
   wavesAt(id, x, z) { const b = this.byId.get(id); return b ? this.waves(b, x, z, this.time) : null; }
 

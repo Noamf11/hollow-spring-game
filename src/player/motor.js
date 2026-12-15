@@ -426,7 +426,8 @@ export class Motor {
     // vertical: stroke up/down, or drift; buoyancy always pulls toward floating height
     if (Math.abs(_wish.y) > 1e-3) v.y += clamp(_wish.y * speed - v.y, -T.swimAccel * dt, T.swimAccel * dt);
     else v.y *= Math.exp(-T.swimDrag * dt);
-    v.y += T.buoyancy * clamp((this.depth - floatD) / 0.35, -1.6, 1) * dt;
+    // (a diver deep down is weighted to float level: no pull toward a surface 30 m overhead)
+    if (!this.waterInfo.neutral) v.y += T.buoyancy * clamp((this.depth - floatD) / 0.35, -1.6, 1) * dt;
     // a fast plunge (falling in from high up) is braked hard by the water
     const s = v.length();
     if (s > speed * 1.2) v.multiplyScalar(1 / (1 + T.plungeDrag * (s - speed) * dt));

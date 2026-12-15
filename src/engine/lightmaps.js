@@ -1,0 +1,258 @@
+// lightmaps.js: baked light. Loads what tools/bake/bake.py ray-traced for a zone and hands it to
+// every surface.
+//
+// The light that bounces around a hall (sunlight off the floor onto the ceiling, sky light
+// through the glass, lamp light pooling under the arcades) is far too much work to trace while
+// you play. So it is traced once, offline, with Blender's path tracer, and stored in pictures:
+// for every few centimetres of every still surface, how much light arrives there. Each surface
+// knows its place in those pictures (its 'hsLm' coordinates, given out by the kit while it
+// builds the zone: src/world/kit/lightmapUV.js).
+//
+// The light is stored in three LAYERS, so each can still change while you play:
+//   sun    sunlight after at least one bounce (the direct sun stays live, with sharp shadows)
+//   sky    sky light through the windows and the glass vault, direct and bounced
+//   lamps  all of the zone's lamps, direct and bounced, at full power
+// The game adds them up:  light = sun * sunTint + sky * skyTint + lamps * lampLevel
+// so lamps fade in and out with their switch, and a later mood (evening, storm) can tint the
+// sun and sky layers without baking again.
+//
+// Things that move (balls, the player's things) and small repeated props are not in the
+// pictures: they take their light from a grid of baked light probes (see gi.js, setBaked).
+//
+// A zone's pictures only fit the exact geometry they were baked for. The kit computes a
+// fingerprint ("hash") of the geometry and its lightmap places; lightmap.json carries the
+// fingerprint of the bake. If they differ (someone moved a wall and did not bake again), the
+// zone falls back to the live bounce light of gi.js, with one warning in test mode.
+import * as THREE from 'three';
+import { GU } from './materials.js';
+import { RGBM_ENCODING } from './rgbm.js';
+
+// The probe numbers of a bake as written by tools/bake/encode.py: little-endian float32 bytes,
+// base64 in a JSON file. Returns them bit for bit as a Float32Array.
+export function decodeProbes(j) {
+  if (!j || typeof j.data !== 'string') throw new Error('probes: no data');
+  const bin = atob(j.data), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  if (u8.length % 4) throw new Error(`probes: ${u8.length} bytes is not whole numbers`);
+  const f = new Float32Array(u8.buffer);
+  if (j.count != null && f.length !== j.count) throw new Error(`probes: ${f.length} numbers, the file says ${j.count}`);
+  return f;
+}
+
+export const LM_LAYERS = ['sun', 'sky', 'lamps'];
+export const LM_MAX_ZONES = 4;       // zones whose baked light can be loaded at once (shader arrays)
+export const LM_LOADED = 4096;       // hsLm.z of a surface whose zone's baked light is loaded: 4096 + zone slot
+
+// Is this bake right for this zone? Returns null if yes, else the reason in plain words.
+export function checkManifest(man, zone) {
+  const want = zone && zone.lightmap;
+  if (!want) return 'the zone has no lightmap places';
+  if (!man) return 'no baked light found (bake it: see AGENTS.md, "Baked light")';
+  if (man.version !== 1 || man.encoding !== RGBM_ENCODING) return `unknown lightmap format (${man.encoding})`;
+  if (man.hash !== want.hash) return `the baked light is for other geometry (bake ${man.hash}, zone now ${want.hash}): bake again`;
+  if (man.pages !== want.pages || man.size !== want.size) return `page count or size differs (bake ${man.pages} x ${man.size}, zone ${want.pages} x ${want.size})`;
+  const names = (man.layers || []).map((l) => l.name);
+  const miss = LM_LAYERS.filter((n) => !names.includes(n));
+  if (miss.length) return `light layer missing: ${miss.join(', ')}`;
+  return null;
+}
+
+// How much each layer counts right now. Returns [[r,g,b] per layer], in the order of LM_LAYERS.
+//   sun:   today's sun colour and strength, relative to the sun at the bake
+//   sky:   today's sky light, relative to the sky at the bake
+//   lamps: how far the zone's lamps are on, weighted by power (0 = all off, 1 = all on)
+export function layerWeights(man, now) {
+  const bs = man.bake.sun, bf = man.bake.fill;
+  const ratio = (c, i, bc, bi) => [0, 1, 2].map((k) => (c[k] * i) / Math.max(1e-6, bc[k] * bi));
+  return [
+    ratio(now.sun, now.sunI, bs.color, bs.intensity),
+    ratio(now.fill, now.fillI, bf.color, bf.intensity),
+    [now.lamps, now.lamps, now.lamps],
+  ];
+}
+
+// Power-weighted share of the lamps that is lit (their `shown` level, see lamps.js).
+export function lampLevel(lamps, groups) {
+  let on = 0, all = 0;
+  for (const l of lamps) {
+    if (groups && !groups.includes(l.group)) continue;
+    all += l.power; on += l.power * (l.shown ?? (l.on ? 1 : 0));
+  }
+  return all > 0 ? on / all : 0;
+}
+
+export class Lightmaps {
+  // opts (for tests): fetchJSON(url), fetchBin(url), loadPixels(url) -> {width, height, data}, warn(text)
+  constructor(game, opts = {}) {
+    this.game = game;
+    this.enabled = game.lmWanted !== false;
+    this.zones = new Map();          // zone name -> { zone, man, slot, base, probes }
+    this.active = false;             // true once at least one zone has baked light
+    this.warned = false;
+    this.texture = null;
+    this.opts = opts;
+    this.scale = game.Q && game.Q.lm ? game.Q.lm : 1;   // 0.5: half-size pages (low quality, a quarter of the memory)
+    this._w = [];                    // last weights per zone, to skip work when nothing changed
+  }
+
+  _warn(text) {
+    // one warning, in test mode only: a player cannot do anything about it, a developer can
+    if (this.warned || !this.game.test) return;
+    this.warned = true;
+    (this.opts.warn || console.warn)(`Hollow Spring: baked light not used, live bounce light instead. ${text}`);
+  }
+
+  _url(zoneName, file) { return new URL(`../../assets/lightmaps/${zoneName}/${file}`, import.meta.url).href; }
+
+  async _json(url) {
+    if (this.opts.fetchJSON) return this.opts.fetchJSON(url);
+    const r = await fetch(url);
+    if (!r.ok) return null;
+    return r.json();
+  }
+
+  async _bin(url) {
+    if (this.opts.fetchBin) return this.opts.fetchBin(url);
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`${url}: ${r.status}`);
+    // Bakes store the probe numbers as base64 in JSON (the page host serves no .bin files);
+    // an older bake may still have the raw .bin file.
+    if (/\.json$/.test(url)) return decodeProbes(await r.json());
+    return new Float32Array(await r.arrayBuffer());
+  }
+
+  // The pixels of one picture, exactly as stored: no colour management, no alpha games.
+  async _pixels(url) {
+    if (this.opts.loadPixels) return this.opts.loadPixels(url);
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`${url}: ${r.status}`);
+    const bmp = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    const cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(bmp.width, bmp.height) : Object.assign(document.createElement('canvas'), { width: bmp.width, height: bmp.height });
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    g.drawImage(bmp, 0, 0);
+    const d = g.getImageData(0, 0, bmp.width, bmp.height);
+    bmp.close && bmp.close();
+    return { width: d.width, height: d.height, data: d.data };
+  }
+
+  // Loads the baked light of these zones (all at once: they share one texture). Zones without a
+  // matching bake keep the live bounce light. Call while loading, before anything is drawn.
+  async load(zones) {
+    if (!this.enabled) return false;
+    const ok = [];
+    for (const zone of zones) {
+      if (!zone.lightmap || ok.length >= LM_MAX_ZONES) continue;
+      let man = null;
+      try { man = await this._json(this._url(zone.name, 'lightmap.json')); } catch (e) { man = null; }
+      const why = checkManifest(man, zone);
+      if (why) { this._warn(`${zone.name}: ${why}`); continue; }
+      ok.push({ zone, man });
+    }
+    if (!ok.length) return false;
+    try {
+      await this._build(ok);
+    } catch (e) {
+      this._warn(`could not read the pictures: ${e && e.message || e}`);
+      return false;
+    }
+    return true;
+  }
+
+  async _build(list) {
+    const size = list[0].man.size;
+    if (list.some((z) => z.man.size !== size)) throw new Error('zones baked with different page sizes');
+    const n = Math.max(1, Math.round(size * this.scale)), step = size / n;
+    const L = LM_LAYERS.length;
+    let pages = 0;
+    list.forEach((z, i) => { z.slot = i; z.base = pages; pages += z.man.pages; });
+    const data = new Uint8Array(n * n * 4 * pages * L);
+    for (const z of list) {
+      for (let li = 0; li < L; li++) {
+        const layer = z.man.layers.find((l) => l.name === LM_LAYERS[li]);
+        for (let p = 0; p < z.man.pages; p++) {
+          const f = layer.files[p];
+          const [c, m] = await Promise.all([this._pixels(this._url(z.zone.name, f.rgb)), this._pixels(this._url(z.zone.name, f.m))]);
+          if (c.width !== size || c.height !== size || m.width !== size || m.height !== size) throw new Error(`${f.rgb}: wrong size`);
+          packSlot(data, ((z.base + p) * L + li) * n * n * 4, c.data, m.data, size, step);
+        }
+      }
+      if (z.man.probes) {
+        const pr = z.man.probes, count = pr.res[0] * pr.res[1] * pr.res[2];
+        const raw = await this._bin(this._url(z.zone.name, pr.file));
+        if (raw.length !== L * count * 27) throw new Error(`${pr.file}: ${raw.length} numbers, expected ${L * count * 27}`);
+        z.probes = { min: pr.min, max: pr.max, res: pr.res, data: raw };
+      }
+    }
+    const t = new THREE.DataArrayTexture(data, n, n, pages * L);
+    t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType;
+    t.minFilter = t.magFilter = THREE.LinearFilter;   // no mipmaps: every texel belongs to one chart, smaller copies would mix charts
+    t.generateMipmaps = false; t.flipY = false; t.premultiplyAlpha = false; t.unpackAlignment = 4;
+    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    t.colorSpace = THREE.NoColorSpace;                 // numbers, not colours to convert
+    t.needsUpdate = true;
+    // once the graphics card has its copy, our copy (about 100 MB for a big zone) can go
+    t.onUpdate = () => { t.image.data = null; t.onUpdate = null; };
+    this.texture = t;
+    GU.tHsLm.value = t;
+    for (const z of list) {
+      this.zones.set(z.zone.name, z);
+      GU.uLmBase.value[z.slot] = z.base;
+      // mark the zone's lightmapped surfaces as loaded (and which zone they belong to)
+      z.zone.full.traverse((o) => {
+        const a = o.geometry && o.geometry.attributes.hsLm;
+        if (!a) return;
+        for (let i = 2; i < a.array.length; i += 3) a.array[i] = LM_LOADED + z.slot;
+        a.needsUpdate = true;
+      });
+      if (z.probes && this.game.gi) this.game.gi.setBaked(z.zone, z.probes);
+    }
+    GU.uLmOn.value = 1;
+    this.active = true;
+    this.update(true);
+  }
+
+  // Every frame: how strong each layer is right now (sun and sky from env.js, lamps from lamps.js).
+  update(force = false) {
+    if (!this.active) return;
+    const env = this.game.env, cur = env.cur;
+    const now = { sun: [env.sun.color.r, env.sun.color.g, env.sun.color.b], sunI: env.sun.intensity, fill: cur.fill, fillI: cur.fillI, lamps: 0 };
+    for (const z of this.zones.values()) {
+      now.lamps = lampLevel(z.zone.lamps || [], z.man.layers.find((l) => l.name === 'lamps').groups);
+      const w = layerWeights(z.man, now);
+      const prev = this._w[z.slot];
+      if (!force && prev && w.every((c, i) => c.every((v, k) => Math.abs(v - prev[i][k]) <= 1e-3 * Math.max(1e-3, prev[i][k])))) continue;
+      this._w[z.slot] = w;
+      // the shader gets weight * range * pi (pi: the bake stores light per unit angle, the shader wants all the light arriving)
+      LM_LAYERS.forEach((name, li) => {
+        const r = z.man.layers.find((l) => l.name === name).range * Math.PI;
+        GU.uLmW.value[z.slot * LM_LAYERS.length + li].set(w[li][0] * r, w[li][1] * r, w[li][2] * r);
+      });
+      if (z.probes && this.game.gi) this.game.gi.mixBaked(z.zone.name, w);
+    }
+  }
+}
+
+// One page of one layer into the texture: colour from the colour picture, M (from the second,
+// grey picture) into alpha. With step 2 (half size), each texel is the average of four.
+function packSlot(out, off, c, m, size, step) {
+  if (step === 1) {
+    for (let i = 0, n = size * size * 4; i < n; i += 4) {
+      out[off + i] = c[i]; out[off + i + 1] = c[i + 1]; out[off + i + 2] = c[i + 2]; out[off + i + 3] = m[i];
+    }
+    return;
+  }
+  // averaging RGBM texels directly is slightly wrong in bright/dark mixes, but only at half size,
+  // and the four texels of a block almost always belong to the same smooth patch of light
+  const n = Math.round(size / step), s = Math.round(step);
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      let r = 0, g = 0, b = 0, a = 0;
+      for (let dy = 0; dy < s; dy++) for (let dx = 0; dx < s; dx++) {
+        const i = ((y * s + dy) * size + x * s + dx) * 4;
+        r += c[i]; g += c[i + 1]; b += c[i + 2]; a += m[i];
+      }
+      const k = s * s, o = off + (y * n + x) * 4;
+      out[o] = r / k; out[o + 1] = g / k; out[o + 2] = b / k; out[o + 3] = a / k;
+    }
+  }
+}

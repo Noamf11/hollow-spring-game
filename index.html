@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hollow Spring</title>
+  <!-- no icon file: without this line browsers ask the server for /favicon.ico and log a 404 -->
+  <link rel="icon" href="data:,">
+<meta name="claude:search" content="Hollow Spring: a first-person exploration game in an abandoned spa resort. Restore power and water, swim, climb, solve puzzles.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="./styles.css">
+<!-- [systems] the journal and the map pages --><link rel="stylesheet" href="./src/ui/systems.css">
+<!-- [talk] the talk box and the echoes' words --><link rel="stylesheet" href="./src/ui/dialogue.css">
+<!-- The import map tells the browser where the libraries live, so code can say: import ... from 'three' -->
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/three.module.js",
+  "three/addons/": "./vendor/three/addons/",
+  "three-mesh-bvh": "./vendor/three-mesh-bvh/index.module.js",
+  "@dimforge/rapier3d-compat": "./vendor/rapier3d-compat/rapier.js",
+  "three-gpu-pathtracer": "./vendor/three-gpu-pathtracer/index.module.js",
+  "three/examples/jsm/postprocessing/Pass.js": "./vendor/three-gpu-pathtracer/three-addons/Pass.js"
+} }
+</script>
+</head>
+<body>
+<canvas id="view" tabindex="0"></canvas>
+<div id="ui"></div>
+<!-- The loading screen. It stays until the hall is built and lit, then fades away; if something
+     fails, it turns into a readable message with a button to try again. -->
+<div id="boot" role="status" aria-live="polite">
+  <div class="boot-glow" aria-hidden="true"></div>
+  <div class="boot-box">
+    <div class="boot-orn" aria-hidden="true"></div>
+    <div class="boot-title">Hollow Spring</div>
+    <div class="boot-bar"><div id="boot-fill"></div></div>
+    <div class="boot-error-title">The baths could not open</div>
+    <div id="boot-text">Opening the gates</div>
+    <button class="boot-retry" type="button" onclick="location.reload()">Try again</button>
+  </div>
+</div>
+<!-- If any game file fails to arrive, the module never runs and could not report it itself.
+     This tells the player instead of leaving the loading bar frozen. -->
+<script type="module" src="./src/main.js" onerror="(function(){
+  var t=document.getElementById('boot-text'), b=document.getElementById('boot');
+  if(t) t.textContent='Some game files did not load. Reload the page to try again.';
+  if(b) b.classList.add('error');
+  window.__game=window.__game||{}; window.__game.failed=true;
+  (window.__game.errors=window.__game.errors||[]).push('a game file failed to load');
+})()"></script>
+</body>
+</html>

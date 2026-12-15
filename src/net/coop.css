@@ -1,0 +1,36 @@
+/* Playing together (src/net/coopUi.js): name tags over other players, labels on marked spots, a
+   few quiet lines about who came and went, the list of who is here (Tab held), and the note in
+   the pause menu. Loaded only when the page is in a room: the solo game never sees it.
+   Same look as the rest of the game (styles.css): warm ink on soft shade, brass accents. */
+.hs-coop { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
+.hs-coop-tag, .hs-coop-spot { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; white-space: nowrap;
+  transform: translate(-9999px, -9999px); opacity: 0; will-change: transform, opacity; }
+.hs-coop-name { padding: 3px 12px 4px; border-radius: 12px; color: var(--ink-hi); font: 400 15px/1.2 var(--serif); letter-spacing: 0.02em;
+  background: radial-gradient(closest-side, rgba(var(--shade), 0.55), rgba(var(--shade), 0.18)); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); }
+.hs-coop-name::before { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 8px 1px 0; border-radius: 50%; background: var(--dot, var(--brass));
+  box-shadow: 0 0 6px var(--dot, var(--brass)); vertical-align: middle; }
+.hs-coop-sub { margin-top: 2px; color: var(--brass-hi); font: italic 400 13px/1.2 var(--serif); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
+.hs-coop-sub:empty { display: none; }
+.hs-coop-spot .hs-coop-name { font-size: 14px; }
+.hs-coop-spot .hs-coop-sub { color: rgba(243, 234, 215, 0.75); font-style: normal; font: 500 11.5px/1.2 var(--sans); letter-spacing: 0.06em; }
+
+.hs-coop-feed { position: absolute; left: 28px; top: 22px; display: flex; flex-direction: column; gap: 6px; max-width: 40vw; }
+.hs-coop-line { padding: 4px 18px 5px 0; color: rgba(243, 234, 215, 0.88); font: italic 400 15.5px/1.25 var(--serif);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75), 0 0 14px rgba(0, 0, 0, 0.5); }
+
+.hs-coop-list { position: absolute; z-index: 1; /* over the name tags */ left: 50%; top: 12vh; width: min(460px, 90vw); padding: 22px 30px 20px; opacity: 0; transform: translate(-50%, -6px);
+  border-radius: 18px; background: radial-gradient(ellipse 80% 90% at 50% 45%, rgba(var(--shade), 0.78), rgba(var(--shade), 0.42));
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: opacity 0.18s var(--ease), transform 0.18s var(--ease); }
+.hs-coop-list.open { opacity: 1; transform: translate(-50%, 0); }
+.hs-coop-list h3 { margin: 0 0 12px; text-align: center; color: rgba(243, 234, 215, 0.8); font: 400 17px/1 var(--serif); font-variant-caps: all-small-caps; letter-spacing: 0.22em; }
+.hs-coop-row { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 14px; padding: 7px 0; border-top: 1px solid rgba(217, 164, 65, 0.16); }
+.hs-coop-row:first-of-type { border-top: 0; }
+.hs-coop-who { color: var(--ink-hi); font: 400 17px/1.25 var(--serif); }
+.hs-coop-who::before { content: ''; display: inline-block; width: 8px; height: 8px; margin: 0 10px 2px 0; border-radius: 50%; background: var(--dot, var(--brass)); vertical-align: middle; }
+.hs-coop-who em { margin-left: 8px; color: var(--brass-hi); font-size: 14px; }
+.hs-coop-what { color: rgba(243, 234, 215, 0.62); font: italic 400 14.5px/1.25 var(--serif); text-align: right; }
+.hs-coop-alone { margin: 10px 0 0; color: rgba(243, 234, 215, 0.66); font: italic 400 15px/1.45 var(--serif); text-align: center; }
+
+/* the note in the pause menu */
+.hs-coop-note { max-width: 25em; margin: 18px auto 0; color: rgba(243, 234, 215, 0.7); font: italic 400 15px/1.5 var(--serif); text-align: center; }
+.hs-coop-note b { color: var(--brass-hi); font: 600 13px/1 var(--sans); font-style: normal; letter-spacing: 0.05em; }

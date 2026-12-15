@@ -1,0 +1,48 @@
+/* The talk box and the echoes' words (src/ui/dialogue.js). The box is a slip of the same warm
+   paper as the notes in the journal and the map; the echoes speak in soft gold, without a box. */
+
+/* ---------------------------------------------------------------- talking */
+.hs-talk { position: absolute; left: 50%; bottom: 5.5vh; z-index: 2; width: min(720px, 90vw); transform: translate(-50%, 10px);
+  opacity: 0; visibility: hidden; transition: opacity 0.35s var(--ease), transform 0.35s var(--ease), visibility 0s linear 0.35s; }
+.hs-talk.open { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity 0.35s var(--ease), transform 0.35s var(--ease), visibility 0s; }
+.hs-menu-open > .hs-talk, .hs-page-open > .hs-talk, .hs-menu-open > .hs-echo, .hs-page-open > .hs-echo { visibility: hidden !important; }
+.hs-talk-card { position: relative; padding: 17px 30px 13px; border-radius: 4px; color: #3a2e22; cursor: pointer;
+  background: radial-gradient(120% 150% at 35% 20%, #efe5cc 0%, #e3d4b2 62%, #cdb88d 100%);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(90, 70, 40, 0.2), inset 0 0 38px rgba(120, 90, 45, 0.16); }
+/* a brass hairline under the name, as in the menus */
+.hs-talk-name { display: flex; align-items: center; gap: 12px; margin-bottom: 7px; color: #8a3a22; font: 600 15px/1.2 var(--serif);
+  font-variant-caps: all-small-caps; letter-spacing: 0.18em; }
+.hs-talk-name::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(138, 100, 32, 0.55), rgba(138, 100, 32, 0)); }
+.hs-talk.player .hs-talk-name { color: #6a5a40; }
+.hs-talk-line { margin: 0; font: 400 19.5px/1.5 var(--serif); letter-spacing: 0.005em; }
+.hs-talk.player .hs-talk-line { font-style: italic; color: #4a3d2e; }
+.hs-talk-choices { list-style: none; margin: 11px 0 2px; padding: 0; }
+.hs-talk-choice { display: flex; align-items: baseline; gap: 12px; width: 100%; margin: 1px 0; padding: 5px 10px 5px 6px; border: 0; border-radius: 3px;
+  background: transparent; color: #3a2e22; font: italic 400 17.5px/1.4 var(--serif); text-align: left; cursor: pointer; }
+.hs-talk-choice.marked { background: linear-gradient(90deg, rgba(166, 114, 28, 0.2), rgba(166, 114, 28, 0.02)); color: #241b12; }
+.hs-talk kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 21px; height: 21px; padding: 0 5px; border-radius: 5px;
+  font: 600 11.5px/1 var(--sans); font-style: normal; color: #5a4630; box-shadow: inset 0 0 0 1px rgba(90, 70, 40, 0.45); }
+.hs-talk-choice.marked kbd { color: #f3ead7; background: #8a6420; box-shadow: none; }
+.hs-talk-foot { display: flex; justify-content: flex-end; gap: 22px; margin-top: 9px; color: rgba(58, 46, 34, 0.6);
+  font: 400 14px/1 var(--serif); font-variant-caps: all-small-caps; letter-spacing: 0.14em; }
+.hs-talk-foot kbd { min-width: 19px; height: 19px; margin-right: 3px; font-size: 10.5px; font-variant-caps: normal; letter-spacing: 0; }
+
+/* while talking, the short messages of play (a step done, a note found) wait above the slip */
+.hs-talking .hs-toast { bottom: auto; top: 17vh; }
+
+/* ---------------------------------------------------------------- echoes */
+.hs-echo { position: absolute; left: 50%; bottom: 14vh; z-index: 2; width: max-content; max-width: min(780px, 84vw); padding: 12px 64px 14px;
+  opacity: 0; visibility: hidden; text-align: center; transform: translateX(-50%); pointer-events: none;
+  background: radial-gradient(closest-side, rgba(var(--shade), 0.42), rgba(var(--shade), 0)); }
+.hs-echo-name { margin-bottom: 3px; color: rgba(243, 207, 134, 0.85); font: 400 14.5px/1.2 var(--serif); font-variant-caps: all-small-caps; letter-spacing: 0.22em;
+  text-shadow: 0 0 14px rgba(255, 190, 100, 0.45), 0 1px 2px rgba(0, 0, 0, 0.6); }
+.hs-echo-line { color: #f6e6c4; font: italic 400 20px/1.45 var(--serif);
+  text-shadow: 0 0 18px rgba(255, 180, 90, 0.35), 0 1px 2px rgba(0, 0, 0, 0.7), 0 0 22px rgba(0, 0, 0, 0.5); }
+
+/* ---------------------------------------------------------------- the journal's echoes */
+.hs-jecho .hs-jmark { margin: 0 3px 0 4px; border-color: rgba(243, 207, 134, 0.8); box-shadow: 0 0 8px rgba(255, 190, 100, 0.55); }
+
+@media (max-height: 640px) {
+  .hs-talk { bottom: 2vh; }
+  .hs-talk-line { font-size: 17.5px; }
+}

@@ -1,0 +1,436 @@
+// post.js: everything that happens to the picture AFTER the 3D scene is drawn.
+//
+//   1. draw the scene into an off-screen image (with a depth image: how far away each pixel is)
+//   2. draw water on top (it needs a copy of what is behind it, to look see-through, and of how
+//      far away each pixel is, to know how much water lies in front of it)
+//   3. light shafts: walk along each pixel's line of sight and ask the sun's shadow map
+//      "is this bit of air in sunlight?" (this is why beams appear exactly where windows are)
+//   4. ambient occlusion: darken creases and corners, where less sky light can reach
+//   5. bloom: very bright things glow
+//   6. lens and film: distortion, color fringes, exposure, tone mapping, vignette, grain
+//   7. anti-aliasing: smooth the jagged edges
+import * as THREE from 'three';
+import { STAIN_GLSL } from './materials.js';
+
+const DEPTH_PACK_RANGE = 1024;   // metres; the packed depth copy holds 0 .. this (in 1/16 mm steps)
+const VERT = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+
+const COMMON = /* glsl */ `
+varying vec2 vUv;
+float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+`;
+const DEPTH = /* glsl */ `
+uniform sampler2D tDepth; uniform mat4 uProjInv;
+vec3 viewPos(vec2 uv, float d) { vec4 v = uProjInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); return v.xyz / v.w; }
+`;
+
+// Reading the depth copy (targets.depth): distance of a pixel from the camera in metres. On
+// devices that cannot draw into float images, the copy is an ordinary 8-bit color image with the
+// distance spread over its red, green and blue bytes (uDepthPacked = 1), so the water's
+// thickness and the steam's soft edges still work there. Shaders that read the copy include
+// this and set tDepthCopy / uDepthPacked (water.js and steam.js do).
+export const DEPTH_READ_GLSL = /* glsl */ `
+uniform sampler2D tDepthCopy; uniform float uDepthPacked;
+float hsDepthCopy(vec2 uv) {
+  vec4 t = texture2D(tDepthCopy, uv);
+  return uDepthPacked > 0.5 ? dot(t.rgb, vec3(1.0, 1.0 / 255.0, 1.0 / 65025.0)) * ${DEPTH_PACK_RANGE.toFixed(1)} : t.r;
+}`;
+
+function mat(frag, uniforms, extra = {}) {
+  return new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: COMMON + frag, uniforms, depthTest: false, depthWrite: false, toneMapped: false, ...extra });
+}
+
+export class Post {
+  constructor(renderer, Q) {
+    this.r = renderer; this.Q = Q;
+    this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 2, 0, 0, 2]), 2));
+    this.quad = new THREE.Mesh(g, null); this.quad.frustumCulled = false;
+    this.scn = new THREE.Scene(); this.scn.add(this.quad);
+    this.hdr = renderer.capabilities.isWebGL2 && renderer.extensions.has('EXT_color_buffer_float') ? THREE.HalfFloatType : THREE.UnsignedByteType;
+    // Without float images the depth copy is packed into 8-bit color (see DEPTH_READ_GLSL).
+    this.depthPacked = this.hdr !== THREE.HalfFloatType;
+    this.frame = 0;
+    // Look settings. The game changes these (per room, per time of day, in the settings menu).
+    this.fx = {
+      exposure: 1.0, hdrPeak: 1, bloom: 0.1, bloomThreshold: 1.0, vignette: 0.42, grain: 0.035, distort: 0.045, chroma: 0.0014,
+      // automatic exposure, like an eye or a camera: key = how bright the average should end up,
+      // adapt = how strongly to compensate (0 off .. 1 fully), adaptRate = speed per second
+      key: 0.2, adapt: 0.8, adaptRate: 1.6, evMin: 0.08, evMax: 60,
+      saturation: 1.06, contrast: 1.05, tint: new THREE.Color(1, 1, 1), fade: 0, fadeColor: new THREE.Color(0, 0, 0),
+      // color grade: dark parts lean cool blue-green, bright parts lean warm (the golden-hour look)
+      shadowTint: new THREE.Color(0.93, 1.0, 1.08), highTint: new THREE.Color(1.07, 1.0, 0.9),
+      aoStrength: 0.75, aoRadius: 0.9, volDensity: 0.04, volG: 0.55, volMax: 46,
+      // under water (set by the water system): underwater 0..1 turns it on, waterLevel is the
+      // height of the surface the camera is at, so the picture can split along the waterline
+      underwater: 0, waterLevel: 0, waterFogColor: new THREE.Color(0.03, 0.2, 0.22), waterFogDensity: 0.16, wobble: 0,
+    };
+    // Called with (scene, camera) before the scene is drawn, when there is water: the water
+    // system photographs its mirror image of the room here (see water/mirror.js).
+    this.beforeScene = null;
+    // A finished picture of the same view laid over the drawn scene before the light shafts,
+    // exposure, bloom and film look: { texture, mix } (mix 0..1). The ray-traced view uses it
+    // (raytrace.js), so its picture gets exactly the same treatment as the drawn one.
+    this.overlay = null;
+    this._makeMaterials();
+    this.targets = {};
+  }
+
+  _rt(w, h, { depth = false, type = this.hdr, filter = THREE.LinearFilter, mips = false, format = THREE.RGBAFormat } = {}) {
+    const t = new THREE.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { type, format, minFilter: mips ? THREE.LinearMipmapLinearFilter : filter, magFilter: filter, depthBuffer: depth, stencilBuffer: false, generateMipmaps: mips });
+    if (depth) { t.depthTexture = new THREE.DepthTexture(t.width, t.height); t.depthTexture.type = THREE.UnsignedIntType; t.depthTexture.minFilter = t.depthTexture.magFilter = THREE.NearestFilter; }
+    return t;
+  }
+
+  resize(w, h) {
+    for (const k in this.targets) { const t = this.targets[k]; if (Array.isArray(t)) t.forEach((x) => x.dispose()); else t.dispose(); }
+    this.w = w; this.h = h;
+    const hw = Math.ceil(w / 2), hh = Math.ceil(h / 2);
+    const T = (this.targets = {});
+    T.scene = this._rt(w, h, { depth: true });
+    T.copy = this._rt(hw, hh);
+    // Distance of every pixel from the camera (along the view direction, in metres), copied
+    // next to the color copy. The water cannot read the real depth image while it is drawing
+    // into the very same picture, so it reads this copy to know how deep the water is in front
+    // of the floor; steam reads it to fade softly where it touches things.
+    // (Half floats keep about 3 significant digits: 1 cm at 10 m, plenty for soft edges.)
+    T.depth = this.depthPacked
+      ? this._rt(hw, hh, { type: THREE.UnsignedByteType, filter: THREE.NearestFilter })   // packed bytes must not be blended
+      : this._rt(hw, hh, { type: THREE.HalfFloatType, format: THREE.RedFormat });
+    T.vol = this._rt(hw, hh); T.volB = this._rt(hw, hh);
+    T.ao = this._rt(hw, hh, { type: THREE.UnsignedByteType }); T.aoB = this._rt(hw, hh, { type: THREE.UnsignedByteType });
+    T.comp = this._rt(w, h, { mips: true });   // with smaller copies, used to measure average brightness
+    T.adaptA = this._rt(1, 1, { filter: THREE.NearestFilter }); T.adaptB = this._rt(1, 1, { filter: THREE.NearestFilter });
+    this.adaptLod = Math.max(0, Math.floor(Math.log2(Math.max(w, h))) - 2); this.snapAdapt = true;
+    T.ldr = this._rt(w, h, { type: THREE.UnsignedByteType });
+    T.bloom = [];
+    let bw = hw, bh = hh;
+    for (let i = 0; i < this.Q.bloom; i++) { T.bloom.push(this._rt(bw, bh)); bw = Math.max(2, bw >> 1); bh = Math.max(2, bh >> 1); }
+    T.bloomUp = T.bloom.slice(0, -1).map((b) => this._rt(b.width, b.height));
+  }
+
+  _makeMaterials() {
+    const Q = this.Q;
+    this.mCopy = mat(`uniform sampler2D tMap; void main() { gl_FragColor = texture2D(tMap, vUv); }`, { tMap: { value: null } });
+    this.mDepthCopy = mat(DEPTH + `void main() {
+        float d = -viewPos(vUv, texture2D(tDepth, vUv).x).z;
+      #ifdef PACKED
+        float v = clamp(d / ${DEPTH_PACK_RANGE.toFixed(1)}, 0.0, 0.99999);
+        vec3 e = fract(v * vec3(1.0, 255.0, 65025.0));
+        e -= e.yzz * vec3(1.0 / 255.0, 1.0 / 255.0, 0.0);
+        gl_FragColor = vec4(e, 1.0);
+      #else
+        gl_FragColor = vec4(d, 0.0, 0.0, 1.0);
+      #endif
+      }`, { tDepth: { value: null }, uProjInv: { value: new THREE.Matrix4() } }, this.depthPacked ? { defines: { PACKED: 1 } } : {});
+
+    this.mAO = mat(DEPTH + /* glsl */ `
+      uniform mat4 uProj; uniform vec2 uRes; uniform float uRadius;
+      void main() {
+        float d = texture2D(tDepth, vUv).x;
+        if (d >= 0.99999) { gl_FragColor = vec4(1.0); return; }
+        vec3 P = viewPos(vUv, d);
+        vec2 px = 1.0 / uRes;
+        vec3 Pr = viewPos(vUv + vec2(px.x, 0.0), texture2D(tDepth, vUv + vec2(px.x, 0.0)).x);
+        vec3 Pl = viewPos(vUv - vec2(px.x, 0.0), texture2D(tDepth, vUv - vec2(px.x, 0.0)).x);
+        vec3 Pu = viewPos(vUv + vec2(0.0, px.y), texture2D(tDepth, vUv + vec2(0.0, px.y)).x);
+        vec3 Pd = viewPos(vUv - vec2(0.0, px.y), texture2D(tDepth, vUv - vec2(0.0, px.y)).x);
+        vec3 dx = abs(Pr.z - P.z) < abs(P.z - Pl.z) ? Pr - P : P - Pl;
+        vec3 dy = abs(Pu.z - P.z) < abs(P.z - Pd.z) ? Pu - P : P - Pd;
+        vec3 N = normalize(cross(dx, dy));
+        vec3 T = normalize(abs(N.z) < 0.9 ? cross(N, vec3(0.0, 0.0, 1.0)) : cross(N, vec3(1.0, 0.0, 0.0)));
+        vec3 B = cross(N, T);
+        float rot = ign(gl_FragCoord.xy) * 6.2831853, occ = 0.0;
+        float radius = uRadius * clamp(-P.z * 0.35, 0.35, 1.0);
+        for (int i = 0; i < AO_SAMPLES; i++) {
+          float fi = (float(i) + 0.5) / float(AO_SAMPLES);
+          float a = float(i) * 2.399963 + rot, rr = sqrt(fi);
+          vec3 dir = T * (cos(a) * rr) + B * (sin(a) * rr) + N * sqrt(1.0 - fi * 0.9);
+          vec3 S = P + dir * radius * mix(0.15, 1.0, fi * fi);
+          vec4 c = uProj * vec4(S, 1.0);
+          vec2 suv = c.xy / c.w * 0.5 + 0.5;
+          float sz = viewPos(suv, texture2D(tDepth, suv).x).z;
+          occ += step(S.z + 0.025, sz) * smoothstep(0.0, 1.0, radius / max(abs(P.z - sz), 1e-4));
+        }
+        gl_FragColor = vec4(1.0 - occ / float(AO_SAMPLES));
+      }`, { tDepth: { value: null }, uProjInv: { value: new THREE.Matrix4() }, uProj: { value: new THREE.Matrix4() }, uRes: { value: new THREE.Vector2() }, uRadius: { value: 0.9 } },
+      { defines: { AO_SAMPLES: Math.max(1, Q.ao) } });
+
+    this.mOverlay = mat(`uniform sampler2D tMap; uniform float uMix; void main() { gl_FragColor = vec4(texture2D(tMap, vUv).rgb, uMix); }`,
+      { tMap: { value: null }, uMix: { value: 0 } }, { transparent: true, blending: THREE.NormalBlending });
+
+    this.mBlur = mat(/* glsl */ `uniform sampler2D tMap; uniform vec2 uPx;
+      void main() { vec4 s = vec4(0.0);
+        for (int y = -1; y <= 2; y++) for (int x = -1; x <= 2; x++) s += texture2D(tMap, vUv + (vec2(float(x), float(y)) - 0.5) * uPx);
+        gl_FragColor = s / 16.0; }`, { tMap: { value: null }, uPx: { value: new THREE.Vector2() } });
+
+    this.mVol = mat(DEPTH + STAIN_GLSL + /* glsl */ `
+      uniform highp sampler2DShadow tShadow; uniform mat4 uShadowMatrix, uCamWorld;
+      uniform vec3 uCamPos, uSunDir, uSunColor, uSpotPos, uSpotDir, uSpotColor;
+      uniform float uDensity, uG, uMaxDist, uFrame, uSpotCos;
+      // the air in a sunbeam glows in the color of the window the beam came through (the same
+      // function as the window and the floor patches: STAIN_GLSL in materials.js)
+      vec3 sunTint(vec3 w) {
+        #ifdef VOL_TINT
+        return hsStainTint(w, uSunDir);
+        #else
+        return vec3(1.0);
+        #endif
+      }
+      void main() {
+        float d = texture2D(tDepth, vUv).x;
+        vec3 wp = (uCamWorld * vec4(viewPos(vUv, d), 1.0)).xyz;
+        vec3 ray = wp - uCamPos; float len = min(length(ray), uMaxDist); vec3 dir = normalize(ray);
+        float stepLen = len / float(VOL_STEPS);
+        float dither = ign(gl_FragCoord.xy + uFrame * 5.6);
+        float cosT = dot(dir, uSunDir), g = uG;
+        float phase = (1.0 - g * g) / (12.566 * pow(1.0 + g * g - 2.0 * g * cosT, 1.5)) + 0.03;
+        vec3 sun = vec3(0.0); float spot = 0.0;
+        for (int i = 0; i < VOL_STEPS; i++) {
+          vec3 p = uCamPos + dir * (float(i) + dither) * stepLen;
+          vec4 sc = uShadowMatrix * vec4(p, 1.0); sc.xyz /= sc.w;
+          if (sc.x > 0.0 && sc.x < 1.0 && sc.y > 0.0 && sc.y < 1.0 && sc.z < 1.0) {
+            float vis = texture(tShadow, vec3(sc.xy, sc.z - 0.0015));
+            if (vis > 0.0) sun += vis * sunTint(p);
+          }
+          vec3 L = p - uSpotPos; float dl = length(L);
+          float cone = smoothstep(uSpotCos, mix(uSpotCos, 1.0, 0.5), dot(L / max(dl, 1e-3), uSpotDir));
+          spot += cone / (1.0 + dl * dl * 0.35);
+        }
+        gl_FragColor = vec4((uSunColor * sun * phase + uSpotColor * spot * 0.02) * stepLen * uDensity, 1.0);
+      }`, {
+        tDepth: { value: null }, uProjInv: { value: new THREE.Matrix4() }, tShadow: { value: null }, uShadowMatrix: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() },
+        uCamPos: { value: new THREE.Vector3() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunColor: { value: new THREE.Color() },
+        uSpotPos: { value: new THREE.Vector3() }, uSpotDir: { value: new THREE.Vector3(0, 0, -1) }, uSpotColor: { value: new THREE.Color(0, 0, 0) }, uSpotCos: { value: 0.9 },
+        uDensity: { value: 0.02 }, uG: { value: 0.55 }, uMaxDist: { value: 46 }, uFrame: { value: 0 },
+        uStainP: { value: null }, uStainU: { value: null }, uStainV: { value: null }, uStainS: { value: null }, tStain: { value: null }, uStainRegion: { value: null },
+      }, { defines: Object.assign({ VOL_STEPS: Math.max(1, Q.vol) }, Q.volTint ? { VOL_TINT: 1 } : {}) });
+
+    this.mComp = mat(DEPTH + /* glsl */ `
+      uniform sampler2D tScene, tAO, tVol; uniform float uAo, uVol, uUnder, uFogDensity, uWaterLevel; uniform vec3 uFogColor; uniform mat4 uCamWorld;
+      void main() {
+        vec3 c = texture2D(tScene, vUv).rgb;
+        c *= mix(1.0, texture2D(tAO, vUv).r, uAo);
+        vec3 vol = texture2D(tVol, vUv).rgb * uVol;
+        if (uUnder > 0.0) {
+          // Is this pixel looking out from under the water? Ask where its line of sight starts
+          // (on the camera's near plane): below the water level means under water. With the
+          // camera bobbing at the surface this splits the picture along the waterline.
+          float wy = (uCamWorld * vec4(viewPos(vUv, 0.0), 1.0)).y - uWaterLevel;
+          float under = (1.0 - smoothstep(-0.002, 0.002, wy)) * uUnder;
+          vec3 vp = viewPos(vUv, texture2D(tDepth, vUv).x);
+          float dist = length(vp);
+          float trans = exp(-dist * uFogDensity);
+          // Under water the light comes from above: the haze is brighter looking up, darker down.
+          float up = normalize(mat3(uCamWorld) * vp).y;
+          vec3 fog = uFogColor * (0.5 + 1.1 * smoothstep(-0.4, 1.0, up));
+          vec3 tint = mix(vec3(1.0), uFogColor / max(max(uFogColor.r, max(uFogColor.g, uFogColor.b)), 1e-4), 0.45);
+          c = mix(c, mix(c * tint, fog, 1.0 - trans), under);
+          c *= 1.0 - 0.6 * (1.0 - smoothstep(0.0, 0.005, abs(wy))) * uUnder;   // the waterline itself: a thin dark meniscus
+          // The light-shaft pass measured AIR all along the line of sight. In the water those
+          // shafts would hang as pale grey sheets, so there they take the water's color and
+          // fade with the same haze as everything else.
+          vol = mix(vol, vol * tint * tint * (0.35 + 0.65 * trans), under);
+        }
+        c += vol;
+        gl_FragColor = vec4(max(c, 0.0), 1.0);
+      }`, { tScene: { value: null }, tAO: { value: null }, tVol: { value: null }, tDepth: { value: null }, uProjInv: { value: new THREE.Matrix4() },
+        uAo: { value: 0 }, uVol: { value: 0 }, uUnder: { value: 0 }, uFogDensity: { value: 0.1 }, uFogColor: { value: new THREE.Color() },
+        uWaterLevel: { value: 0 }, uCamWorld: { value: new THREE.Matrix4() } });
+
+    // Measures the average brightness of the picture (center counts more) and eases toward it.
+    this.mAdapt = mat(/* glsl */ `uniform sampler2D tMap, tPrev; uniform float uLod, uRate;
+      void main() { float s = 0.0, ws = 0.0;
+        for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) {
+          vec2 uv = (vec2(float(x), float(y)) + 0.5) / 4.0;
+          float w = 1.3 - length(uv - 0.5);
+          s += w * log(max(dot(textureLod(tMap, uv, uLod).rgb, vec3(0.2126, 0.7152, 0.0722)), 1e-4)); ws += w; }
+        float cur = s / ws, prev = texture2D(tPrev, vec2(0.5)).r;
+        gl_FragColor = vec4(mix(prev, cur, uRate), 0.0, 0.0, 1.0); }`, { tMap: { value: null }, tPrev: { value: null }, uLod: { value: 6 }, uRate: { value: 1 } });
+
+    this.mBright = mat(/* glsl */ `uniform sampler2D tMap; uniform float uThreshold;
+      void main() { vec3 c = min(texture2D(tMap, vUv).rgb, vec3(40.0));
+        float l = max(c.r, max(c.g, c.b)); float k = max(l - uThreshold, 0.0) / max(l, 1e-4);
+        gl_FragColor = vec4(c * k, 1.0); }`, { tMap: { value: null }, uThreshold: { value: 1 } });
+    this.mDown = mat(/* glsl */ `uniform sampler2D tMap; uniform vec2 uPx;
+      void main() { vec4 s = texture2D(tMap, vUv + uPx * vec2(-1.0, -1.0)) + texture2D(tMap, vUv + uPx * vec2(1.0, -1.0))
+        + texture2D(tMap, vUv + uPx * vec2(-1.0, 1.0)) + texture2D(tMap, vUv + uPx * vec2(1.0, 1.0));
+        gl_FragColor = s * 0.25; }`, { tMap: { value: null }, uPx: { value: new THREE.Vector2() } });
+    this.mUp = mat(/* glsl */ `uniform sampler2D tMap, tAdd; uniform vec2 uPx;
+      void main() { vec4 s = texture2D(tMap, vUv) * 4.0;
+        s += (texture2D(tMap, vUv + uPx * vec2(1.0, 0.0)) + texture2D(tMap, vUv - uPx * vec2(1.0, 0.0)) + texture2D(tMap, vUv + uPx * vec2(0.0, 1.0)) + texture2D(tMap, vUv - uPx * vec2(0.0, 1.0))) * 2.0;
+        s += texture2D(tMap, vUv + uPx) + texture2D(tMap, vUv - uPx) + texture2D(tMap, vUv + uPx * vec2(1.0, -1.0)) + texture2D(tMap, vUv + uPx * vec2(-1.0, 1.0));
+        gl_FragColor = s / 16.0 + texture2D(tAdd, vUv); }`, { tMap: { value: null }, tAdd: { value: null }, uPx: { value: new THREE.Vector2() } });
+
+    this.mFinal = mat(/* glsl */ `
+      #include <tonemapping_pars_fragment>
+      uniform sampler2D tMap, tBloom, tAdapt; uniform float uKey, uAdapt, uEvMin, uEvMax; uniform float uBloom, uVignette, uGrain, uDistort, uChroma, uSat, uContrast, uFade, uTime, uAspect, uWobble, uHdrPeak;
+      uniform vec3 uTint, uFadeColor, uShadowTint, uHighTint;
+      void main() {
+        vec2 uv = vUv + uWobble * 0.004 * vec2(sin(vUv.y * 28.0 + uTime * 2.1), cos(vUv.x * 24.0 + uTime * 1.7));
+        vec2 c = uv - 0.5; float r2 = dot(c * vec2(uAspect, 1.0), c * vec2(uAspect, 1.0)) / (uAspect * uAspect * 0.25 + 0.25);
+        vec2 uvd = 0.5 + c * (1.0 + uDistort * r2) / (1.0 + uDistort);
+        vec2 ca = c * uChroma * r2 * 3.0;
+        vec3 col = vec3(texture2D(tMap, uvd + ca).r, texture2D(tMap, uvd).g, texture2D(tMap, uvd - ca).b);
+        col += texture2D(tBloom, uvd).rgb * uBloom;
+        float ev = clamp(pow(uKey / max(exp(texture2D(tAdapt, vec2(0.5)).r), 1e-4), uAdapt), uEvMin, uEvMax);
+        vec3 xs = col * uTint * ev;               // the scene's real brightness after exposure (kept for HDR screens)
+        col = AgXToneMapping(xs);   // multiplies by the exposure, then squeezes bright values into range
+        float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+        col = mix(vec3(l), col, uSat);
+        col = (col - 0.5) * uContrast + 0.5;
+        col *= mix(uShadowTint, uHighTint, smoothstep(0.04, 0.75, l));
+        col *= 1.0 - uVignette * smoothstep(0.25, 1.0, r2);
+        col += (ign(gl_FragCoord.xy + fract(uTime) * 91.7) - 0.5) * uGrain * (1.0 - 0.6 * l);
+        col = mix(max(col, 0.0), uFadeColor, uFade);
+        // HDR screens (hdr.js): the picture above stays exactly as it is, but things that are truly
+        // bright in the scene (the sun, a bulb, a glint, a sunbeam on stone) and already near white
+        // are lifted above white, up to uHdrPeak times white. Then everything is divided by the
+        // peak so it fits the 8-bit canvas; hdr.js multiplies it back on the HDR canvas.
+        if (uHdrPeak > 1.0) {
+          float ls = dot(xs, vec3(0.2126, 0.7152, 0.0722)), ld = dot(col, vec3(0.2126, 0.7152, 0.0722));
+          col *= 1.0 + (uHdrPeak - 1.0) * smoothstep(0.5, 0.98, ld) * smoothstep(0.8, 12.0, ls);
+          col /= uHdrPeak;
+        }
+        col = mix(col * 12.92, 1.055 * pow(col, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, col));
+        gl_FragColor = vec4(col, 1.0);
+      }`, { tMap: { value: null }, tBloom: { value: null }, tAdapt: { value: null }, uKey: { value: 0.2 }, uAdapt: { value: 0.8 }, uEvMin: { value: 0.1 }, uEvMax: { value: 50 }, toneMappingExposure: { value: 1 }, uBloom: { value: 0.1 }, uVignette: { value: 0.4 }, uGrain: { value: 0.03 },
+        uDistort: { value: 0.07 }, uChroma: { value: 0.002 }, uSat: { value: 1 }, uContrast: { value: 1 }, uFade: { value: 0 }, uTime: { value: 0 }, uAspect: { value: 1.6 }, uWobble: { value: 0 }, uHdrPeak: { value: 1 },
+        uTint: { value: new THREE.Color(1, 1, 1) }, uFadeColor: { value: new THREE.Color(0, 0, 0) }, uShadowTint: { value: new THREE.Color(1, 1, 1) }, uHighTint: { value: new THREE.Color(1, 1, 1) } });
+
+    this.mFxaa = mat(/* glsl */ `uniform sampler2D tMap; uniform vec2 uPx;
+      float L(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+      void main() {
+        vec3 cM = texture2D(tMap, vUv).rgb;
+        float lM = L(cM), lN = L(texture2D(tMap, vUv + vec2(0.0, uPx.y)).rgb), lS = L(texture2D(tMap, vUv - vec2(0.0, uPx.y)).rgb);
+        float lE = L(texture2D(tMap, vUv + vec2(uPx.x, 0.0)).rgb), lW = L(texture2D(tMap, vUv - vec2(uPx.x, 0.0)).rgb);
+        float lMin = min(lM, min(min(lN, lS), min(lE, lW))), lMax = max(lM, max(max(lN, lS), max(lE, lW)));
+        if (lMax - lMin < max(0.0312, lMax * 0.125)) { gl_FragColor = vec4(cM, 1.0); return; }
+        float lNW = L(texture2D(tMap, vUv + vec2(-uPx.x, uPx.y)).rgb), lNE = L(texture2D(tMap, vUv + uPx).rgb);
+        float lSW = L(texture2D(tMap, vUv - uPx).rgb), lSE = L(texture2D(tMap, vUv + vec2(uPx.x, -uPx.y)).rgb);
+        vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), (lNW + lSW) - (lNE + lSE));
+        float red = max((lNW + lNE + lSW + lSE) * 0.03125, 1.0 / 128.0);
+        dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + red), -8.0, 8.0) * uPx;
+        vec3 A = 0.5 * (texture2D(tMap, vUv + dir * (1.0 / 3.0 - 0.5)).rgb + texture2D(tMap, vUv + dir * (2.0 / 3.0 - 0.5)).rgb);
+        vec3 B = A * 0.5 + 0.25 * (texture2D(tMap, vUv - dir * 0.5).rgb + texture2D(tMap, vUv + dir * 0.5).rgb);
+        float lB = L(B);
+        gl_FragColor = vec4((lB < lMin || lB > lMax) ? A : B, 1.0);
+      }`, { tMap: { value: null }, uPx: { value: new THREE.Vector2() } });
+  }
+
+  _pass(material, target) {
+    this.quad.material = material;
+    this.r.setRenderTarget(target);
+    this.r.render(this.scn, this.cam);
+  }
+
+  // Draws one frame. `env` supplies the sun and its shadow map; `spot` the flashlight.
+  render(scene, camera, { env, spot = null, time = 0, dt = 1 / 60, hasWater = true } = {}) {
+    const r = this.r, T = this.targets, fx = this.fx, Q = this.Q;
+    this.frame++;
+    if (hasWater && this.beforeScene) this.beforeScene(scene, camera);
+    r.autoClear = true;
+    camera.layers.set(0); camera.layers.enable(3);   // 0 = the world, 3 = small things left out of probes
+    r.setRenderTarget(T.scene); r.render(scene, camera);
+    r.autoClear = false;
+    if (hasWater) {
+      this.mCopy.uniforms.tMap.value = T.scene.texture; this._pass(this.mCopy, T.copy);
+      this.mDepthCopy.uniforms.tDepth.value = T.scene.depthTexture; this.mDepthCopy.uniforms.uProjInv.value.copy(camera.projectionMatrixInverse);
+      this._pass(this.mDepthCopy, T.depth);
+      camera.layers.set(1); r.setRenderTarget(T.scene); r.render(scene, camera);   // 1 = water surfaces
+    }
+    const ov = this.overlay, ovMix = ov && ov.texture ? Math.min(1, Math.max(0, ov.mix)) : 0;
+    if (ovMix > 0) { this.mOverlay.uniforms.tMap.value = ov.texture; this.mOverlay.uniforms.uMix.value = ovMix; this._pass(this.mOverlay, T.scene); }
+    camera.layers.set(2); r.setRenderTarget(T.scene); r.render(scene, camera);
+    camera.layers.set(0);
+    r.autoClear = true;
+
+    const depth = T.scene.depthTexture;
+    const projInv = camera.projectionMatrixInverse;
+
+    // light shafts
+    let volOn = Q.vol > 0 && env && env.sun.shadow.map && env.sun.shadow.map.depthTexture && fx.volDensity > 0;
+    if (volOn) {
+      const u = this.mVol.uniforms;
+      u.tDepth.value = depth; u.uProjInv.value.copy(projInv); u.uCamWorld.value.copy(camera.matrixWorld);
+      u.uCamPos.value.setFromMatrixPosition(camera.matrixWorld);
+      u.tShadow.value = env.sun.shadow.map.depthTexture; u.uShadowMatrix.value.copy(env.sun.shadow.matrix);
+      u.uSunDir.value.copy(env.sunDir); u.uSunColor.value.copy(env.sun.color).multiplyScalar(env.sun.intensity);
+      u.uDensity.value = fx.volDensity; u.uG.value = fx.volG; u.uMaxDist.value = fx.volMax; u.uFrame.value = this.frame % 64;
+      u.uStainP.value = env.GU.uStainP.value; u.uStainU.value = env.GU.uStainU.value; u.uStainV.value = env.GU.uStainV.value; u.uStainS.value = env.GU.uStainS.value;
+      u.tStain.value = env.GU.tStain.value; u.uStainRegion.value = env.GU.uStainRegion.value;
+      if (spot && spot.intensity > 0.01) {
+        spot.getWorldPosition(u.uSpotPos.value); spot.target.getWorldPosition(u.uSpotDir.value).sub(u.uSpotPos.value).normalize();
+        // The flashlight may say how much of it lights the air, and that only its core does
+        // (userData.haze, userData.hazeAngle; see player/flashlight.js). Otherwise: the whole cone.
+        const hz = spot.userData.haze ?? 1, ha = spot.userData.hazeAngle ?? spot.angle;
+        u.uSpotColor.value.copy(spot.color).multiplyScalar(spot.intensity * hz); u.uSpotCos.value = Math.cos(Math.min(ha, spot.angle));
+      } else u.uSpotColor.value.setRGB(0, 0, 0);
+      this._pass(this.mVol, T.vol);
+      this.mBlur.uniforms.tMap.value = T.vol.texture; this.mBlur.uniforms.uPx.value.set(1 / T.vol.width, 1 / T.vol.height);
+      this._pass(this.mBlur, T.volB);
+    }
+
+    // ambient occlusion
+    const aoOn = Q.ao > 0 && fx.aoStrength > 0;
+    if (aoOn) {
+      const u = this.mAO.uniforms;
+      u.tDepth.value = depth; u.uProjInv.value.copy(projInv); u.uProj.value.copy(camera.projectionMatrix);
+      u.uRes.value.set(T.ao.width, T.ao.height); u.uRadius.value = fx.aoRadius;
+      this._pass(this.mAO, T.ao);
+      this.mBlur.uniforms.tMap.value = T.ao.texture; this.mBlur.uniforms.uPx.value.set(1 / T.ao.width, 1 / T.ao.height);
+      this._pass(this.mBlur, T.aoB);
+    }
+
+    // combine
+    {
+      const u = this.mComp.uniforms;
+      u.tScene.value = T.scene.texture; u.tAO.value = T.aoB.texture; u.tVol.value = T.volB.texture; u.tDepth.value = depth; u.uProjInv.value.copy(projInv);
+      // (a traced picture has its own, real darkening of corners: no extra on top of it)
+      u.uAo.value = aoOn ? fx.aoStrength * (1 - ovMix) : 0; u.uVol.value = volOn ? 1 : 0;
+      u.uUnder.value = fx.underwater; u.uFogDensity.value = fx.waterFogDensity; u.uFogColor.value.copy(fx.waterFogColor);
+      u.uWaterLevel.value = fx.waterLevel; u.uCamWorld.value.copy(camera.matrixWorld);
+      this._pass(this.mComp, T.comp);
+    }
+
+    // automatic exposure
+    {
+      const u = this.mAdapt.uniforms;
+      u.tMap.value = T.comp.texture; u.tPrev.value = T.adaptA.texture; u.uLod.value = this.adaptLod;
+      u.uRate.value = this.snapAdapt ? 1 : 1 - Math.exp(-dt * fx.adaptRate); this.snapAdapt = false;
+      this._pass(this.mAdapt, T.adaptB);
+      const t = T.adaptA; T.adaptA = T.adaptB; T.adaptB = t;
+    }
+
+    // bloom: shrink the bright parts step by step, then add the blurry copies back together
+    const B = T.bloom;
+    this.mBright.uniforms.tMap.value = T.comp.texture; this.mBright.uniforms.uThreshold.value = fx.bloomThreshold;
+    this._pass(this.mBright, B[0]);
+    for (let i = 1; i < B.length; i++) {
+      this.mDown.uniforms.tMap.value = B[i - 1].texture; this.mDown.uniforms.uPx.value.set(0.5 / B[i - 1].width, 0.5 / B[i - 1].height);
+      this._pass(this.mDown, B[i]);
+    }
+    let up = B[B.length - 1];
+    for (let i = B.length - 2; i >= 0; i--) {
+      this.mUp.uniforms.tMap.value = up.texture; this.mUp.uniforms.tAdd.value = B[i].texture; this.mUp.uniforms.uPx.value.set(1 / up.width, 1 / up.height);
+      this._pass(this.mUp, T.bloomUp[i]); up = T.bloomUp[i];
+    }
+
+    // lens, film, tone mapping
+    {
+      const u = this.mFinal.uniforms;
+      u.tMap.value = T.comp.texture; u.tBloom.value = up.texture; u.toneMappingExposure.value = fx.exposure;
+      u.tAdapt.value = T.adaptA.texture; u.uKey.value = fx.key; u.uAdapt.value = fx.adapt; u.uEvMin.value = fx.evMin; u.uEvMax.value = fx.evMax;
+      u.uBloom.value = fx.bloom; u.uVignette.value = fx.vignette; u.uGrain.value = fx.grain; u.uDistort.value = fx.distort; u.uChroma.value = fx.chroma;
+      u.uSat.value = fx.saturation; u.uContrast.value = fx.contrast; u.uFade.value = fx.fade; u.uFadeColor.value.copy(fx.fadeColor);
+      u.uTint.value.copy(fx.tint); u.uShadowTint.value.copy(fx.shadowTint); u.uHighTint.value.copy(fx.highTint); u.uTime.value = time; u.uAspect.value = this.w / this.h; u.uWobble.value = fx.wobble; u.uHdrPeak.value = fx.hdrPeak;
+      this._pass(this.mFinal, Q.fxaa ? T.ldr : null);
+    }
+    if (Q.fxaa) {
+      this.mFxaa.uniforms.tMap.value = T.ldr.texture; this.mFxaa.uniforms.uPx.value.set(1 / this.w, 1 / this.h);
+      this._pass(this.mFxaa, null);
+    }
+  }
+}

@@ -1,0 +1,72 @@
+/* The journal (J) and the map (M): full pages over the softened picture, in the menus' own style
+   (see styles.css: smoked glass, brass hairlines, a book serif). Built by src/ui/journal.js and
+   src/ui/map.js; opened and closed by src/play/systems.js. */
+
+/* While a page is open, the prompt, subtitles and toasts of play wait under it (they come back
+   when it closes, if their time is not up). */
+.hs-page-open > .hs-hud { visibility: hidden; }
+
+.hs-book { background: radial-gradient(ellipse 80% 80% at 50% 50%, rgba(var(--shade), 0.46), rgba(var(--shade), 0.76));
+  backdrop-filter: blur(9px) saturate(1.05); -webkit-backdrop-filter: blur(9px) saturate(1.05); }
+
+/* ---------------------------------------------------------------- the journal */
+.hs-book-inner { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(1040px, 94vw);
+  max-height: calc(100vh - 28px); overflow: auto; padding: 30px 58px 18px; border-radius: 40px;
+  background: radial-gradient(130% 110% at 50% 0%, rgba(48, 38, 25, 0.74) 0%, rgba(20, 19, 16, 0.78) 55%, rgba(11, 12, 12, 0.82) 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 30px, #000 calc(100% - 30px), transparent 100%), linear-gradient(180deg, transparent 0, #000 26px, #000 calc(100% - 26px), transparent 100%);
+  -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent 0, #000 30px, #000 calc(100% - 30px), transparent 100%), linear-gradient(180deg, transparent 0, #000 26px, #000 calc(100% - 26px), transparent 100%);
+  mask-composite: intersect; scrollbar-width: thin; scrollbar-color: rgba(217, 164, 65, 0.4) transparent; }
+.hs-journal .hs-orn { width: 120px; margin-bottom: 12px; }
+.hs-journal .hs-heading { font-size: 34px; letter-spacing: 0.26em; padding-left: 0.26em; text-align: center; }
+.hs-journal .hs-where { margin: 8px 0 0; text-align: center; font-size: 15.5px; white-space: pre; }
+.hs-jgrid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 0 54px; margin-top: 16px; }
+.hs-jcol { min-width: 0; }
+.hs-jcol .hs-gtitle { margin-top: 14px; }
+.hs-jcol .hs-gtitle:first-child { margin-top: 0; }
+.hs-jtitle { margin: 4px 0 4px; color: #f7eedb; font: 400 24px/1.2 var(--serif); text-shadow: 0 0 24px rgba(255, 196, 120, 0.18); }
+.hs-jabout { margin: 0 0 10px; color: rgba(243, 234, 215, 0.68); font: italic 400 15px/1.42 var(--serif); }
+.hs-jsteps { list-style: none; margin: 0 0 8px; padding: 0; }
+.hs-jstep { display: flex; align-items: baseline; gap: 13px; padding: 4px 0; color: rgba(243, 234, 215, 0.5); font: 400 16px/1.35 var(--serif); }
+.hs-jstep.current { color: var(--ink-hi); }
+.hs-jstep.done { color: rgba(243, 234, 215, 0.58); }
+.hs-jstep.done .hs-jtext { text-decoration: line-through; text-decoration-color: rgba(217, 164, 65, 0.55); text-decoration-thickness: 1px; }
+.hs-jmark { flex: 0 0 auto; width: 7px; height: 7px; border: 1px solid var(--brass); transform: translateY(-1px) rotate(45deg); }
+.hs-jstep.current .hs-jmark { background: var(--brass-hi); box-shadow: 0 0 8px rgba(240, 190, 100, 0.8); }
+.hs-jstep.done .hs-jmark { background: rgba(217, 164, 65, 0.45); }
+.hs-jcount { margin-left: 10px; color: var(--brass-hi); font: 600 13px/1 var(--sans); letter-spacing: 0.04em; font-variant-numeric: tabular-nums; text-decoration: none; display: inline-block; }
+.hs-gtitle .hs-jcount { margin-left: 0; order: 2; }
+.hs-jhint { margin: 4px 0 6px; padding: 9px 16px 10px; border-left: 2px solid rgba(217, 164, 65, 0.55); color: rgba(243, 234, 215, 0.86);
+  font: italic 400 15px/1.48 var(--serif); background: linear-gradient(90deg, rgba(217, 164, 65, 0.09), rgba(217, 164, 65, 0)); }
+.hs-jhint-k { display: block; margin-bottom: 3px; color: var(--brass); font: 400 14px/1 var(--serif); font-style: normal; font-variant-caps: all-small-caps; letter-spacing: 0.2em; }
+.hs-jlist { display: flex; flex-direction: column; align-items: flex-start; }
+.hs-jitem { padding: 5px 6px 5px 26px; font-size: 16.5px; letter-spacing: 0.08em; white-space: normal; }
+.hs-jitem::after { bottom: 3px; }
+.hs-jitem.done { color: rgba(243, 234, 215, 0.5); }
+.hs-jdone { margin-left: 10px; color: var(--brass); font: italic 400 13.5px/1 var(--serif); font-variant-caps: normal; letter-spacing: 0.02em; }
+.hs-jnote.open { color: var(--brass-hi); }
+.hs-jrow { display: flex; align-items: center; gap: 10px; min-height: 30px; color: rgba(243, 234, 215, 0.86); font: 400 16px/1.2 var(--serif); }
+.hs-jrow b { margin-left: auto; color: var(--brass-hi); font: 600 13.5px/1 var(--sans); letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
+/* a found note, read on a slip of old paper */
+.hs-jread { margin: 4px 0 10px 26px; padding: 12px 16px 13px; border-radius: 4px; color: #3a2e22; font: italic 400 15px/1.5 var(--serif);
+  background: radial-gradient(120% 140% at 40% 30%, #efe5cc 0%, #e0d0ab 70%, #cdb88d 100%); box-shadow: 0 6px 22px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(90, 70, 40, 0.18); }
+.hs-jkey { margin-left: 12px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 6px; font-size: 11px; vertical-align: 2px; font-variant-caps: normal; letter-spacing: 0; }
+.hs-journal .hs-foot { margin-top: 14px; padding-top: 10px; }
+.hs-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------------------------------------------------------------- the map */
+.hs-map-inner { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: stretch; }
+.hs-map-canvas { display: block; border-radius: 3px; box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4); }
+.hs-map-foot { margin-top: 12px; padding-top: 0; border-top: 0; justify-content: flex-start; }
+.hs-map-gap { flex: 1; }
+.hs-map-levels { align-self: center; }
+
+@media (max-width: 860px) {
+  .hs-jgrid { grid-template-columns: minmax(0, 1fr); }
+  .hs-jgrid .hs-jcol + .hs-jcol { margin-top: 14px; }
+  .hs-book-inner { padding: 24px 26px 14px; }
+}
+@media (max-height: 640px) {
+  .hs-journal .hs-orn { display: none; }
+  .hs-book-inner { padding-top: 20px; }
+  .hs-jstep { padding: 2px 0; }
+}

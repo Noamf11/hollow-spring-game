@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hollow Spring builders</title>
+<meta name="claude:search" content="Hollow Spring game build progress and the builder agents working on it, live; installable as a Mac menu-bar app">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["menu-bar"]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#211e1b);--ink:light-dark(#121110,#eeeae4);
+--muted:light-dark(#5e5a55,#a9a39b);--line:light-dark(#d6d2cb,#35302b);--brick:#c8371e;--ok:light-dark(#2f6b3a,#7cc489);--wait:light-dark(#7a5b12,#e2b95a)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 "Schibsted Grotesk",system-ui,sans-serif;padding:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:12px}
+h1{font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin:0 0 6px;color:var(--muted);font-weight:600}
+.big{font-size:40px;font-weight:800;line-height:1;margin:2px 0 8px}
+.big span{color:var(--brick)}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--brick)}
+.sub{color:var(--muted);font-size:13px;margin-top:6px}
+a{color:var(--brick)}
+.agent{display:grid;grid-template-columns:76px 1fr;gap:2px 10px;padding:8px 0;border-top:1px solid var(--line)}
+.agent:first-of-type{border-top:0}
+.st{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.st.working{color:var(--brick)} .st.review{color:var(--wait)} .st.done{color:var(--ok)} .st.waiting{color:var(--wait)}
+.nm{font-weight:600} .wh{grid-column:2;color:var(--muted);font-size:13px}
+.ms{display:grid;grid-template-columns:30px 1fr 44px;gap:8px;align-items:center;font-size:13px;padding:3px 0}
+.ms .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ms b{font-weight:600;color:var(--muted)} .ms .p{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+#install{display:none;width:100%;padding:10px;border:0;border-radius:8px;background:var(--brick);color:#fff;font:600 14px "Schibsted Grotesk",system-ui;cursor:pointer;margin-bottom:12px}
+.foot{color:var(--muted);font-size:12px;text-align:center}
+</style>
+</head>
+<body>
+<button id="install">Install as a Mac app (menu bar)</button>
+<div class="card">
+  <h1>Hollow Spring</h1>
+  <div class="big"><span id="pct">…</span> built</div>
+  <div class="bar"><i id="pbar" style="width:0"></i></div>
+  <div class="sub" id="left"></div>
+  <div class="sub" id="next"></div>
+  <div class="sub" id="links"></div>
+</div>
+<div class="card"><h1 id="agh">Builders</h1><div id="agents"><div class="sub">Loading…</div></div></div>
+<div class="card"><h1>Milestones</h1><div id="ms"></div></div>
+<div class="foot" id="upd"></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const WORD = { working: 'working', review: 'to check', done: 'done', waiting: 'waiting', stopped: 'stopped' };
+let desktop = null, last = null;
+
+function since(iso) {
+  const ms = Date.now() - Date.parse(iso);
+  if (!(ms >= 0)) return '';
+  const min = Math.round(ms / 60000);
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`;
+}
+
+function render(d) {
+  last = d;
+  const pct = Math.round((d.built || 0) * 100);
+  $('pct').textContent = pct + '%';
+  $('pbar').style.width = pct + '%';
+  $('left').textContent = d.left ? `Left to build: ${d.left}` : '';
+  $('next').textContent = d.next ? `Next playable link in ${d.next.when}: ${d.next.what}` : '';
+  const links = [];
+  for (const l of [d.play, d.preview]) if (l && /^https:\/\//.test(l.url)) links.push(`<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.what)}</a>`);
+  $('links').innerHTML = links.length ? 'Open: ' + links.join(' · ') : '';
+  const ag = d.agents || [];
+  const working = ag.filter((a) => a.state === 'working').length;
+  $('agh').textContent = `Builders: ${working} working now`;
+  $('agents').innerHTML = ag.map((a) => `<div class="agent"><div class="st ${esc(a.state)}">${esc(WORD[a.state] || a.state)}</div>
+    <div><span class="nm">${esc(a.name)}</span> <span class="sub">${a.state === 'working' && a.since ? 'for ' + esc(since(a.since)) : ''}</span></div>
+    <div class="wh">${esc(a.what)}</div></div>`).join('') || '<div class="sub">No builders right now.</div>';
+  $('ms').innerHTML = (d.milestones || []).map((m) => `<div class="ms"><b>${esc(m.id)}</b><div><div class="n">${esc(m.name)}</div><div class="bar"><i style="width:${Math.round(m.frac * 100)}%"></i></div></div><div class="p">${m.frac >= 1 ? 'done' : Math.round(m.frac * 100) + '%'}</div></div>`).join('');
+  $('upd').textContent = d.updated ? `Updated ${new Date(d.updated).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : '';
+  paintMac(d, pct, working);
+}
+
+// The Dock icon: a brick square with the percent, drawn here so it changes as the game grows.
+function iconPng(pct) {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#171513'; g.beginPath(); g.roundRect(8, 8, 240, 240, 52); g.fill();
+  g.fillStyle = '#c8371e'; g.fillRect(40, 196, 176 * pct / 100, 18);
+  g.fillStyle = '#3a342e'; g.fillRect(40 + 176 * pct / 100, 196, 176 * (1 - pct / 100), 18);
+  g.fillStyle = '#eeeae4'; g.font = '800 92px "Schibsted Grotesk", system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(pct + '%', 128, 112);
+  return c.toDataURL('image/png');
+}
+
+async function paintMac(d, pct, working) {
+  if (!desktop) return;
+  const menu = [
+    { label: `Hollow Spring: ${pct}% built`, enabled: false },
+    { label: d.next ? `Next link in ${d.next.when}` : 'Next link: soon', enabled: false },
+    { type: 'separator' },
+    ...(d.agents || []).filter((a) => a.state !== 'done').map((a) => ({ label: `${WORD[a.state] || a.state}: ${a.name}`, enabled: false })),
+  ];
+  try { await desktop.tray?.set({ title: `HS ${pct}% · ${working}`, toolTip: `Hollow Spring ${pct}% built, ${working} builders working`, menu }); }
+  catch { try { await desktop.tray?.set({ title: `HS ${pct}%` }); } catch {} }
+  try { await desktop.app?.dock?.setIcon(iconPng(pct)); } catch {}
+}
+
+(async () => {
+  const timer = setTimeout(() => { if (!last) $('agents').innerHTML = '<div class="sub">No data yet.</div>'; }, 10000);
+  desktop = await claude.use('desktop');
+  try {
+    const st = await desktop?.install?.state();
+    if (!desktop?.fs && st === 'available') { const b = $('install'); b.style.display = 'block'; b.onclick = () => desktop.install.request(); }
+  } catch {}
+  const db = await claude.use('db');
+  if (!db) { clearTimeout(timer); $('agents').innerHTML = '<div class="sub">Sign in to see the live status.</div>'; return; }
+  db.doc('status/now').onSnapshot((snap) => {
+    clearTimeout(timer);
+    if (snap.exists) render(snap.data());
+  }, () => { clearTimeout(timer); $('agents').innerHTML = '<div class="sub">Could not load the status.</div>'; });
+  setInterval(() => last && render(last), 60000);
+})();
+</script>
+</body>
+</html>

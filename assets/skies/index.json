@@ -1,0 +1,58 @@
+{
+ "dusk": {
+  "clippedFraction": 0.0,
+  "encoding": "rgbm",
+  "hdr": ".cache/cc0/skies/dusk.hdr",
+  "meanLuminance": 0.8057,
+  "range": 16.0,
+  "size": [
+   2048,
+   1024
+  ],
+  "source": "https://polyhaven.com/a/qwantani_dusk_2_puresky",
+  "sunU": 0.6062,
+  "use": "blue hour ambiance"
+ },
+ "golden_hour": {
+  "clippedFraction": 1.1e-05,
+  "encoding": "rgbm",
+  "hdr": ".cache/cc0/skies/golden_hour.hdr",
+  "meanLuminance": 0.5872,
+  "range": 16.0,
+  "size": [
+   2048,
+   1024
+  ],
+  "source": "https://polyhaven.com/a/kloppenheim_06_puresky",
+  "sunU": 0.613,
+  "use": "the main sky: low warm sun, soft clouds; bake light and reflections"
+ },
+ "overcast": {
+  "clippedFraction": 0.0,
+  "encoding": "rgbm",
+  "hdr": ".cache/cc0/skies/overcast.hdr",
+  "meanLuminance": 0.8571,
+  "range": 16.0,
+  "size": [
+   2048,
+   1024
+  ],
+  "source": "https://polyhaven.com/a/kloofendal_overcast_puresky",
+  "sunU": 0.5818,
+  "use": "grey rainy-day ambiance"
+ },
+ "sunset_clouds": {
+  "clippedFraction": 0.001742,
+  "encoding": "rgbm",
+  "hdr": ".cache/cc0/skies/sunset_clouds.hdr",
+  "meanLuminance": 0.9179,
+  "range": 16.0,
+  "size": [
+   2048,
+   1024
+  ],
+  "source": "https://polyhaven.com/a/belfast_sunset_puresky",
+  "sunU": 0.6047,
+  "use": "a later evening ambiance"
+ }
+}

@@ -1,0 +1,212 @@
+{
+ "carpet_dirty": {
+  "decal": false,
+  "size": [
+   0.6,
+   0.6
+  ],
+  "source": "https://polyhaven.com/a/dirty_carpet",
+  "tint": null,
+  "use": "aisles, corridors, balconies"
+ },
+ "cobbles": {
+  "decal": false,
+  "size": [
+   1.0,
+   1.0
+  ],
+  "source": "https://polyhaven.com/a/cobblestone_floor_01",
+  "tint": null,
+  "use": "the square and streets"
+ },
+ "concrete_old": {
+  "decal": false,
+  "size": [
+   2.002,
+   2.002
+  ],
+  "source": "https://polyhaven.com/a/chipped_concrete",
+  "tint": null,
+  "use": "cellars, service areas"
+ },
+ "damask": {
+  "decal": false,
+  "size": [
+   0.28,
+   0.284
+  ],
+  "source": "https://polyhaven.com/a/quatrefoil_jacquard_fabric",
+  "tint": null,
+  "use": "wall fabric in boxes and corridors"
+ },
+ "gold_worn": {
+  "decal": false,
+  "size": [
+   1,
+   1
+  ],
+  "source": "https://ambientcg.com/view?id=Metal048A",
+  "tint": null,
+  "use": "gilding, brass (tinted per use)"
+ },
+ "iron_rusty": {
+  "decal": false,
+  "size": [
+   1.0,
+   1.0
+  ],
+  "source": "https://polyhaven.com/a/rusty_metal_02",
+  "tint": null,
+  "use": "fly tower ironwork, pipes, railings"
+ },
+ "marble_floor": {
+  "decal": false,
+  "size": [
+   3.0,
+   3.0
+  ],
+  "source": "https://polyhaven.com/a/floor_tiles_06",
+  "tint": null,
+  "use": "Kursaal foyer floor: black and white marble squares, dirty"
+ },
+ "marble_white": {
+  "decal": false,
+  "size": [
+   1.5,
+   1.5
+  ],
+  "source": "https://polyhaven.com/a/marble_01",
+  "tint": null,
+  "use": "Kursaal columns, foyer walls, stair"
+ },
+ "moss": {
+  "decal": false,
+  "size": [
+   1,
+   1
+  ],
+  "source": "https://ambientcg.com/view?id=Moss002",
+  "tint": null,
+  "use": "growth on wet stone and at the water line"
+ },
+ "paint_peeling": {
+  "decal": false,
+  "size": [
+   1.8,
+   1.8
+  ],
+  "source": "https://polyhaven.com/a/peeling_painted_wall",
+  "tint": null,
+  "use": "water-damaged walls near the flood line"
+ },
+ "parquet": {
+  "decal": false,
+  "size": [
+   3.4,
+   3.4
+  ],
+  "source": "https://polyhaven.com/a/herringbone_parquet",
+  "tint": null,
+  "use": "dress-circle corridor, bar, boxes"
+ },
+ "planks_dark": {
+  "decal": false,
+  "size": [
+   2.0,
+   2.0
+  ],
+  "source": "https://polyhaven.com/a/dark_wooden_planks",
+  "tint": null,
+  "use": "backstage, fly galleries, wings"
+ },
+ "plaster_damaged": {
+  "decal": false,
+  "size": [
+   1.85,
+   1.85
+  ],
+  "source": "https://polyhaven.com/a/damaged_plaster",
+  "tint": null,
+  "use": "run-down walls, ceilings"
+ },
+ "plaster_painted": {
+  "decal": false,
+  "size": [
+   2.0,
+   2.0
+  ],
+  "source": "https://polyhaven.com/a/painted_plaster_wall",
+  "tint": null,
+  "use": "walls"
+ },
+ "roof_tiles": {
+  "decal": false,
+  "size": [
+   4.0,
+   4.0
+  ],
+  "source": "https://polyhaven.com/a/clay_roof_tiles",
+  "tint": null,
+  "use": "town roofs"
+ },
+ "stage_boards": {
+  "decal": false,
+  "size": [
+   3.0,
+   3.0
+  ],
+  "source": "https://polyhaven.com/a/old_wood_floor",
+  "tint": null,
+  "use": "stage floor"
+ },
+ "stucco": {
+  "decal": false,
+  "size": [
+   1.998,
+   1.998
+  ],
+  "source": "https://polyhaven.com/a/white_stucco",
+  "tint": null,
+  "use": "ceilings, upper walls"
+ },
+ "terrazzo": {
+  "decal": false,
+  "size": [
+   2.0,
+   2.0
+  ],
+  "source": "https://polyhaven.com/a/terrazzo_tiles",
+  "tint": null,
+  "use": "Kursaal vestibule floor (1958)"
+ },
+ "tiles_dirty": {
+  "decal": false,
+  "size": [
+   2.26,
+   2.26
+  ],
+  "source": "https://polyhaven.com/a/dirty_tiles",
+  "tint": null,
+  "use": "baths, washrooms"
+ },
+ "velvet": {
+  "decal": false,
+  "size": [
+   0.284,
+   0.273
+  ],
+  "source": "https://polyhaven.com/a/velour_velvet",
+  "tint": null,
+  "use": "seats, curtains, box hangings"
+ },
+ "wallpaper_decrepit": {
+  "decal": false,
+  "size": [
+   2.5,
+   2.5
+  ],
+  "source": "https://polyhaven.com/a/decrepit_wallpaper",
+  "tint": null,
+  "use": "corridors, offices, backstage"
+ }
+}

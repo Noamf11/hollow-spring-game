@@ -1,0 +1,169 @@
+{
+ "version": 1,
+ "zone": "greatHall",
+ "hash": "d772b12c",
+ "size": 2048,
+ "pages": 2,
+ "pad": 2,
+ "density": 10,
+ "encoding": "rgbm-sqrt-split",
+ "layers": [
+  {
+   "name": "sun",
+   "range": 0.49063652753829956,
+   "files": [
+    {
+     "rgb": "sun-0.webp",
+     "m": "sun-0.m.webp"
+    },
+    {
+     "rgb": "sun-1.webp",
+     "m": "sun-1.m.webp"
+    }
+   ]
+  },
+  {
+   "name": "sky",
+   "range": 0.504077136516571,
+   "files": [
+    {
+     "rgb": "sky-0.webp",
+     "m": "sky-0.m.webp"
+    },
+    {
+     "rgb": "sky-1.webp",
+     "m": "sky-1.m.webp"
+    }
+   ]
+  },
+  {
+   "name": "lamps",
+   "range": 32.98281478881836,
+   "files": [
+    {
+     "rgb": "lamps-0.webp",
+     "m": "lamps-0.m.webp"
+    },
+    {
+     "rgb": "lamps-1.webp",
+     "m": "lamps-1.m.webp"
+    }
+   ],
+   "groups": [
+    "main"
+   ]
+  }
+ ],
+ "bake": {
+  "time": 0,
+  "sun": {
+   "dir": [
+    -0.7969220629908464,
+    0.27563735581699916,
+    0.5375307187469628
+   ],
+   "color": [
+    1,
+    0.8,
+    0.56
+   ],
+   "intensity": 9,
+   "elevation": 16,
+   "turn": 34,
+   "turbidity": 5,
+   "isMoon": false
+  },
+  "fill": {
+   "color": [
+    0.62,
+    0.74,
+    1
+   ],
+   "intensity": 0.5,
+   "ground": [
+    0.41700000000000004,
+    0.34199999999999997,
+    0.306
+   ]
+  },
+  "skyStrength": 0.35,
+  "samples": 32,
+  "probeSamples": 512,
+  "sky": {
+   "pictures": [
+    {
+     "name": "golden_hour",
+     "turn": -1.8381807682004279,
+     "sun": {
+      "row": 485,
+      "col": 1255,
+      "u": 0.613037109375,
+      "elevationDeg": 4.66,
+      "peak": 15.44,
+      "skyAround": 1.4199,
+      "radiusDeg": 0.85,
+      "pixels": 69,
+      "fill": [
+       1.207,
+       0.875,
+       0.7422
+      ],
+      "removedFacingSun": 0.00233260337936985,
+      "peakInFile": 32.996
+     },
+     "clipToRange": {
+      "range": 16,
+      "pixels": 105,
+      "removedPercent": 0.0212
+     },
+     "sunRemovedPercent": 0.0259,
+     "openFloorBefore": 2.5480213556329376,
+     "openFloorAfter": 2.5476046021367535,
+     "file": "tools/bake/cache/skies/golden_hour.hdr"
+    }
+   ],
+   "final": {
+    "openFloor": [
+     2.3339,
+     2.9353,
+     3.9235
+    ],
+    "openFloorLum": 2.8787931868067314,
+    "sphereLum": 8.448766354539321
+   },
+   "strength": 1.0,
+   "glass": 0.35
+  },
+  "seconds": 240,
+  "date": "2026-12-15",
+  "meaning": {
+   "sun": "sunlight after at least one bounce (direct sun is live)",
+   "sky": "sky light, direct and bounced",
+   "lamps": "all lamps, direct and bounced, in their colours"
+  }
+ },
+ "probes": {
+  "file": "probes.json",
+  "min": [
+   -16,
+   -2.5,
+   -22
+  ],
+  "max": [
+   16,
+   10,
+   22
+  ],
+  "res": [
+   10,
+   5,
+   16
+  ],
+  "layers": [
+   "sun",
+   "sky",
+   "lamps"
+  ],
+  "layout": "float32 [layer][probe: x fastest, then y, then z][9 coefficients][r, g, b]"
+ }
+}

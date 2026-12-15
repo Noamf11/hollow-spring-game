@@ -1,0 +1,14 @@
+{
+  "name": "hollow-spring",
+  "private": true,
+  "type": "module",
+  "description": "Hollow Spring: a first-person exploration game in the browser. No build step: the files are the game.",
+  "scripts": {
+    "serve": "node tools/serve.js",
+    "test": "node --import ./tests/register.mjs --test \"tests/unit/**/*.test.js\"",
+    "e2e": "node tests/e2e/run.js",
+    "publish-check": "node tools/publish-check.js",
+    "progress": "node tools/progress.js",
+    "usage": "node tools/usage.js"
+  }
+}

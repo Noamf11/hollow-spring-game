@@ -1,0 +1,409 @@
+// tuning.js: every number that decides how the game FEELS lives here.
+// Change a value, reload the page, and feel the difference.
+//
+// Units: meters, seconds, meters per second. 1 unit in the 3D world = 1 meter.
+
+export const TUNING = {
+  player: {
+    radius: 0.3,          // the player is a capsule (a pill shape) this thick
+    height: 1.75,         // standing height of the capsule
+    eyeHeight: 1.62,      // camera height above the feet
+    crouchHeight: 1.0,
+    crouchEye: 0.88,
+    crouchTime: 0.17,     // seconds to crouch down; the body eases in and out of it (no hard start or stop)
+    standTime: 0.22,      // seconds to stand back up (a little slower: you push yourself up)
+
+    walkSpeed: 3.3,
+    sprintSpeed: 5.8,
+    crouchSpeed: 1.7,
+    groundAccel: 48,      // how quickly you reach full speed on the ground
+    groundFriction: 11,   // how quickly you stop when you let go of the keys
+    stopSpeed: 1.2,       // friction never works on less speed than this, so the last bit of a stop
+                          // is crisp instead of a long slow creep
+    airAccel: 14,         // steering while in the air (lower = more commitment to a jump)
+    airSteer: 0.8,        // in the air you can steer up to this share of your ground speed
+                          // (or keep your take-off speed, if that was faster)
+    edgeSlip: 0.9,        // m/s you slide off a corner too small to stand on
+
+    // Real gravity is 9.81 m/s². Games almost always use about twice that, because a
+    // jump under real gravity feels slow and floaty when you watch it through a camera.
+    gravity: 21,
+    fallGravity: 1.18,    // gravity is this much stronger on the way down: a jump rises softly
+                          // and lands crisply, which reads as "weight" instead of "floaty"
+    jumpHeight: 1.15,     // how high the feet rise in a full jump
+    jumpCutoff: 0.45,     // letting go of Space early keeps this fraction of upward speed
+    coyoteTime: 0.12,     // you can still jump this long after walking off a ledge
+    jumpBuffer: 0.13,     // pressing jump this early before landing still counts
+    maxFallSpeed: 38,
+    landSoft: 1.5,        // landing at this speed (m/s) or slower has impact 0...
+    landHard: 14.5,       // ...and at this speed impact 1 (a full jump lands at about 0.45,
+                          // the 5 m drop from the gallery at 1)
+    landSoundSpeed: 2.2,  // faster than this a landing is a thud with a camera dip; slower, a footstep
+
+    stepHeight: 0.38,     // ledges up to this height are walked up automatically
+    slopeLimitY: 0.62,    // surfaces steeper than this (normal.y below it) are not "ground"
+
+    mantleReach: 2.15,    // highest ledge (above the feet) you can pull yourself onto
+    mantleMin: 0.45,
+    mantleTime: 0.42,     // seconds a ledge climb takes...
+    mantleTimeLow: 0.75,  // ...times this for the lowest ledge...
+    mantleTimeHigh: 1.15, // ...and this for the highest (a high pull-up takes longer)
+    vaultTimeK: 1.15,     // a vault over a railing takes this much longer (you swing over it)
+    swimClimbTimeK: 1.1,  // climbing out of water takes this much longer (wet, heavy)
+    climbExitSpeed: 1.2,  // forward speed you keep after a climb, so you flow on instead of stopping dead
+    grabMaxFall: 10,      // falling faster than this (m/s), your hands cannot catch a ledge
+    climbLeanBack: 0.12,  // a climb may start up to this far back from the wall (m), so the body
+                          // does not graze a lip or moulding under the edge on its way up
+    vaultDrop: 0.6,       // a railing can be vaulted if the floor behind it is at most this far below
+
+    swimSpeed: 2.7,
+    swimSprint: 3.9,
+    swimAccel: 9,
+    swimDrag: 2.6,
+    buoyancy: 5.5,        // gentle push toward the surface when you do nothing
+    wadeSlowdown: 0.55,   // walking speed factor in waist-deep water
+    breath: 28,           // seconds of air under water
+    breathRefill: 3.5,    // seconds to fill your lungs again at the surface
+    swimChest: 1.3,       // water this deep (from the feet) lifts you off the floor: you swim
+    floatEyes: 0.1,       // floating at rest, the eyes stay this far above the water
+    plungeDrag: 0.9,      // water brakes a fast fall hard (a dive from high up stops within ~2 m)
+    swimRippleStride: 1.1, // metres swum at the surface between two little rings of ripples
+
+    mouseSensitivity: 0.0022,
+    fov: 74,
+    sprintFov: 6,         // extra field of view while sprinting (gives a feeling of speed)
+    headBob: 1.0,
+    bobHeight: 0.024,     // how far the eyes dip on each footstep while walking
+    bobSprint: 0.15,      // a sprint dips this much deeper (0.15 = 15 %); more felt bouncy
+    bobSway: 0.015,       // side to side sway of the head between left and right foot
+    bobPitch: 0.15,       // the view tips down by this share of the dip (radians per metre)
+    strideWalk: 0.74,     // meters per footstep while walking...
+    strideSprint: 1.05,   // ...and while sprinting (longer steps = slower rhythm per meter)
+    landDip: 0.13,        // how far the camera sinks after the hardest landing, then springs back
+    landDipCurve: 1.8,    // soft landings dip much less than hard ones (dip = landDip * impact^this)
+    landSpring: 140,      // stiffness of that spring (higher = quicker, snappier recovery)
+    landDamping: 0.8,     // 1 = comes back without overshooting; lower = bounces a little
+    landDipMax: 0.25,     // the camera never sinks further than this (metres)
+    strafeRoll: 1.1,      // degrees the view leans when you step sideways
+  },
+
+  interact: {
+    reach: 2.6,           // how far away you can use things
+    aimRadius: 0.42,      // how precisely you have to look at them
+    throwSpeed: 9.5,
+    carryDistance: 1.15,
+  },
+
+  flashlight: {
+    intensity: 55,        // brightness at the very centre of the beam
+    angle: 0.5,           // half-angle of the whole cone, spill included (radians, about 29 degrees)
+    penumbra: 0.35,       // the outer part of the cone where the spill fades out
+    // The beam's pattern (see flashlight.js), as parts of the cone's radius and of full brightness:
+    core: 0.22,           // size of the hot core (it fades softly, there is no hard edge)
+    halo: 0.24,           // the reflector's dimmer ring of light around the core
+    spill: 0.07,          // the weak light at the edge of the cone
+    fringe: 0xffd9a8,     // the halo and spill are a little warmer than the core
+    haze: 0.4,            // how much the beam lights up the dusty air (1 = as bright as the surfaces)
+    hazeAngle: 0.12,      // only the core lights the air (radians): a thin shaft, not a grey cone
+    distance: 34,
+    color: 0xffe4c2,      // warm white, like an old incandescent bulb
+    lag: 13,              // how quickly the beam catches up when you turn (lower = lazier hand)
+    shadowSize: 512,      // shadow map size in pixels
+  },
+
+  water: {
+    fillSeconds: 26,      // how long the great pool takes to fill
+  },
+
+  // Carrying, throwing and touching things (src/play/play.js)
+  play: {
+    carryFollow: 22,      // how quickly a carried thing catches up with the hands (higher = stiffer)
+    carryDrop: 0.22,      // the hands are this far below the line of sight (m)
+    snagDistance: 1.6,    // a carried thing stuck this far behind the hands is let go (m)...
+    snagClosing: 0.6,     // ...when it comes closer slower than this (m/s)...
+    snagTime: 0.3,        // ...for this long (s) (physics engine only: it needs a moment to get going)
+    liftFirst: 0.06,      // a thing picked up first rises this much straight up (m), then goes to the hands
+    throwLift: 1.2,       // a throw also goes this much upward (m/s), as an arm swings up
+    keepSpeed: 0.6,       // share of your own walking speed a thrown or dropped thing keeps
+    touchEye: 0.65,       // a token this close to the eyes is taken (m)
+    touchBody: 0.35,      // ...or this close to the body's surface (m)
+  },
+
+  // Balls and other round things (src/play/bodies.js): the defaults; each thing can override them
+  bodies: {
+    radius: 0.2,
+    bounce: 0.6,          // share of the speed into a surface that comes back out (0 = clay, 1 = superball)
+    friction: 0.35,       // how much sideways speed a bounce eats
+    roll: 0.6,            // how quickly rolling slows down on the floor (per second)
+    airDrag: 0.05,        // how quickly air slows it (a beach ball is high, a stone low)
+    density: 0.1,         // compared with water: below 1 floats, above 1 sinks
+    gravity: 14,          // lighter than the player's (player.gravity): things fly in long, readable arcs
+    kickPush: 1.25,       // walking into a ball passes on this share of your speed
+    kickLift: 0.35,       // ...and pops it up this share of your speed (light balls more)
+  },
+
+  // Baked light (lightmaps, see src/world/kit/lightmapUV.js and tools/bake/). Not a feel number
+  // like the others, but one the whole look hangs on, and the game and the bake tool must agree
+  // on it. Changing any of these moves every chart: rebake every zone afterwards.
+  lightmap: {
+    density: 10,          // lightmap pixels per metre of surface (10 = a 10 cm pixel)
+    size: 2048,           // pages are this many pixels square
+    pad: 2,               // margin round every chart, in pixels (keeps neighbours' light apart)
+    angle: 60,            // a chart takes in triangles that turn at most this far (degrees)
+    mergeArea: 1.0,       // a repeated piece with at least this much surface (m²) is drawn merged
+                          // with the rest instead of as an instance, so it gets its own baked light
+  },
+
+  // [systems] The helper robot (src/game/robot.js rules, src/actors/robot.js figure)
+  helper: {
+    follow: 2.0,          // metres it keeps from you while following
+    slack: 0.7,           // it sets off again once it is this much further away than that
+    hover: 1.2,           // height above your feet while following (about your chest)
+    speed: 3.6,           // m/s flying
+    catchUp: 7.5,         // m/s when far behind
+    accel: 7,             // m/s per second
+    passageSpeed: 1.1,    // m/s inside a vent or a low gap
+    minAboveFloor: 0.28,  // lowest it flies over a floor (its own radius and a little)
+    aboveWater: 0.45,     // it keeps this far above water (it does not swim)
+    lose: 24,             // further from you than this, or out of sight for lostTime: it hops back to you
+    lostTime: 4,
+    sendRange: 16,        // how far away a grille or switch can be to send it there (m)
+    aimRadius: 0.55,      // how close to the middle of the screen it must be to be chosen (m at the thing)
+    workTime: 1.6,        // seconds at a switch or at the far end of a vent
+    size: { w: 0.3, h: 0.34 },   // its width and height with the propeller folded (it fits gaps this big)
+    personalSpace: 1.1,   // it keeps out of the space right in front of your face
+    tickStride: 0.45,     // metres flown between two clicks of its clockwork
+  },
+  // [/systems]
+  // [coop] Playing together (src/net/): how often you tell the others where you are, and how
+  // the others' figures are smoothed. Small groups exploring together, not a race.
+  coop: {
+    sendHz: 10,           // position updates sent per second while you move (none while you stand)
+    delay: 0.12,          // others are shown this far in the past, so there is always a next step to glide to
+    extrapolate: 0.25,    // when updates stop coming, a figure keeps going at most this long, then waits
+    snapDistance: 4,      // a jump further than this between two updates is a teleport: no gliding
+    maxOthers: 8,         // figures drawn at once (the nearest ones); everyone is listed under Tab
+    pingSeconds: 8,       // a marked spot (T) stays this long
+    waveSeconds: 2.4,     // a wave (G) lasts this long
+    waveEvery: 1.0,       // one wave per player per second at most...
+    pingEvery: 1.5,       // ...and one marked spot per 1.5 s
+    pingReach: 60,        // T marks the first surface within this distance where you look
+  },
+  // [/coop]
+
+  // Kinds of ball that turn up in more than one place (the hall now, the water park later).
+  balls: {
+    beach: { bounce: 0.72, friction: 0.25, roll: 0.9, airDrag: 0.55, density: 0.06, gravity: 12 },   // big, light, floats high, drifts in the air
+    rubber: { bounce: 0.82, friction: 0.3, roll: 0.35, airDrag: 0.03, density: 0.85 },               // small and lively, floats low
+  },
+
+  // Things that move by real physics: chairs, crates, bottles, planks, and the balls too
+  // (src/physics/rigid.js for the engine, src/physics/dynamics.js for the player's part in it).
+  physics: {
+    gravity: 14,          // m/s², as for the balls above: lighter than the player's, for long readable arcs
+    step: 1 / 60,         // the world moves in fixed steps of this many seconds, whatever the screen
+                          // does; the picture blends the last two steps, so motion stays smooth
+    maxSteps: 4,          // at most this many steps per frame: after a long stall the world goes
+                          // on from where it was instead of racing to catch up
+    maxAwake: 40,         // at most this many things move at once; the farthest are put to rest
+    keepAwake: 4,         // ...but never one this close to the eyes (m)
+    unparkDistance: 8,    // a thing put to rest far away moves on when you come this close (and there is room) (m)
+
+    friction: 0.6,        // default grip of a thing (0 = ice, 1 = rubber on stone)
+    restitution: 0.1,     // default bounce (0 = none; balls have their own)
+    roomFriction: 0.6,    // grip of floors and walls
+    airDrag: 0.02,        // how quickly air slows a thing (per second)
+    spinDrag: 0.15,       // ...and its turning (a little: things do not spin forever)
+    impactSpeed: 1.2,     // a sudden change of speed bigger than this (m/s) is a knock you hear
+    impactGap: 0.09,      // seconds between two knocks of the same thing (a rattle, not a buzz)
+    lostBelow: -40,       // a thing that falls below this height is put back where it started
+
+    waterDensity: 1000,   // kg per cubic metre: what floats is lighter than this for its size
+    floatCell: 0.14,      // spacing of the points that feel the water (m): finer = smoother, slower
+    waterDrag: 1.2,       // how quickly water slows a thing fully under (per second), gently...
+    waterDragQuad: 1.0,   // ...and much more when fast (the drag of pushing water aside; 1 = a box)
+    addedMass: 0.5,       // a thing moving in water drags this share of the water it pushes aside along
+    waterSpin: 2.5,       // ...and its turning
+    surfaceDrag: 3.5,     // a floating thing loses its bobbing to the little waves it makes (per second)
+    splashSpeed: 0.6,     // falling into water faster than this (m/s) makes a splash
+    draft: 0.035,         // m/s: the faint air over the water that makes floating things wander
+    rippleShove: 0.25,    // passing ripples push floating things outward this much
+
+    playerMass: 70,       // kg: a chair flies out of your way, a crate gives way slowly
+    solidMass: 10,        // kg: things at least this heavy are solid to walk into and to stand on
+    tumbleSpin: 1.5,      // rad/s: a solid thing turning faster (falling over) is not solid while it falls
+    pushSpeed: 1.6,       // m/s: the fastest you can shove a heavy thing (less the heavier it is)
+    pushForce: 450,       // N: how hard you can lean into it
+    pushBounce: 0.2,      // a light thing you walk into leaves a little faster than you walk
+    leanTime: 1.1,        // s: walking into a heavy thing barely moves it; you lean in, and after
+                          // this long you push with all you have (the push grows with the square
+                          // of the time leaned, see src/physics/push.js)
+    softDepth: 0.05,      // a light thing pinned against a wall lets your body sink this far into it (m)
+
+    carryMass: 25,        // kg: heavier things cannot be picked up
+    holdRate: 22,         // how quickly a carried thing closes the gap to the hands (per second)...
+    carryHeavy: 0.04,     // ...this much slower per kg (a crate lags behind your hands, a bottle does not)
+    holdSpeed: 14,        // a carried thing never moves faster than this (m/s)
+    holdForce: 500,       // N: how hard your arms can push or pull what you carry
+    holdTurn: 10,         // how quickly a carried thing turns with you (per second)
+    holdSpin: 0.4,        // a carried ball turns slowly in the hands (radians per second)
+    throwMass: 3.5,       // kg: anything heavier is thrown slower (speed x the root of throwMass / mass)
+    throwSpin: 4,         // a thrown thing (not a ball) turns end over end this fast (radians per second)
+
+    // Floating things (balls, the lifebuoy, planks, paper) turn slowly as they drift, each its
+    // own way, as real flotsam does on still water.
+    floatTurn: 0.07,      // rad/s: the most a float turns by itself
+    floatTurnRate: 4,     // how quickly it takes up that turn (per second; the water's own drag
+                          // on turning, waterSpin, holds it to about 60% of floatTurn)
+    // A thing moving through the water leaves rings behind it (the pool's ripple grid).
+    wakeStride: 0.3,      // m between two rings of a float pushed along (or bobbing hard)
+    wakeSpeed: 0.12,      // m/s: slower than this it leaves no rings (the slow drift is silent)
+    // Light flat things (paper, see src/physics/aero.js). The air works on them only while they
+    // move; a page at rest costs nothing until the air round it moves faster than paperWake.
+    paperWake: 1.2,       // m/s of air (wind or a passing body) that wakes a resting page
+    paperSpin: 25,        // rad/s: the fastest a page tumbles (the air holds it back hard)
+  },
+
+  // The air you can see (src/engine/air.js): dust in a sunbeam swirls behind you, a page on the
+  // floor lifts when you hurry past. Walking pushes "puffs" of air along.
+  air: {
+    stride: 0.55,         // m walked between two puffs of your body
+    gap: 0.33,            // s: at least this long between two (so 12 puffs cover 4 s of walking)
+    minSpeed: 0.4,        // m/s: standing still or shuffling stirs nothing
+    bodyHeight: 1.0,      // m above the feet: where your body pushes most of the air
+    radius: 0.85,         // m: how far round you the air is pushed
+    carry: 0.55,          // the air moves at this share of your speed...
+    swirl: 0.35,          // ...and rolls over this far (radians per m/s of your speed)
+    settle: 0.7,          // s: stirred air slows down this quickly
+    life: 4.0,            // s: after this a puff is gone and its dust drifts as before
+    knockRadius: 0.35,    // m: a thing falling on the floor squeezes air out this far (plus its size)
+    knockBurst: 1.4,      // m/s outward at the edge of that, for a hard knock
+    dustWind: 1.0,        // the dust rides the wind at this share of its speed
+  },
+  // Things the air and a push move: the wind of each zone (src/engine/wind.js), cloth
+  // (src/physics/cloth.js) and hanging things (src/physics/hanging.js). How to use them: docs/motion.md.
+  motion: {
+    // the air
+    still: 0.06,          // m/s: the drift of a closed room's own air (warm air rising, cold sinking)
+    gustAmount: 0.45,     // a gust adds (or a lull takes away) up to this share of a draft's speed
+    gustRate: 0.16,       // ...coming and going about this many times a second (smooth, never a jolt)
+    draftWander: 0.18,    // a draft's direction wanders across itself this much (0.18 = about 10°)
+    draftSpread: 0.22,    // a draft widens by this many metres per metre it travels (a free jet, about 12°)
+    gravity: 9.81,        // m/s²: the real one. A lamp on a 1 m cord swings once in 2 seconds; with the
+                          // balls' lighter-feeling gravity (14) every pendulum would look hurried
+    airDensity: 1.2,      // kg/m³
+
+    // cloth (src/physics/cloth.js)
+    clothNear: 8,         // m: cloth this close to the eyes (and in view) is simulated...
+    clothFar: 9.5,        // ...and goes back to swaying in the shader beyond this (no flicker at one line)
+    clothSim: { low: 1, medium: 3, high: 4, ultra: 8 },   // at most this many cloths simulated at once
+    clothStep: 1 / 60,    // s: the cloth moves in fixed steps...
+    clothMaxSteps: 2,     // ...at most this many a frame (after a stall it goes on, it does not race)
+    clothIterations: 5,   // times the threads are pulled back to length each step (more = less stretch)
+    clothDamping: 0.012,  // share of its speed a weight loses each step to the air and its own weave
+    clothDrag: 1.1,       // drag of fabric met face-on (a flat plate: 1.1-1.3)
+    clothSkin: 0.4,       // how much air moving along the cloth drags it along (per second)
+    clothRipple: 0.25,    // the wind over a cloth is uneven by this share (a ripple running down it)
+    clothThickness: 0.02, // m: how far from a body, floor or wall the cloth stays
+    clothPushKeep: 0.85,  // of a push by a body, this share moves the cloth without making it swing
+    clothSleep: 0.0008,   // m per step: a cloth whose every weight moves less than this...
+    clothSleepTime: 1.0,  // ...for this many seconds sleeps until something touches it
+    clothStack: 0.22,     // a curtain drawn fully open gathers into this share of its rail
+    clothOpenSpeed: 0.5,  // m/s: how fast a curtain's rail rings slide when it is drawn
+    clothBlend: 1.2,      // s: a cloth leaving the simulation turns into the shader's sway over this long
+    clothWake: 0.25,      // m/s: the wind at a sleeping cloth changing by this much wakes it
+    clothRustle: 0.06,    // m of push in a step: a rustle you hear (louder the harder)
+
+    // hanging things (src/physics/hanging.js; how each kind swings: HANG_KINDS there)
+    hangSleep: 0.002,     // m: swinging less than this (and slower than this per second), it rests
+    hangNear: 30,         // m: hanging things farther than this from the eyes are not moved at all
+    hangBounce: 0.4,      // a ball bounces off a lamp or a chandelier keeping this share of its speed
+    hangCreak: 0.04,      // m: a swing wider than this creaks at its turning points (louder the wider)
+  },
+  // [attendant] The Attendant, the last night watchman (rules: src/game/attendant.js, figure:
+  // src/actors/attendant.js). He never hurts anyone: if he catches you he walks you back to a bench.
+  attendant: {
+    height: 1.94,         // tall and thin; his eyes are at `eye`
+    eye: 1.8,
+    catchDistance: 1.1,   // this close (and not hidden) he takes you by the arm
+    catchHeight: 1.3,     // ...if your feet are within this height of his (not on the gallery above him)
+    senseEvery: 0.1,      // seconds between two looks and listens (cheap; nobody notices 0.1 s)
+    arrive: 0.45,         // a point counts as reached this close (m)
+    turnRate: 3.2,        // how quickly he turns to face where he walks (higher = snappier)
+    directMax: 9,         // he walks straight to a place this near when nothing is in the way...
+    // ...otherwise along his route points, and the last bit straight if it is at most this long
+    approachMax: 6,
+    // How far (m) a sound carries before his hearing and the walls take their share. Crouching
+    // makes no sound at all; landings and splashes scale with how hard they were (0..1).
+    noise: { run: 16, walk: 4.5, crouch: 0, swim: 3.5, jump: 5, land: 14, splash: 20 },
+    wallDamp: 0.45,       // each wall between you and him keeps this share of the reach
+    shrug: 0.2,           // a sound this faint (0..1 at his ear) makes him stop and listen, nothing more
+    loud: 0.6,            // ...this loud and he comes at once, without the pause
+    // Sight: a cone in front of him (half-angle in radians) and how far he sees you. In the dark
+    // only `dark` metres; in daylight indoors up to `daylight` of the way to `lit`; with your
+    // flashlight on, `lit`. His own lantern shows anyone within `lantern` metres, in the cone or not.
+    cone: 0.95, dark: 4.0, lit: 26, daylight: 0.3, lantern: 2.6,
+    crouchSight: 0.6,     // crouched (and the flashlight off) you are seen only this share as far
+    submerged: 0.1,       // with this much water over your eyes, nobody can see you at all
+    alert: 2,             // while investigating or searching he notices this many times faster
+    forget: 0.6,          // a half-noticed glimpse fades at this rate (per second) once you are gone
+    hideSeen: 1.5,        // you stepped into a locker this soon after he last saw you: he saw it
+    wanderRadius: 9,      // while searching he looks round the route points this close to the place
+    lookPause: [1.6, 3.2],   // seconds he stands still at each place he searches (random in between)
+    // How strongly the drone (the low hum of unease) plays in each of his states, 0..1.
+    tension: { patrol: 0, listen: 0.3, investigate: 0.55, search: 0.7, follow: 1, escort: 0.5, return: 0.15 },
+    tensionRate: 0.6,     // how quickly the drone follows (per second): it swells, it does not jump
+    droneReach: 28,       // the drone is only felt within this distance of him (m)
+    stepStride: 0.82,     // metres between two of his footsteps
+    creakEvery: [2.5, 6], // seconds between two creaks of the lantern handle while he walks
+    lanternPower: 7,      // the lantern's light (a dim oil flame) and how far it reaches (m)
+    lanternRange: 9,
+    lanternPriority: 3,   // the lamp pool counts the lantern as this many lamps: near you, it keeps its light
+    // The catch: how long he holds your arm before the picture goes dark, the dark itself, and
+    // how long you take to come round on the bench.
+    escort: { hold: 1.1, fade: 1.6, dark: 1.4, wake: 2.6, stand: 0.9 },
+    farFromBench: 14,     // after a catch he goes back to his round at least this far from your bench
+    benchReach: 3,        // passing a bench this close makes it the one you wake at
+    // The spooky levels (Settings: Mood). 'off' has no entry: he never comes.
+    levels: {
+      // slow, hard of hearing, patient: he searches a long time, but you can slip away
+      normal: { walk: 1.0, hurry: 1.55, follow: 2.0, hearing: 0.6, sight: 0.8, listen: 3.2, notice: 1.4,
+        loseSight: 3.5, search: 24, grace: 30, drone: 0.35, opensLocker: false },
+      // quicker on his feet, sharp ears and eyes, short warnings; sees you step into a locker
+      hard: { walk: 1.25, hurry: 2.2, follow: 2.9, hearing: 1.0, sight: 1.15, listen: 1.2, notice: 0.5,
+        loseSight: 6, search: 16, grace: 14, drone: 1, opensLocker: true, openReach: 5 },
+    },
+  },
+
+  // Hiding (src/play/hide.js): a locker you step into with E, or deep water.
+  hide: {
+    enter: 0.55,          // seconds to step in (door opens, you turn round, door closes)
+    exit: 0.45,           // seconds to step out
+    lookYaw: 0.5,         // inside you can turn your head this far left and right (radians)...
+    lookPitch: 0.3,       // ...and up and down
+    breathEvery: [3.2, 4.2],   // seconds between two breaths you hear inside (quicker when he is near)
+    breathNear: 6,        // he is "near" within this distance (m): your breathing quickens and quietens
+  },
+  // [/attendant]
+
+  // [talk] The townsfolk and the echoes of 1912 (rules: src/game/dialogue.js, figures:
+  // src/actors/npc.js, the talk box: src/ui/dialogue.js, wiring: src/play/talk.js).
+  talk: {
+    readBase: 1.6,        // a line stays up this long plus readPerChar per letter (an echo's
+    readPerChar: 0.055,   // subtitles, a townsperson's mouth moving), between readMin and readMax
+    readMin: 2.4,
+    readMax: 9,
+    lookNear: 4,          // townsfolk turn their head and eyes to you within this distance (m)
+    headYaw: 1.05,        // how far a head turns left or right (radians); the chest helps beyond
+    headPitch: 0.45,      // ...and up or down
+    blinkEvery: [2.2, 5.5],   // seconds between two blinks
+    turnToTalk: 4.5,      // how quickly your view turns to the face of the one you talk to
+    personFill: 2.2,      // townsfolk take this many times the probe grid's soft light (faces must read)
+    echoFadeIn: 1.6,      // seconds an echo takes to brighten out of the air...
+    echoFadeOut: 2.2,     // ...and to fade away after its last line
+    echoTail: 1.2,        // a pause after the last line before it fades
+    echoHeight: 3,        // an echo starts only for a player within this height of its place (m)
+    echoLeave: 2.5,       // walking further than this many radii away stops an echo half way
+  },
+  // [/talk]
+};

@@ -1,0 +1,462 @@
+{
+  "about": "Where the build of Hollow Spring stands. One file: the progress page (progress/index.html) and the terminal command (npm run progress) both read it. Update it whenever a task starts or finishes. Hours are building time, a guess: low and high. status is done, doing or todo.",
+  "updated": "2026-12-15T13:25:00Z",
+  "started": "2026-12-14T08:47:00Z",
+  "picture": {
+    "file": "hall.webp",
+    "caption": "The Great Thermal Hall in a test picture, with the new water"
+  },
+  "nextLink": {
+    "what": "the story start in the first hall, the lag fix and moving curtains and lamps, then the finished Kursaal",
+    "hours": [
+      0.5,
+      2
+    ]
+  },
+  "milestones": [
+    {
+      "id": "M0",
+      "name": "Setup",
+      "hours": [
+        0.5,
+        0.5
+      ],
+      "tasks": [
+        {
+          "t": "Project folder, three.js and collision library, local server",
+          "s": "done"
+        },
+        {
+          "t": "Test tools: unit tests, browser tests, screenshots from bookmarks",
+          "s": "done"
+        },
+        {
+          "t": "Debug commands for tests (window.__game)",
+          "s": "done"
+        }
+      ]
+    },
+    {
+      "id": "M1",
+      "name": "The first hall (prototype): the Great Thermal Hall",
+      "hours": [
+        7.5,
+        10.5
+      ],
+      "tasks": [
+        {
+          "t": "Light: sun with shadows, bounce light, reflections, light shafts, dust in the beams",
+          "s": "done"
+        },
+        {
+          "t": "Stained-glass windows and hall music (generated)",
+          "s": "done"
+        },
+        {
+          "t": "Things to do: the valve puzzle and red handwheel, lamp switch, 8 brass tokens, balls to throw, saved progress",
+          "s": "done"
+        },
+        {
+          "t": "Independent review and extra tests of the gameplay code (2 rounds: reviewer approves, 96 tests pass)",
+          "s": "done"
+        },
+        {
+          "t": "Player: walk, sprint, crouch, jump, climb ledges, swim, flashlight",
+          "s": "done"
+        },
+        {
+          "t": "Water: reflections, ripples, light patterns on the pool floor, under water, steam",
+          "s": "done"
+        },
+        {
+          "t": "Hall detail: architecture, materials, the stained glass in place",
+          "s": "done"
+        },
+        {
+          "t": "Menus: title screen, pause, settings, prompts",
+          "s": "done"
+        },
+        {
+          "t": "Calmer running (less head bounce); the pool starts deep enough to swim",
+          "s": "done"
+        },
+        {
+          "t": "You played it: the style is not right yet (so the new look below)",
+          "s": "done",
+          "who": "you"
+        }
+      ]
+    },
+    {
+      "id": "M2",
+      "name": "Game systems (used across the town)",
+      "hours": [
+        4,
+        6
+      ],
+      "tasks": [
+        {
+          "t": "Carry and throw, saved game",
+          "s": "done"
+        },
+        {
+          "t": "Quests and the journal (J)",
+          "s": "done"
+        },
+        {
+          "t": "Map of the resort (M)",
+          "s": "done"
+        },
+        {
+          "t": "The helper robot: follows you, goes through vents, presses switches (Q)",
+          "s": "done"
+        },
+        {
+          "t": "The Attendant: patrols the dark, hears running and splashes, sees the flashlight, escorts you out",
+          "s": "done"
+        },
+        {
+          "t": "Hiding in lockers and under water; spooky level Off, Normal, Hard",
+          "s": "done"
+        },
+        {
+          "t": "Tests: every rule in Node, a scripted meeting with the Attendant in the browser",
+          "s": "done"
+        }
+      ],
+      "speedup": 3
+    },
+    {
+      "id": "P0",
+      "name": "New look, step 0: baked ray-traced light, physics, sound",
+      "hours": [
+        3,
+        5
+      ],
+      "tasks": [
+        {
+          "t": "Hall review fixes merged",
+          "s": "done"
+        },
+        {
+          "t": "Design brief for the Kursaal (docs/kursaal.md)",
+          "s": "done"
+        },
+        {
+          "t": "Photographed HDR skies (CC0) in the sky, matched to the sun and the time of day",
+          "s": "done"
+        },
+        {
+          "t": "HDR screen output: highlights brighter than white on HDR screens (Chrome or Edge on a Mac), with a safe fallback",
+          "s": "done"
+        },
+        {
+          "t": "Light baked offline with ray tracing (Blender Cycles), proven on the current hall: before/after pictures",
+          "s": "done"
+        },
+        {
+          "t": "Real physics (Rapier): chairs, crates, bottles, planks; floating things bob and drift",
+          "s": "done"
+        },
+        {
+          "t": "Sound: steps, water, rooms that echo, impacts",
+          "s": "done"
+        },
+        {
+          "t": "Path-traced photo mode (P) from the earlier ray-tracing work",
+          "s": "done"
+        },
+        {
+          "t": "Rebake the first hall with the photographed HDR sky (on the rented graphics card)",
+          "s": "done"
+        }
+      ],
+      "speedup": 2
+    },
+    {
+      "id": "P1",
+      "name": "The Kursaal: a flooded 1912 concert hall, built to full quality",
+      "hours": [
+        8,
+        12
+      ],
+      "tasks": [
+        {
+          "t": "Portico, vestibule, grand foyer and imperial staircase",
+          "s": "done"
+        },
+        {
+          "t": "Auditorium: raked stalls under water, horseshoe balconies, boxes, glass ceiling, chandelier",
+          "s": "done"
+        },
+        {
+          "t": "Stage, orchestra pit, water organ, backstage and the fly tower climb",
+          "s": "done"
+        },
+        {
+          "t": "Photographic surfaces with wear: marble, velvet, gilt, plaster, oak, terrazzo",
+          "s": "doing"
+        },
+        {
+          "t": "Left-behind things: posters of the last season, programmes, a coat, the radio, the score",
+          "s": "done"
+        },
+        {
+          "t": "Baked light with lamp layers that switch; sun through the broken glass",
+          "s": "todo"
+        },
+        {
+          "t": "Water with mirror reflections and caustics; mirror wall in the foyer",
+          "s": "todo"
+        },
+        {
+          "t": "The puzzle: fuse, work lights, winch, the fire curtain, the organ; tokens and score pages",
+          "s": "done"
+        },
+        {
+          "t": "Sound of the hall: big warm echo, drips, pigeons, the radio hiss",
+          "s": "done"
+        },
+        {
+          "t": "Curtains that move, chandeliers that swing, drafts (motion kit)",
+          "s": "doing"
+        }
+      ],
+      "speedup": 3
+    },
+    {
+      "id": "ST",
+      "name": "The story: a salvage diver, a sketchy company, finds to bring back",
+      "hours": [
+        3,
+        5
+      ],
+      "tasks": [
+        {
+          "t": "Townsfolk and echoes system (talk, choices, figures of light)",
+          "s": "done"
+        },
+        {
+          "t": "First story written and merged (14 missions)",
+          "s": "done"
+        },
+        {
+          "t": "Rewrite for the dive: the company, the contract, the finds, the escape",
+          "s": "doing"
+        },
+        {
+          "t": "Finds to retrieve, with values, and the salvage basket",
+          "s": "doing"
+        }
+      ]
+    },
+    {
+      "id": "P2",
+      "name": "The town: the square and the street block",
+      "hours": [
+        8,
+        12
+      ],
+      "tasks": [
+        {
+          "t": "Town plan: every meeting point in one file",
+          "s": "done"
+        },
+        {
+          "t": "The square: bandstand, fountain, tram, spring pavilion, the company van",
+          "s": "doing"
+        },
+        {
+          "t": "Shops round the square: piano shop, pâtisserie, café, garage",
+          "s": "doing"
+        },
+        {
+          "t": "Outside of the baths and the route over the roofs",
+          "s": "doing"
+        },
+        {
+          "t": "The street and the hotel",
+          "s": "doing"
+        },
+        {
+          "t": "Places load as you come near (streaming)",
+          "s": "doing"
+        },
+        {
+          "t": "Time of day as baked sun layers",
+          "s": "todo"
+        }
+      ],
+      "speedup": 3
+    },
+    {
+      "id": "DV",
+      "name": "The dive: scuba gear, air, air stations, the mask",
+      "hours": [
+        2,
+        4
+      ],
+      "speedup": 1,
+      "tasks": [
+        {
+          "t": "3D swimming with fins, bubbles, muffled hearing",
+          "s": "doing"
+        },
+        {
+          "t": "Air for a few minutes; air pockets and air stations (checkpoints)",
+          "s": "todo"
+        },
+        {
+          "t": "Mask view, dive computer, helmet lamp",
+          "s": "todo"
+        }
+      ]
+    },
+    {
+      "id": "HU",
+      "name": "Creatures and scares: the hunt, jump scares, death",
+      "hours": [
+        3,
+        5
+      ],
+      "speedup": 1,
+      "tasks": [
+        {
+          "t": "The main creature: stalks, freezes in the lamp, lunges",
+          "s": "doing"
+        },
+        {
+          "t": "Lesser anomalies and the scare director (paced jump scares)",
+          "s": "todo"
+        },
+        {
+          "t": "Death sequence and back to the last air station",
+          "s": "todo"
+        }
+      ]
+    },
+    {
+      "id": "DP",
+      "name": "The Deep: the drowned city of performances",
+      "hours": [
+        8,
+        14
+      ],
+      "speedup": 2,
+      "tasks": [
+        {
+          "t": "City plan and streaming by district",
+          "s": "doing"
+        },
+        {
+          "t": "Opera palace district (1912)",
+          "s": "todo"
+        },
+        {
+          "t": "Frozen audiences, performers, music in the water",
+          "s": "todo"
+        },
+        {
+          "t": "Cabaret, variety, rock stage, circus, marionettes, backdrop cliffs",
+          "s": "todo"
+        },
+        {
+          "t": "The last find, the city wakes, the escape",
+          "s": "todo"
+        }
+      ]
+    },
+    {
+      "id": "P3",
+      "name": "Play together: co-op with invited friends",
+      "hours": [
+        3,
+        5
+      ],
+      "tasks": [
+        {
+          "t": "See each other: figures with name tags and smooth movement",
+          "s": "done"
+        },
+        {
+          "t": "Shared events (a valve opened, the organ played) and the state for late joiners",
+          "s": "done"
+        },
+        {
+          "t": "Tested with two browsers on the published page",
+          "s": "done"
+        }
+      ],
+      "speedup": 1.5
+    },
+    {
+      "id": "P4",
+      "name": "Finale and polish",
+      "hours": [
+        3,
+        5
+      ],
+      "tasks": [
+        {
+          "t": "Kursaal and the Deep baked; whole game played through",
+          "s": "todo"
+        },
+        {
+          "t": "Polish and final publish",
+          "s": "todo"
+        }
+      ],
+      "speedup": 3
+    }
+  ],
+  "waiting": [
+    {
+      "t": "On your HDR Mac in Chrome: open the game, look at the sun on the water and the lamps, try Settings > Picture > HDR brightness, and say what you see (and whether anything flickers or goes black)",
+      "when": "when you can"
+    },
+    {
+      "t": "Play the current link and say what feels wrong or great",
+      "when": "any time"
+    },
+    {
+      "t": "The game's name: Hollow Spring, Undersong, The Sunken Kursaal, or your own",
+      "when": "any time"
+    },
+    {
+      "t": "Friends to invite for co-op (they need a Claude account in your organization or an invite)",
+      "when": "before P3"
+    },
+    {
+      "t": "The 8-note organ theme the whole score is built on (default D F A G E D C D)",
+      "when": "before P4"
+    },
+    {
+      "t": "A name for the helper robot, and for the Attendant if you like",
+      "when": "before P4"
+    }
+  ],
+  "notes": "The hours are my best guess of building time, not clock time: nothing moves while the session is stopped. The guess gets sharper after chapter 1 is built, because then we know how long one whole area really takes. Work also pauses when the account reaches its 5-hour usage limit; it continues by itself when the limit resets.",
+  "playLink": {
+    "url": "https://claude.ai/artifact/BpjDxQ8uQG5y737WHHYNRo",
+    "what": "the first hall",
+    "note": "Playable now: the rebuilt Great Hall with ray-traced baked light, real physics, sound and photo mode (P). Walk, jump, climb, swim, the valve puzzle, brass tokens; Esc pauses"
+  },
+  "usage": {
+    "measured": "2026-12-15T08:42Z",
+    "output": 5883137,
+    "input": 8553,
+    "cacheRead": 863292430,
+    "cacheWrite": 23348839,
+    "replies": 4240,
+    "total": 892532959,
+    "usd": [
+      407,
+      477
+    ]
+  },
+  "previewLink": {
+    "url": "https://claude.ai/artifact/EG5utLXPaXADqHg5hLmRgG",
+    "what": "the Kursaal (rough)",
+    "note": "A first walk through the flooded concert hall: architecture and photographed surfaces only. No furniture, baked light or puzzle yet; you start on the portico"
+  }
+}

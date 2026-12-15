@@ -1,0 +1,479 @@
+// Materials: how each surface reacts to light. All of them are standard physically based
+// materials from three.js, plus three small additions of our own that are spliced into
+// their shader code (see patchStandard below):
+//   1. caustics: the dancing light patterns water throws onto pool floors, walls and ceilings
+//      (they reshape the light that already arrives, direct and bounced, and add none of their
+//      own: so they take the color of whatever light falls there)
+//   2. stained glass: sunlight that passes through a colored window arrives colored
+//   3. a switch that lets the light-probe grid, not the reflection image, supply bounce light
+//   4. baked light: surfaces with a place in the zone's lightmap pages take the light arriving
+//      on them from the pictures that Blender ray-traced (see lightmaps.js)
+import * as THREE from 'three';
+import { SWAY_GLSL } from '../physics/cloth.js';
+import { RGBM_GLSL } from './rgbm.js';
+
+// Uniforms shared by every material. Changing a value here changes it everywhere at once.
+const v4s = (n) => Array.from({ length: n }, () => new THREE.Vector4(0, 0, 0, 0));
+const v3s = (n) => Array.from({ length: n }, () => new THREE.Vector3());
+export const GU = {
+  uTime: { value: 0 },
+  uPoolA: { value: v4s(4) },           // per pool: minX, minZ, maxX, maxZ
+  uPoolB: { value: v4s(4) },           // per pool: water level, floor height, caustic strength, wall-glow strength
+  uSunDirW: { value: new THREE.Vector3(0, 1, 0) },   // direction toward the sun
+  uStainP: { value: v3s(3) },          // stained windows: center,
+  uStainU: { value: v3s(3) },          //   half-width vector,
+  uStainV: { value: v3s(3) },          //   half-height vector,
+  uStainS: { value: [0, 0, 0] },       //   style number (0 = unused)
+  tStain: { value: null },             // the windows' pictures (one atlas, see textures/library.js)
+  uStainRegion: { value: v4s(2) },     //   where style 1 and style 2 sit in it: u0, v0, u1, v1
+  tHsNoise: { value: null },           // slow noise that varies big surfaces (see withMacro)
+  uEnvDiffuse: { value: 1 },
+  uEnvPos: { value: new THREE.Vector3() },   // where the room's reflection photo was taken
+  uEnvMin: { value: new THREE.Vector3(-1e4, -1e4, -1e4) },   // the room's box, for box-projected reflections
+  uEnvMax: { value: new THREE.Vector3(1e4, 1e4, 1e4) },
+  tEnvCube: { value: null },                 // the sharp reflection photo (used by water)
+  // baked light (filled by lightmaps.js): the pages of every loaded zone, layer by layer, how
+  // much each layer counts (per zone slot, 3 layers each), where each zone's pages start, on/off
+  tHsLm: { value: null },
+  uLmW: { value: v3s(12) },
+  uLmBase: { value: [0, 0, 0, 0] },
+  uLmOn: { value: 0 },
+};
+
+// GLSL shared with the window glass, the colored sunlight on every surface (hsSunTint below)
+// and the light-shaft pass (post.js), so the colored patches on the floor and in the air match
+// the window exactly. The design is a picture (assets/textures/stained_*.webp).
+export const STAIN_GLSL = /* glsl */ `
+uniform vec3 uStainP[3];
+uniform vec3 uStainU[3];
+uniform vec3 uStainV[3];
+uniform float uStainS[3];
+uniform sampler2D tStain;
+uniform vec4 uStainRegion[2];
+// p runs from -1 to 1 across the window's box (x to the right as seen from inside, y up).
+// Returns where that point of the window is in the atlas.
+vec2 hsStainUV(vec2 p, float style) {
+  vec4 R = style < 1.5 ? uStainRegion[0] : uStainRegion[1];
+  return mix(R.xy, R.zw, clamp(p * 0.5 + 0.5, 0.0, 1.0));
+}
+// The window's glass at p: rgb = its color, a = 1 on glass, 0 outside the arch.
+vec4 hsStain(vec2 p, float style, float lod) {
+  return textureLod(tStain, hsStainUV(p, style), lod);
+}
+// If the straight line from point w toward the sun passes through a stained window, the light
+// arriving at w has that window's color at the crossing point; otherwise it is white.
+// The sun is not a point but a small disk, so the farther w is from the window, the softer the
+// colored patch: we read the picture blurrier (a coarser mipmap level) with distance.
+vec3 hsStainTint(vec3 w, vec3 sunDir) {
+  vec3 tint = vec3(1.0);
+  for (int i = 0; i < 3; i++) {
+    if (uStainS[i] <= 0.0) continue;
+    vec3 n = cross(uStainU[i], uStainV[i]);
+    float dn = dot(sunDir, n);
+    if (abs(dn) < 1e-5) continue;
+    float t = dot(uStainP[i] - w, n) / dn;
+    if (t <= 0.0) continue;
+    vec3 rel = w + sunDir * t - uStainP[i];
+    vec2 ab = vec2(dot(rel, uStainU[i]) / dot(uStainU[i], uStainU[i]), dot(rel, uStainV[i]) / dot(uStainV[i], uStainV[i]));
+    if (abs(ab.x) < 1.0 && abs(ab.y) < 1.0) {
+      vec4 R = uStainS[i] < 1.5 ? uStainRegion[0] : uStainRegion[1];
+      float texel = 2.0 * length(uStainU[i]) / (float(textureSize(tStain, 0).x) * (R.z - R.x));
+      float lod = clamp(log2(max(1.0, t * 0.005 / texel)), 0.0, 5.0);
+      vec4 c = hsStain(ab, uStainS[i], lod);
+      // where the picture is see-through (outside the arch) the wall's own shadow decides.
+      // The atlas is painted a little dark (it is also what the eye sees against the bright
+      // sky), so the light is brightened by half, but never past white: glass only takes light
+      // away, so a pale pane must not throw a patch brighter than the plain sun. Scaling the
+      // whole color down keeps its hue.
+      vec3 g = c.rgb * 1.5;
+      g /= max(1.0, max(g.r, max(g.g, g.b)));
+      tint = mix(vec3(1.0), g, c.a);
+    }
+  }
+  return tint;
+}`;
+
+// Box projection (see envprobe.js): turn a reflected direction into the direction from the
+// photo's position to the point of the room's box that the reflected ray hits.
+export const BOX_GLSL = /* glsl */ `
+vec3 hsBoxDir(vec3 dir, vec3 wp) {
+  wp = clamp(wp, uEnvMin + 0.02, uEnvMax - 0.02);
+  vec3 d = dir + vec3(equal(dir, vec3(0.0))) * 1e-5;
+  vec3 tm = max((uEnvMax - wp) / d, (uEnvMin - wp) / d);
+  float t = min(tm.x, min(tm.y, tm.z));
+  return normalize(wp + d * t - uEnvPos);
+}`;
+
+const PARS = /* glsl */ `
+varying vec3 vHsWorld;
+uniform float uTime;
+uniform vec4 uPoolA[4];
+uniform vec4 uPoolB[4];
+uniform vec3 uSunDirW;
+uniform float uEnvDiffuse;
+uniform vec3 uEnvPos;
+uniform vec3 uEnvMin;
+uniform vec3 uEnvMax;
+${STAIN_GLSL}
+${BOX_GLSL}
+// A web of bright lines that drifts and folds, like light focused by ripples.
+float hsCaustic(vec2 p, float t) {
+  vec2 w = p + 0.35 * vec2(sin(p.y * 1.7 + t * 0.9), cos(p.x * 1.9 - t * 0.8));
+  w += 0.2 * vec2(sin(w.y * 3.1 - t * 1.3), cos(w.x * 2.7 + t * 1.1));
+  float a = abs(sin(w.x * 2.3 + sin(w.y * 1.3 + t * 0.5) * 1.5));
+  float b = abs(sin(w.y * 2.1 + sin(w.x * 1.7 - t * 0.6) * 1.5));
+  float c = abs(sin((w.x + w.y) * 1.6 + t * 0.4));
+  float web = min(min(a, b), c);
+  return pow(1.0 - web, 7.0) * 2.2;
+}
+// Sunlight arriving at this point, colored if it came through a stained window.
+vec3 hsSunTint(vec3 w) { return hsStainTint(w, uSunDirW); }
+// Baked light. vHsLm = (page + u, v, 4096 + zone slot) on a surface whose zone's baked light is
+// loaded; anything else (props, moving things, a zone without a bake) has a small z there.
+uniform highp sampler2DArray tHsLm;
+uniform vec3 uLmW[ 12 ];
+uniform float uLmBase[ 4 ];
+uniform float uLmOn;
+varying vec3 vHsLm;
+${RGBM_GLSL}
+// The light arriving here from the baked layers (sun bounce, sky, lamps), each times its weight.
+vec3 hsBakedLight() {
+  int zi = int( vHsLm.z - 4095.5 );
+  float page = floor( vHsLm.x );
+  vec2 uv = vec2( vHsLm.x - page, vHsLm.y );
+  float slot = ( uLmBase[ zi ] + page ) * 3.0;
+  vec3 e = vec3( 0.0 );
+  for ( int l = 0; l < 3; l ++ ) e += hsRgbmDecode( texture( tHsLm, vec3( uv, slot + float( l ) ) ) ) * uLmW[ zi * 3 + l ];
+  return e;
+}`;
+
+const CAUSTICS = /* glsl */ `
+{
+  // Water and light (the water system fills uPoolA/uPoolB every frame, see water.js).
+  // UNDER the surface, the gently moving waves act like a sheet of weak lenses: they gather the
+  // light that reaches the floor and walls into bright wavering lines with darker gaps between.
+  // Light is not created, only moved around, so the pattern MULTIPLIES the light that already
+  // arrives here: in a sun patch it becomes sharp, bright filaments; in the shade under the
+  // bright glass vault it is a soft echo; in the dark it is nothing.
+  // ABOVE the surface, light bouncing off the water wavers softly on nearby walls, columns and
+  // the underside of the gallery.
+  vec3 hsN = inverseTransformDirection(normal, viewMatrix);
+  float hsDir = 1.0, hsInd = 1.0;
+  for (int i = 0; i < 4; i++) {
+    vec4 A = uPoolA[i]; vec4 B = uPoolB[i];
+    if (B.z + B.w <= 0.0) continue;
+    vec2 dxz = max(max(A.xy - vHsWorld.xz, vHsWorld.xz - A.zw), 0.0);
+    float away = length(dxz);
+    float depth = B.x - vHsWorld.y;
+    if (away < 0.06 && depth > 0.0) {
+      // Follow the sunlight back up to where it entered the water, so the pattern sits under
+      // its own patch of waves; on walls the pattern also changes with height.
+      vec2 p = vHsWorld.xz - uSunDirW.xz / max(uSunDirW.y, 0.3) * depth * 0.75 + vHsWorld.yy * vec2(0.8, 0.6) * (1.0 - abs(hsN.y));
+      float t = uTime * 0.55;
+      float c = hsCaustic(p * 2.2, t) + hsCaustic(p * 2.9 + vec2(3.1, 1.7), t * 1.21 + 4.0);   // two webs crossing, average about 0.92
+      // A film of water focuses nothing; the lines are sharpest a metre or two down, then blur.
+      float k = B.z * smoothstep(0.0, 0.12, depth);
+      c = mix(c, 0.92, smoothstep(1.8, 5.0, depth));
+      hsDir *= mix(1.0, 0.3 + 0.76 * c, k);
+      hsInd *= mix(1.0, 0.64 + 0.39 * c, k);
+    } else if (B.w > 0.0) {
+      float fall = B.w * exp(-away * 0.35) * exp(-max(-depth, 0.0) * 0.14) * saturate(0.6 - 0.75 * hsN.y);
+      if (fall > 0.004) {
+        float g = hsCaustic(vHsWorld.xz * 0.6 + vHsWorld.yy * vec2(0.9, 0.7), uTime * 0.4);
+        hsInd *= 1.0 + fall * (g * 0.9 - 0.12);
+        hsDir *= 1.0 + fall * 0.5 * (g - 0.46);
+      }
+    }
+  }
+  reflectedLight.directDiffuse *= hsDir;
+  reflectedLight.indirectDiffuse *= hsInd;
+}`;
+
+let LIGHTS_BEGIN = null, LIGHTS_MAPS = null, ENV_PARS = null;
+// The material cache key: change it whenever the shader additions change.
+const KEY = 'hs-std-3';
+
+// Splices our additions into a standard material's shader.
+export function patchStandard(mat) {
+  if (!LIGHTS_BEGIN) {
+    const a = 'getDirectionalLightInfo( directionalLight, directLight );';
+    const b = 'iblIrradiance += getIBLIrradiance( geometryNormal );';
+    const lb = THREE.ShaderChunk.lights_fragment_begin, lm = THREE.ShaderChunk.lights_fragment_maps;
+    // baked light: where the point lights end (the lamps), and where the bounce light is summed up
+    const sp = '#if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )', ir = '#if defined( RE_IndirectSpecular )\n\tvec3 radiance = vec3( 0.0 );';
+    if (!lb.includes(a) || !lm.includes(b) || !lb.includes(sp) || !lb.includes(ir)) console.warn('Hollow Spring: three.js shader layout changed, lighting extras are off');
+    // On a baked surface the baked picture already holds the lamps' light (with soft shadows and
+    // bounces) and all of the bounce light, so: the lamps' live light keeps only its shine (the
+    // highlight, which depends on where you stand and cannot be baked), and the bounce light of
+    // probes, sky fill and reflections is replaced by the baked light. The direct sun stays live.
+    const BAKED_BEGIN = 'float hsBakedK = 0.0;\nvec3 hsBaked = vec3( 0.0 );\nif ( uLmOn > 0.5 && vHsLm.z > 4000.0 ) { hsBaked = hsBakedLight(); hsBakedK = 1.0; }\n';
+    LIGHTS_BEGIN = BAKED_BEGIN + lb.replace(a, a + '\n\t\tdirectLight.color *= hsSunTint( vHsWorld );')
+      .replace(sp, 'reflectedLight.directDiffuse *= 1.0 - hsBakedK;\n' + sp)
+      .replace(ir, '#if defined( RE_IndirectDiffuse )\n\tirradiance = mix( irradiance, hsBaked, hsBakedK );\n#endif\n' + ir);
+    LIGHTS_MAPS = lm.replace(b, 'iblIrradiance += getIBLIrradiance( geometryNormal ) * uEnvDiffuse * ( 1.0 - hsBakedK );');
+    const c = 'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );', ep = THREE.ShaderChunk.envmap_physical_pars_fragment;
+    if (!ep.includes(c)) console.warn('Hollow Spring: three.js reflection code changed, box projection is off');
+    ENV_PARS = ep.replace(c, c + '\n\t\t\treflectVec = hsBoxDir( reflectVec, vHsWorld );');
+  }
+  mat.onBeforeCompile = (shader) => {
+    for (const k in GU) shader.uniforms[k] = GU[k];
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vHsWorld;\nattribute vec3 hsLm;\nvarying vec3 vHsLm;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+      vHsLm = hsLm;
+      { vec4 hsWp = vec4( transformed, 1.0 );
+      #ifdef USE_INSTANCING
+        hsWp = instanceMatrix * hsWp;
+      #endif
+        vHsWorld = ( modelMatrix * hsWp ).xyz; }`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\n' + PARS)
+      .replace('#include <lights_fragment_begin>', LIGHTS_BEGIN)
+      .replace('#include <lights_fragment_maps>', LIGHTS_MAPS)
+      .replace('#include <envmap_physical_pars_fragment>', ENV_PARS)
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + CAUSTICS);
+  };
+  mat.customProgramCacheKey = () => KEY;
+  return mat;
+}
+
+// Big surfaces (a 40 m floor, a long wall) would show their texture repeating every metre or
+// two. This adds a second, slow variation in world space on top of patchStandard: patches a
+// little lighter or darker, warmer or greyer, duller or shinier, over 2 to 30 metres, read from a
+// small noise texture. `amount` 0..1 says how strong. Chained after patchStandard's own changes,
+// with its own program key (the shader differs).
+//
+// wet: true also reads a per-corner number `hsWet` (0 dry .. 1 soaked) that the builder writes
+// (see builder.js `wet`): near a pool's edge or in a puddle, stone is darker (water fills its
+// pores) and nearly a mirror (a film of water is smooth). The noise breaks the wet edge up into
+// drying patches, so it never ends in a straight line.
+const MACRO = /* glsl */ `
+{
+  vec3 hsP = vHsWorld;
+  float hsA = texture2D(tHsNoise, hsP.xz * 0.031 + hsP.y * vec2(0.021, 0.017)).r;
+  float hsB = texture2D(tHsNoise, (hsP.xz + hsP.yy) * 0.11 + vec2(0.37, 0.61)).g;
+  float hsC = texture2D(tHsNoise, (hsP.zx - hsP.yy) * 0.23 + vec2(0.13, 0.71)).b;
+  float hsM = (hsA - 0.5) * 0.9 + (hsB - 0.5) * 0.7 + (hsC - 0.5) * 0.35;
+  hsMacro = hsM * uMacro;
+  diffuseColor.rgb *= 1.0 + hsMacro * vec3(0.42, 0.45, 0.52);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), clamp(-hsMacro, 0.0, 0.3));
+#ifdef HS_WET
+  // Soaked stone loses well over half its brightness and its color deepens (water in the pores
+  // stops the light scattering back out). Where vHsWet is 1 the noise cannot dry it out, so the
+  // first stretch at the pool's edge is wet all along, and only the far side of the band breaks up.
+  hsWetK = clamp(vHsWet * 1.8 - 0.45 + (hsB - 0.5) * 1.1 + (hsC - 0.5) * 0.6, 0.0, 1.0) * step(0.001, vHsWet);
+  {
+    vec3 hsD = diffuseColor.rgb * (1.0 - 0.7 * hsWetK);
+    float hsL = dot(hsD, vec3(0.3, 0.59, 0.11));
+    diffuseColor.rgb = max(mix(vec3(hsL), hsD, 1.0 + 0.3 * hsWetK), 0.0);
+  }
+#endif
+}`;
+export function withMacro(mat, amount = 1, { wet = false } = {}) {
+  const base = mat.onBeforeCompile;
+  mat.userData.wet = wet;
+  mat.onBeforeCompile = (shader, renderer) => {
+    base(shader, renderer);
+    shader.uniforms.tHsNoise = GU.tHsNoise;
+    shader.uniforms.uMacro = { value: amount };
+    if (wet) {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float hsWet; varying float vHsWet;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHsWet = hsWet;');
+    }
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D tHsNoise; uniform float uMacro; float hsMacro = 0.0; float hsWetK = 0.0;' + (wet ? '\n#define HS_WET\nvarying float vHsWet;' : ''))
+      .replace('#include <map_fragment>', '#include <map_fragment>\n' + MACRO)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * (1.0 - hsMacro * 0.9), 0.03, 1.0);\nroughnessFactor = mix(roughnessFactor, 0.05, 0.92 * hsWetK);');
+  };
+  mat.customProgramCacheKey = () => KEY + '-macro' + (wet ? '-wet' : '');
+  return mat;
+}
+
+// Cloth far from the player is not simulated: its vertex shader leans it in the wind and lets it
+// flutter (SWAY_GLSL, the same formula as swayOffset() in src/physics/cloth.js, so the simulation
+// can take over without a jump). Per cloth: uClothW, the wind at it (m/s), and uClothK = (lean per
+// (m/s)², flutter, time, blend). blend 0 draws the positions the simulation wrote, 1 the sway, in
+// between a mix (a cloth leaving the simulation eases into the sway). One program for every cloth
+// of a material: waking or sleeping changes only numbers, never the shader.
+export function withSway(mat) {
+  const base = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+  mat.userData.uClothW = { value: new THREE.Vector3() };
+  mat.userData.uClothK = { value: new THREE.Vector4(0, 0, 0, 1) };
+  mat.onBeforeCompile = (shader, renderer) => {
+    base(shader, renderer);
+    shader.uniforms.uClothW = mat.userData.uClothW; shader.uniforms.uClothK = mat.userData.uClothK;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uClothW; uniform vec4 uClothK; attribute vec4 hsRest; attribute vec3 hsRestN;\n' + SWAY_GLSL)
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize( mix( objectNormal, hsRestN, uClothK.w ) );')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = mix( position, hsRest.xyz + hsSway( hsRest ), uClothK.w );');
+  };
+  mat.customProgramCacheKey = () => key + '-sway';
+  return mat;
+}
+
+// The sky's brightness as seen through glass: the stained windows and the limewashed roof panes
+// glow with it. One shared value (main.js writes it into the stained material every frame).
+const GLOW = { value: new THREE.Color(1, 1, 1) };
+// How brightly a limewashed pane glows with that daylight, at its thinnest wash. Above 1 because
+// the roof faces the open sky while the stained window only sees the side of it; set by eye so the
+// washed panes read as lit chalk next to the clear ones, not as grey slabs (a checkerboard).
+const LIME_GLOW = { value: 1.6 };
+
+// Builds the material set from the painted textures.
+export function createMaterials(tex) {
+  const M = {};
+  const std = (name, t, o = {}) => {
+    const m = new THREE.MeshStandardMaterial({
+      map: t ? t.map : null, normalMap: t ? t.normalMap : null,
+      roughnessMap: t ? t.ormMap : null, metalnessMap: t && o.metalMap ? t.ormMap : null,
+      roughness: o.roughness ?? 1, metalness: o.metalness ?? (o.metalMap ? 1 : 0),
+      color: o.color ?? 0xffffff, envMapIntensity: o.env ?? 1, vertexColors: !!o.vertexColors,
+    });
+    if (o.normalScale) m.normalScale.setScalar(o.normalScale);
+    m.name = name;
+    m.userData.texScale = t ? t.scale : 1;
+    M[name] = patchStandard(m);
+    if (o.macro) withMacro(m, o.macro, { wet: !!o.wet });
+    return m;
+  };
+  // The color values tint the painted textures. Real old buildings are warmer and darker than
+  // white: ochre plaster, honey marble, deep green stone. Dark-ish surfaces also keep bounced
+  // light from washing every shadow out.
+  std('tileCream', tex.tileCream, { color: 0xe4d8c0, macro: 0.6 });
+  std('tileTeal', tex.tileTeal, { macro: 0.5 });
+  std('mosaic', tex.mosaic, { metalMap: true });
+  std('floorStone', tex.floorStone, { color: 0xe2d6c0, roughness: 0.85, macro: 0.8 });
+  std('marble', tex.marble, { color: 0xe2cfae, macro: 0.5 });
+  std('plaster', tex.plaster, { color: 0xe6c29a, macro: 0.6 });
+  std('brass', tex.brass, { metalMap: true });
+  std('iron', tex.iron, { metalMap: true });
+  std('wood', tex.wood);
+  std('concrete', tex.concrete, { macro: 0.8 });
+  std('copper', tex.copper, { metalMap: true });
+  // The architecture's own materials (painted in textures/ornate.js).
+  std('stone', tex.stone, { color: 0xf2e4cc, macro: 0.7 });          // mouldings, cornices, pilasters, beams
+  std('gilt', tex.gilt, { metalMap: true });                         // gold leaf on capitals and bosses
+  std('eosin', tex.eosin, { metalMap: true, macro: 0.3 });           // glazed relief tiles
+  std('terrazzo', tex.terrazzo, { vertexColors: true, macro: 1, wet: true });   // floors: each field tinted (see builder `tint`)
+  std('waveBand', tex.waveBand, { metalMap: true, macro: 0.35, wet: true });     // the mosaic band round the pool
+  std('tileGreen', tex.tileGreen, { macro: 0.35 });                              // glazed field tiles: dados
+  std('tileOchre', tex.tileOchre, { macro: 0.35 });                              //   and frames of tile pictures
+  std('coffer', tex.coffer, { metalMap: true, macro: 0.6 });         // painted coffer panels
+  std('inlay', tex.inlay, { metalMap: true, macro: 0.3 });           // one-off mosaics and tile pictures
+  for (const k of ['coffer', 'inlay', 'waveBand']) M[k].userData.texScale = 1;   // their uv are pictures (a band: one wave per unit), not metres
+  // Plain materials without textures.
+  std('porcelain', null, { color: 0xf2efe6, roughness: 0.18 });
+  std('rubberRed', null, { color: 0xb5362a, roughness: 0.55 });
+  std('rubberBlue', null, { color: 0x2a6ab5, roughness: 0.5 });
+  std('rubberYellow', null, { color: 0xe0b020, roughness: 0.5 });
+  std('black', null, { color: 0x2a2622, roughness: 0.6 });   // black paint or bakelite: dark, yet no real surface is pure black
+  std('leaf', null, { color: 0x2f5a2a, roughness: 0.7 });
+  std('leafDry', null, { color: 0x6a5a2c, roughness: 0.8 });
+  M.leaf.side = M.leafDry.side = THREE.DoubleSide;   // palm fronds are thin cards seen from both sides
+  // Baked light (see world/kit/lightmapUV.js): thin leaves seen from both sides cannot keep one
+  // side's light in a lightmap; they are lit like moving things (probe grid and live lights).
+  // The foundations are hidden under the floor: a few pixels are enough for them.
+  M.leaf.userData.lightmap = M.leafDry.userData.lightmap = false;
+  M.concrete.userData.lmScale = 0.15;
+  std('soil', null, { color: 0x2a2018, roughness: 0.95 });
+  std('fabric', null, { color: 0xc8b89a, roughness: 0.9 });
+
+  // Clear window glass: mostly see-through, a little reflective.
+  // Old window glass: see-through, but filmed with grime, streaks and moss (the map's alpha).
+  M.glass = patchStandard(new THREE.MeshStandardMaterial({
+    color: 0xffffff, map: tex.grime ? tex.grime.map : null, roughness: 0.12, metalness: 0, transparent: true, opacity: tex.grime ? 1 : 0.2,
+    depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.0,
+  }));
+  M.glass.name = 'glass'; M.glass.userData.texScale = tex.grime ? tex.grime.scale : 1;
+  M.glass.userData.lightmap = false;   // see-through: lit by what it reflects, not by baked light
+  // How the ray-traced view (engine/raytrace.js) should take it: the grime is a thin film that
+  // light still passes through, tinted by it, not a coat of paint. (The drawn glass casts no
+  // shadow at all; traced as plain see-through-where-clean, the roof would hold back half the day.)
+  M.glass.userData.rt = { transmission: 0.6, thickness: 0 };
+  // Glass panes someone limewashed long ago to keep the summer sun off the bathers. The sun's
+  // shadow treats them as solid, so its light comes through the roof in patches and beams. But
+  // limewash is not paint: it lets a share of the daylight through, scattered, so from inside a
+  // washed pane glows milky against the sky, brightest where the wash is thin, a dull grey where
+  // it is thick or sooty, and through a flake the sky shines straight in (how much passes is
+  // painted into the texture, see `limewash` in textures/ornate.js). A pane with the low sun
+  // standing behind it glows warmer and brighter. The zone tints each pane a little: freshly
+  // patched, weathered thin, or dirty. uGlow is the sky's brightness, the same value the stained
+  // windows glow with (set every frame, see main.js render()).
+  // (dimmed: what you see of a washed pane from inside is mostly the daylight through it; the
+  // light of the hall it reflects back is little, the room being darker than the sky)
+  std('paintedGlass', tex.limewash || null, { color: 0x948f84, roughness: 1, vertexColors: true, normalScale: 0.6 });
+  M.paintedGlass.side = THREE.DoubleSide;   // seen from inside, cast shadows from outside
+  M.paintedGlass.userData.lightmap = false;   // its look is the daylight through it (it glows), not light falling on it
+  {
+    const base = M.paintedGlass.onBeforeCompile, lit = !!tex.limewash;
+    M.paintedGlass.onBeforeCompile = (shader, renderer) => {
+      base(shader, renderer);
+      shader.uniforms.uGlow = GLOW; shader.uniforms.uLimeGlow = LIME_GLOW;
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 uGlow; uniform float uLimeGlow;')
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        {
+          float hsPass = ${lit ? 'texture2D( roughnessMap, vRoughnessMapUv ).r' : '0.35'};
+          // (normal faces the viewer: from inside, minus normal points out at the sky)
+          float hsSun = max( dot( -inverseTransformDirection( normal, viewMatrix ), uSunDirW ), 0.0 );
+          // the light that comes through is the sky's and the low sun's, scattered and mixed in
+          // the chalk: as bright as the sky, but a warm white rather than the sky's blue
+          vec3 hsSky = vec3( dot( uGlow, vec3( 0.3, 0.59, 0.11 ) ) ) * vec3( 1.0, 0.95, 0.86 );
+          totalEmissiveRadiance += hsSky * uLimeGlow * hsPass * ( 0.75 + 1.5 * hsSun ) * vColor.rgb;
+        }`);
+    };
+    M.paintedGlass.customProgramCacheKey = () => KEY + '-lime';
+  }
+
+  // Lamp globes: one shared material for "off", one for "on" (glowing).
+  M.lampOff = patchStandard(new THREE.MeshStandardMaterial({ color: 0xe9e2cf, roughness: 0.25, transparent: true, opacity: 0.92 }));
+  M.lampOn = new THREE.MeshStandardMaterial({ color: 0xfff1d0, roughness: 0.3, emissive: 0xffc36a, emissiveIntensity: 9 });
+  M.lampOff.name = 'lampOff'; M.lampOn.name = 'lampOn';
+
+  // Decals: thin see-through patches laid on surfaces (puddles, worn paths, moss, stains). They
+  // draw after the surface below and never write depth, so they cannot hide or flicker against it.
+  if (tex.decal) {
+    M.decal = patchStandard(new THREE.MeshStandardMaterial({
+      map: tex.decal.map, normalMap: tex.decal.normalMap, roughnessMap: tex.decal.ormMap, roughness: 1, metalness: 0,
+      transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+    }));
+    M.decal.name = 'decal'; M.decal.userData.texScale = 1;
+  }
+  // Ivy: leaf pictures on cards; the see-through part is cut away (no sorting needed).
+  if (tex.ivy) {
+    M.ivy = patchStandard(new THREE.MeshStandardMaterial({
+      map: tex.ivy.map, normalMap: tex.ivy.normalMap, roughnessMap: tex.ivy.ormMap, roughness: 1, metalness: 0,
+      alphaTest: 0.5, side: THREE.DoubleSide,
+    }));
+    M.ivy.name = 'ivy'; M.ivy.userData.texScale = 1; M.ivy.userData.lightmap = false;   // (leaf cards, like the palms)
+  }
+  GU.tHsNoise.value = tex.noise || null;
+  if (tex.stained) { GU.tStain.value = tex.stained.map; tex.stained.regions.forEach((r, i) => GU.uStainRegion.value[i].copy(r)); }
+
+  // Stained glass, seen from inside: the picture, lit from behind by the sky (uGlow, set every
+  // frame from the sky's brightness) and, when the sun stands on the outside of the window, by
+  // the sun itself (uSun, uOut: set per window by the builder). Lead lines are dark in the
+  // picture itself; outside the arch (alpha 0) we show the dark lead of the frame.
+  M.stained = new THREE.ShaderMaterial({
+    uniforms: {
+      uGlow: GLOW, uStyle: { value: 1 },
+      uSun: { value: new THREE.Color(0, 0, 0) }, uOut: { value: new THREE.Vector3(0, 0, 1) }, uSunDirW: GU.uSunDirW,
+      tStain: GU.tStain, uStainRegion: GU.uStainRegion, uStainP: GU.uStainP, uStainU: GU.uStainU, uStainV: GU.uStainV, uStainS: GU.uStainS,
+    },
+    side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `varying vec2 vUv2; void main() { vUv2 = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `varying vec2 vUv2; uniform vec3 uGlow, uSun, uOut, uSunDirW; uniform float uStyle; ${STAIN_GLSL}
+      void main() {
+        vec4 c = texture2D(tStain, hsStainUV(vUv2 * 2.0 - 1.0, uStyle));
+        // textured "cathedral" glass scatters the light that comes through it, so the window
+        // glows with the sun in it, brightest when the sun is straight behind it
+        float sun = max(dot(uSunDirW, uOut), 0.0);
+        vec3 light = uGlow + uSun * (0.08 + 0.5 * sun * sun);
+        vec3 col = mix(vec3(0.012, 0.01, 0.008), c.rgb * light, smoothstep(0.3, 0.7, c.a));
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  });
+  M.stained.name = 'stained';
+  return M;
+}

@@ -1,0 +1,16 @@
+node_modules/
+shots/
+*.log
+.worktrees/
+.claude/worktrees/
+.claude/settings.local.json
+.cache/
+__pycache__/
+
+# Baking (tools/bake): the Python environment, caches and raw HDR outputs stay local
+tools/bake/.venv/
+tools/bake/cache/
+tools/bake/__pycache__/
+*.exr
+*.hdr
+.claude/settings.json

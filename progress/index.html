@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hollow Spring progress</title>
+<meta name="claude:search" content="A build-progress board for a browser game in the making: how many hours of building are left, a bar per milestone that fills like a pool, what is being built right now, what is waiting on the game's designer, and every task still to do. Deep pool-teal header with a picture of a sunlit thermal-bath hall. Also called a project tracker, roadmap or status page.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0a1719);--ink:light-dark(#10292b,#e6eeec);--muted:light-dark(#4b6365,#9fb4b3);
+  --line:light-dark(#d9e3e2,#1e3438);--brass:light-dark(#8a5d0e,#e8b85a);--water:light-dark(#21878d,#3fb6b9);
+  --water2:light-dark(#5cc3c1,#7fd8d4);--tank:light-dark(#e7efee,#122a2d);--card:light-dark(#f4f8f7,#0f2326);
+  --pool:#0d4146;--pool2:#0a3337;--foam:#f4efe4;--sun:#f2c46d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Marcellus,Georgia,serif;font-weight:400;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,52px)}
+h2{font-size:clamp(26px,3.2vw,36px);margin-bottom:20px}
+h3{font-size:21px}
+img{max-width:100%;display:block}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+/* the first screen: the pool */
+header{background:linear-gradient(var(--pool),var(--pool2));color:var(--foam)}
+header .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(20px,4vw,56px);align-items:center}
+.name{margin:0 0 14px;color:var(--sun);font-weight:600}
+.lead{font-size:18px;max-width:34em;margin:16px 0 0;color:#d6e4e0}
+.play{display:inline-flex;flex-direction:column;gap:2px;margin-top:24px;padding:12px 24px;border-radius:14px;background:var(--sun);color:#10292b;font-weight:700;font-size:18px;text-decoration:none;max-width:100%}
+.play:hover{background:#f7d58f}.play:focus-visible{outline:3px solid var(--foam);outline-offset:3px}
+.play small{font-weight:400;font-size:14px;line-height:1.35}
+.play.preview{background:transparent;color:var(--sun);border:2px solid var(--sun);margin-top:12px}
+.play.preview:hover{background:rgba(247,213,143,.12)}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:28px}
+.fig{border-top:2px solid rgba(242,196,109,.55);padding-top:10px}
+.fig b{display:block;font:400 clamp(22px,2.6vw,30px)/1.1 Marcellus,Georgia,serif;color:#fff}
+.fig span{font-size:14px;color:#bcd0cc}
+figure{margin:0}
+figure img{border-radius:6px;box-shadow:0 18px 50px rgba(0,0,0,.45);aspect-ratio:16/9;object-fit:cover;width:100%;height:auto}
+figcaption{font-size:14px;color:#bcd0cc;margin-top:10px}
+/* the route: one gauge per milestone */
+.route{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:52px minmax(0,1.2fr) minmax(0,1fr) 9.5em;gap:16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.id{font:700 20px Figtree,system-ui,sans-serif;color:var(--muted)}
+.row.doing .id{color:var(--brass)}
+.row .what{font-weight:600}
+.row .state{display:block;font-weight:400;font-size:14px;color:var(--muted)}
+.tank{height:22px;border-radius:4px;background:var(--tank);overflow:hidden;position:relative}
+.tank i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--water),var(--water2));border-radius:4px 0 0 4px}
+.tank i::after{content:"";position:absolute;right:0;top:0;bottom:0;width:2px;background:var(--sun)}
+.row.done .tank i::after{display:none}
+.left{text-align:right;font-variant-numeric:tabular-nums}
+.left b{display:block;font-size:17px;white-space:nowrap}
+.left span{font-size:14px;color:var(--muted)}
+/* now and waiting */
+.split .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px)}
+ul{list-style:none;margin:0;padding:0}
+.now li,.wait li{padding:12px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:10px}
+.tag{font-size:13px;font-weight:700;color:var(--brass);padding-top:2px}
+.wait{background:var(--card);border-radius:8px;padding:20px 22px}
+.wait h2{color:var(--brass)}
+.wait li{grid-template-columns:minmax(0,1fr)}
+.wait li span{display:block;font-size:14px;color:var(--muted)}
+/* every task */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:18px}
+.card{border:1px solid var(--line);border-radius:8px;padding:18px 20px}
+.card h3{margin-bottom:4px}
+.card p{margin:0 0 12px;font-size:14px;color:var(--muted)}
+.task{display:grid;grid-template-columns:18px minmax(0,1fr);gap:10px;padding:6px 0;font-size:15px}
+.dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--muted);margin-top:4px}
+.task.done{color:var(--muted)}
+.task.done .dot{background:var(--water);border-color:var(--water)}
+.task.doing .dot{border-color:var(--brass);background:linear-gradient(90deg,var(--brass) 50%,transparent 50%)}
+.pill{display:inline-block;font-size:13px;font-weight:700;padding:0 7px;border-radius:9px;margin-left:6px;color:var(--bg);background:var(--brass)}
+.pill.you{background:var(--water)}
+footer{border-top:1px solid var(--line);color:var(--muted);font-size:15px}
+footer p{margin:0 0 8px;max-width:70ch}
+code{font-size:14px;overflow-wrap:anywhere}
+.err{background:#fde7e1;color:#5a1a0c;padding:14px 18px;border-radius:6px}
+@media(max-width:860px){header .wrap,.split .wrap{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.row{grid-template-columns:36px minmax(0,1fr) auto;grid-template-areas:'id what left' '. tank tank';gap:8px 10px}.row .id{grid-area:id}.row .what{grid-area:what}.row .left{grid-area:left}.row .tank{grid-area:tank}.figs{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <div>
+      <p class="name">Hollow Spring: build progress</p>
+      <h1 id="title">Working out what is left…</h1>
+      <p class="lead" id="lead"></p>
+      <div class="figs" id="figs"></div>
+      <a class="play" id="play" hidden target="_blank" rel="noopener"></a>
+      <a class="play preview" id="preview" hidden target="_blank" rel="noopener"></a>
+    </div>
+    <figure>
+      <img id="pic" src="hall.webp" alt="The Great Thermal Hall: a sunlit pool under a glass roof, with galleries and a stained-glass window" width="816" height="459">
+      <figcaption id="cap"></figcaption>
+    </figure>
+  </div>
+</header>
+
+<section class="band">
+  <div class="wrap">
+    <h2>The route, milestone by milestone</h2>
+    <div class="route" id="route"></div>
+  </div>
+</section>
+
+<section class="band split">
+  <div class="wrap">
+    <div>
+      <h2>Being built right now</h2>
+      <ul class="now" id="now"></ul>
+    </div>
+    <div class="wait">
+      <h2>Waiting on you</h2>
+      <ul id="wait"></ul>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Everything, done and still to do</h2>
+    <div class="cards" id="cards"></div>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap">
+    <p id="updated"></p>
+    <p id="notes"></p>
+    <p>In the project: <code>npm run progress</code> prints the same in a terminal (add <code>-- --all</code> for every task), and <code>progress/progress.json</code> is the one file both read.</p>
+  </div>
+</footer>
+
+<script type="module">
+import { summary, hoursText, durationText, tokensText } from './calc.js';
+{
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const when = (iso) => new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const stateText = { done: 'done', doing: 'in progress', todo: 'not started' };
+
+  function render(data) {
+    const S = summary(data);
+    const pct = Math.round(S.built * 100);
+    $('title').textContent = `${hoursText(S.wall).replace(/^a/, 'A')} of building left`;
+    $('lead').textContent = `The whole game is about ${pct}% built.` + (S.current ? ` Now: ${S.current.id}, ${S.current.name}.` : ' Everything is done.');
+    const figs = [
+      [data.nextLink ? hoursText(data.nextLink.hours).replace(/^about /, '') : '–', 'until the next playable link'],
+      [durationText(S.worked), 'of building so far'],
+      [`${S.counts.done} of ${S.counts.all}`, 'tasks done'],
+      [hoursText(S.left).replace(/^about /, ''), 'of agent work left, shared by agents working at once'],
+    ];
+    // tokens the agents have used so far (npm run usage -- --write fills this in)
+    if (data.usage) figs.push(
+      [tokensText(data.usage.total), `tokens used so far, ${tokensText(data.usage.output)} of them written by the agents`],
+      [`USD ${data.usage.usd[0]}–${data.usage.usd[1]}`, 'what those tokens would cost at API list prices (the subscription pays instead)'],
+    );
+    $('figs').innerHTML = figs.map(([b, s]) => `<div class="fig"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+    if (data.playLink && /^https:\/\//.test(data.playLink.url)) {
+      const a = $('play'); a.href = data.playLink.url; a.hidden = false;
+      a.textContent = 'Play ' + data.playLink.what + ' →';
+      const s = document.createElement('small'); s.textContent = data.playLink.note || ''; a.append(s);
+    }
+    // a rough look at what is being built, before it is the main link
+    if (data.previewLink && /^https:\/\//.test(data.previewLink.url)) {
+      const a = $('preview'); a.href = data.previewLink.url; a.hidden = false;
+      a.textContent = 'Preview ' + data.previewLink.what + ' →';
+      const s = document.createElement('small'); s.textContent = data.previewLink.note || ''; a.append(s);
+    }
+    if (data.picture) { $('pic').src = data.picture.file; $('cap').textContent = data.picture.caption + (data.nextLink ? `. The next link: ${data.nextLink.what}.` : ''); }
+
+    $('route').innerHTML = S.ms.map((m) => `
+      <div class="row ${m.state}">
+        <div class="id">${esc(m.id)}</div>
+        <div class="what">${esc(m.name)}<span class="state">${stateText[m.state]}, ${Math.round(m.frac * 100)}%</span></div>
+        <div class="tank" role="img" aria-label="${Math.round(m.frac * 100)}% done"><i style="width:${(m.frac * 100).toFixed(1)}%"></i></div>
+        <div class="left">${m.state === 'done' ? '<b>done</b>' : `<b>${esc(hoursText(m.wall).replace(/^about /, ''))}</b><span>left</span>`}</div>
+      </div>`).join('');
+
+    $('now').innerHTML = S.now.length ? S.now.map((t) => `<li><span class="tag">${esc(t.m)}</span><span>${esc(t.t)}</span></li>`).join('') : '<li><span></span><span>Nothing at this moment.</span></li>';
+    $('wait').innerHTML = (data.waiting || []).map((w) => `<li>${esc(w.t)}<span>${esc(w.when)}</span></li>`).join('');
+
+    $('cards').innerHTML = S.ms.map((m) => `
+      <div class="card">
+        <h3>${esc(m.id)} ${esc(m.name)}</h3>
+        <p>${m.state === 'done' ? 'Done' : m.state === 'todo' ? `Not started: ${esc(hoursText(m.wall))}${m.speedup > 1 ? ` (${esc(hoursText(m.hours).replace(/^about /, ''))} of agent work, ${m.speedup}x in parallel)` : ''}` : `In progress: ${esc(hoursText(m.wall))} left${m.speedup > 1 ? ` (${esc(hoursText(m.left).replace(/^about /, ''))} of agent work, ${m.speedup}x in parallel)` : ''}`}</p>
+        <ul>${m.tasks.map((t) => `<li class="task ${t.s}"><span class="dot" aria-hidden="true"></span><span>${esc(t.t)}${t.s === 'doing' ? '<span class="pill">now</span>' : ''}${t.who === 'you' ? '<span class="pill you">your part</span>' : ''}<span hidden> (${t.s})</span></span></li>`).join('')}</ul>
+      </div>`).join('');
+
+    $('updated').textContent = `Last updated ${when(data.updated)} (your time). Building started ${when(data.started)}.`;
+    $('notes').textContent = data.notes || '';
+  }
+
+  fetch('progress.json', { cache: 'no-store' })
+    .then((r) => { if (!r.ok) throw new Error('progress.json: ' + r.status); return r.json(); })
+    .then(render)
+    .catch((e) => {
+      $('title').textContent = 'The progress file did not load';
+      $('lead').innerHTML = `<span class="err">${esc(e.message)}. If you opened this file straight from the disk, run <code>npm run serve</code> and open /progress/ instead.</span>`;
+    });
+}
+</script>
+</body>
+</html>

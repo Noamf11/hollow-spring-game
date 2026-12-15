@@ -1,0 +1,163 @@
+{
+ "about": "CC0 surfaces, decals and HDR skies fetched by tools/cc0/fetch.py. res is in K (1 = 1024 px). size of a surface comes from the source (metres per tile).",
+ "res": 1,
+ "surfaces": [
+  {
+   "name": "marble_white",
+   "src": "polyhaven",
+   "id": "marble_01",
+   "use": "Kursaal columns, foyer walls, stair"
+  },
+  {
+   "name": "marble_floor",
+   "src": "polyhaven",
+   "id": "floor_tiles_06",
+   "use": "Kursaal foyer floor: black and white marble squares, dirty"
+  },
+  {
+   "name": "terrazzo",
+   "src": "polyhaven",
+   "id": "terrazzo_tiles",
+   "use": "Kursaal vestibule floor (1958)"
+  },
+  {
+   "name": "parquet",
+   "src": "polyhaven",
+   "id": "herringbone_parquet",
+   "use": "dress-circle corridor, bar, boxes"
+  },
+  {
+   "name": "velvet",
+   "src": "polyhaven",
+   "id": "velour_velvet",
+   "use": "seats, curtains, box hangings"
+  },
+  {
+   "name": "damask",
+   "src": "polyhaven",
+   "id": "quatrefoil_jacquard_fabric",
+   "use": "wall fabric in boxes and corridors"
+  },
+  {
+   "name": "plaster_painted",
+   "src": "polyhaven",
+   "id": "painted_plaster_wall",
+   "use": "walls"
+  },
+  {
+   "name": "stucco",
+   "src": "polyhaven",
+   "id": "white_stucco",
+   "use": "ceilings, upper walls"
+  },
+  {
+   "name": "plaster_damaged",
+   "src": "polyhaven",
+   "id": "damaged_plaster",
+   "use": "run-down walls, ceilings"
+  },
+  {
+   "name": "paint_peeling",
+   "src": "polyhaven",
+   "id": "peeling_painted_wall",
+   "use": "water-damaged walls near the flood line"
+  },
+  {
+   "name": "wallpaper_decrepit",
+   "src": "polyhaven",
+   "id": "decrepit_wallpaper",
+   "use": "corridors, offices, backstage"
+  },
+  {
+   "name": "stage_boards",
+   "src": "polyhaven",
+   "id": "old_wood_floor",
+   "use": "stage floor"
+  },
+  {
+   "name": "planks_dark",
+   "src": "polyhaven",
+   "id": "dark_wooden_planks",
+   "use": "backstage, fly galleries, wings"
+  },
+  {
+   "name": "carpet_dirty",
+   "src": "polyhaven",
+   "id": "dirty_carpet",
+   "use": "aisles, corridors, balconies"
+  },
+  {
+   "name": "tiles_dirty",
+   "src": "polyhaven",
+   "id": "dirty_tiles",
+   "use": "baths, washrooms"
+  },
+  {
+   "name": "iron_rusty",
+   "src": "polyhaven",
+   "id": "rusty_metal_02",
+   "use": "fly tower ironwork, pipes, railings"
+  },
+  {
+   "name": "concrete_old",
+   "src": "polyhaven",
+   "id": "chipped_concrete",
+   "use": "cellars, service areas"
+  },
+  {
+   "name": "gold_worn",
+   "src": "ambientcg",
+   "id": "Metal048A",
+   "use": "gilding, brass (tinted per use)"
+  },
+  {
+   "name": "moss",
+   "src": "ambientcg",
+   "id": "Moss002",
+   "use": "growth on wet stone and at the water line"
+  },
+  {
+   "name": "cobbles",
+   "src": "polyhaven",
+   "id": "cobblestone_floor_01",
+   "use": "the square and streets"
+  },
+  {
+   "name": "roof_tiles",
+   "src": "polyhaven",
+   "id": "clay_roof_tiles",
+   "use": "town roofs"
+  }
+ ],
+ "decals": [],
+ "skies": [
+  {
+   "name": "golden_hour",
+   "id": "kloppenheim_06_puresky",
+   "res": 2,
+   "range": 16,
+   "use": "the main sky: low warm sun, soft clouds; bake light and reflections"
+  },
+  {
+   "name": "sunset_clouds",
+   "id": "belfast_sunset_puresky",
+   "res": 2,
+   "range": 16,
+   "use": "a later evening ambiance"
+  },
+  {
+   "name": "dusk",
+   "id": "qwantani_dusk_2_puresky",
+   "res": 2,
+   "range": 16,
+   "use": "blue hour ambiance"
+  },
+  {
+   "name": "overcast",
+   "id": "kloofendal_overcast_puresky",
+   "res": 2,
+   "range": 16,
+   "use": "grey rainy-day ambiance"
+  }
+ ]
+}

@@ -115,6 +115,55 @@ export const TUNING = {
     fillSeconds: 26,      // how long the great pool takes to fill
   },
 
+  // The dive (docs/dive.md): the scuba kit, air, air stations, and how the body moves under water.
+  // Rules: src/game/dive.js; the system in the game: src/play/dive.js; the body: src/player/motor.js.
+  dive: {
+    // ---- air: seconds of breathing, used faster the harder you work
+    tank: 240,            // a full tank lasts this long breathing calmly (4 minutes)
+    rateCalm: 1,          // air used per second, floating or drifting...
+    rateSwim: 1.35,       // ...finning along...
+    rateSprint: 2.2,      // ...finning hard (Shift)
+    calmSpeed: 0.6,       // m/s: slower than this counts as calm
+    panicMax: 3,          // a fright (a creature, src/play/dive.js scare()) multiplies the use, up to this
+    panicDecay: 0.12,     // ...and calms down by this much per second
+    refillSurface: 12,    // seconds to fill the tank from empty with the head in air (surface, pocket)
+    refillStation: 5,     // ...at an air station
+    stationReach: 2.2,    // m: this close to a station that is set up, it fills your tank
+    low: 0.25,            // air share where the heartbeat starts and the computer turns amber
+    alarm: 0.1,           // ...where the alarm beeps and the view starts to narrow
+    lastBreath: 9,        // seconds you can hold the last breath once the tank is empty
+    blackoutFade: 1.4,    // seconds the picture takes to go black
+    blackoutHold: 1.2,    // seconds of black before you wake
+    wakeFade: 2.2,        // seconds to fade back in at the air station
+    setupTime: 1.6,       // seconds E is held to set up a station (the regulator, the valve, the float)
+    // ---- the body under water: a diver lies flat, so the capsule is short (it fits through
+    // windows and under the rim of a bell) and the head stays where it is while it turns
+    trimDepth: 0.35,      // eyes this deep under water: the body turns flat...
+    trimUp: 0.15,         // ...and upright again with the eyes this close to the surface
+    trimHeight: 0.95,     // m: the flat body's height (a capsule; its feet are the fins)
+    trimEye: 0.7,         // m: the eyes above its lowest point
+    trimTime: 0.45,       // seconds to turn flat or upright
+    buoyFull: 1.2,        // eyes shallower than this: the water lifts you toward the surface...
+    buoyNone: 3.0,        // ...and deeper than this you hang, nearly weightless (a diver's trim)
+    drift: -0.04,         // m/s²: deep down, a very slow sink
+    glideDrag: 1.4,       // under water, not finning, you glide (lower than swimDrag at the surface)
+    strokeRate: 1.05,     // fin kicks a second, finning...
+    strokeSprint: 1.6,    // ...and finning hard
+    strokePulse: 0.45,    // share of the push that comes and goes with each kick
+    // ---- the helmet lamp (the same real light as the hand torch: the number of lights never changes)
+    lamp: {
+      intensity: 70,
+      angle: 0.42,        // half-angle of the cone (radians)
+      penumbra: 0.55,
+      distance: 26,
+      haze: 3.2,          // the beam in the silt (post.js light shafts); 0.4 in air
+      hazeAngle: 0.2,
+      lag: 22,            // the lamp is on the head: it follows the view almost at once
+    },
+    siltNear: 1.2,        // m: a fin kick this close above the floor stirs up silt
+    bubbleEvery: 4.2,     // seconds of one breath (in, out); faster when working or afraid
+  },
+
   // Carrying, throwing and touching things (src/play/play.js)
   play: {
     carryFollow: 22,      // how quickly a carried thing catches up with the hands (higher = stiffer)
@@ -385,6 +434,74 @@ export const TUNING = {
     breathNear: 6,        // he is "near" within this distance (m): your breathing quickens and quietens
   },
   // [/attendant]
+
+  // [hunt] The horror under the water (design: docs/creatures.md). The scare director paces it
+  // (rules: src/game/hunt.js), the Understudy hunts (src/actors/creature.js), the lesser
+  // anomalies only frighten (src/actors/anomalies.js). Seconds, metres, m/s.
+  hunt: {
+    // The director: calm -> unease -> build-up -> false alarm | attack -> release -> quiet.
+    // [shortest, longest] are picked between at random; calm and unease are shortened by the
+    // depth and the level's pace (deeper and harder: sooner).
+    calm: [55, 110],          // nothing at all
+    unease: [22, 45],         // small wrong things: the lesser anomalies
+    anomalyEvery: [10, 18],   // seconds between two lesser anomalies while uneasy
+    buildup: 7.5,             // the four warnings are spread over this long...
+    // ...each at this share of it: a whisper from nowhere, the drifting music skipping, your
+    // bubbles stalling, the lamp flickering once. False alarms give the very same warnings.
+    cues: { whisper: 0.06, musicSkip: 0.36, bubbles: 0.62, flicker: 0.88 },
+    falseAlarm: 4.5,          // a glimpse, a lesser anomaly or nothing; then it is over
+    // what a false alarm turns out to be (weights)
+    falseKinds: { glimpse: 0.45, anomaly: 0.35, nothing: 0.2 },
+    release: 6,               // the tension draining away
+    quiet: [45, 75],          // after a false alarm: nothing at all...
+    quietAfterAttack: [90, 140],   // ...after an attack you got away from...
+    quietAfterKill: [120, 180],    // ...and after a death, the longest
+    recentAttack: 300,        // an attack this recent halves the chance of the next one
+    maxAttack: 75,            // an attack ends after this long whatever happens (it gives up)
+    depthFull: 40,            // metres under the surface where the pace is the level's full pace...
+    depthMin: 0.35,           // ...shallower it slows down, but never below this share of it
+    // air is used this many times faster (DIVE's panic multiplier) in each moment
+    panic: { calm: 1, unease: 1.08, buildup: 1.3, falseAlarm: 1.5, attack: 1.7, lit: 2.1, release: 1.15, quiet: 1 },
+    tension: { calm: 0, unease: 0.18, buildup: 0.55, falseAlarm: 0.75, attack: 1, release: 0.3, quiet: 0 },
+    tensionRate: 0.5,         // how quickly the dread drone follows (per second)
+
+    // The Understudy. Its senses: the lamp (your flashlight) freezes it within `litCone` of the
+    // beam's axis and `litRange` metres, when nothing is in between.
+    creature: {
+      height: 3.0,            // hem to crown, hanging upright
+      litRange: 16, litCone: 0.4, edge: 0.22,   // ...it keeps `edge` radians outside the beam while stalking
+      freezeAfter: 0.08,      // lit this long and it holds its pose...
+      unfreezeAfter: 0.3,     // ...dark this long and it moves again
+      behindAngle: 1.75,      // you look further away than this (radians) from it: it hurries
+      appearDist: [10, 14],   // where it first shows itself: at the lamp's edge, this far...
+      appearAngle: [0.62, 0.95],   // ...and this far off your view's centre (the beam is 0.5)
+      enter: 1.3,             // the glimpse before an attack: it hangs there this long, still
+      glimpse: [1.2, 3.5],    // a false alarm's glimpse: at least, at most (gone once out of view)
+      seize: 1.15,            // this close to your eyes, the lunge has you
+      lungeTime: 1.2,         // a lunge that has not reached you by then has missed
+      bow: 2.4,               // held in the lamp too long, it bows for this long, then leaves
+      refugeWait: 4.5,        // you are in an air pocket: it waits at the edge this long, staring
+      refugeMargin: 1.4,      // ...this far outside it
+      withdraw: 3.2,          // m/s leaving
+      goneDist: 20,           // gone once this far, or out of view a moment
+      bodyRadius: 0.45,       // it cannot pass gaps narrower than twice this
+    },
+    // The spooky setting (Settings: Mood). 'off' has no entry: no creature ever comes.
+    levels: {
+      normal: { pace: 1, attack: 0.3, maxFalse: 4, quiet: 1,
+        stalk: 1.5, behind: 3.4, lungeRange: 5.2, windup: 0.6, lungeSpeed: 8.5, lungeTurn: 2.2,
+        freezeWindup: true, holdMax: 5, loseSight: 5, flickerEvery: [3.5, 6] },
+      hard: { pace: 1.6, attack: 0.45, maxFalse: 2, quiet: 0.7,
+        stalk: 2.1, behind: 4.4, lungeRange: 6.2, windup: 0.38, lungeSpeed: 10.5, lungeTurn: 3,
+        freezeWindup: false, holdMax: 8, loseSight: 8, flickerEvery: [2.2, 4] },
+    },
+    // The death: seized (the view is yanked to the mask), shaken, darkness tears across, black,
+    // then dive.respawn() at the last air station, and the picture comes back.
+    kill: { seize: 0.32, shake: 1.7, black: 1.5, wake: 1.8, shakeAmount: 0.09, grace: 6 },
+    // The lesser anomalies
+    anomaly: { life: [5, 9], near: [5, 10], spectatorTurn: 1.6, handReach: 0.9, puppetDrop: 3.2 },
+  },
+  // [/hunt]
 
   // [talk] The townsfolk and the echoes of 1912 (rules: src/game/dialogue.js, figures:
   // src/actors/npc.js, the talk box: src/ui/dialogue.js, wiring: src/play/talk.js).

@@ -36,6 +36,8 @@ import { DynRes } from './engine/dynres.js';
 import { Net } from './net/net.js';      // [coop] playing together
 import { Hiding } from './play/hide.js';              // [attendant]
 import { Attendant } from './actors/attendant.js';   // [attendant]
+import { Dive } from './play/dive.js';               // [dive] air, air stations, blackout, respawn
+import { Hunt } from './actors/creature.js';         // [hunt] the scare director and the Understudy
 import { storage } from './storage.js';
 import { createEvents, nextFrame } from './util.js';
 import { TUNING } from './tuning.js';
@@ -177,6 +179,10 @@ export class Game {
     this.hide = new Hiding(this);
     this.attendant = new Attendant(this);
     // [/attendant]
+    // [dive] the tank and the air stations (zones register their stations), then the hunt
+    this.dive = new Dive(this);
+    this.hunt = new Hunt(this);
+    // [/dive]
     this.play.addZone(hall, playGreatHall);
     // chairs, crates and floats placed by hand come to rest before the light is photographed
     this.physics.settle(1.5); this.play.syncAll();
@@ -246,6 +252,7 @@ export class Game {
       this.motion.update(dt);          // after the balls moved, before the lamps hand out their lights
       this.air.update(dt);
       this.hide.update(dt); this.attendant.update(dt);   // [attendant]
+      this.dive.update(dt); this.hunt.update(dt);          // [dive] [hunt] after the player: they move the camera while you are held
       this.water.update(dt);
       this.lamps.update(dt);
       this.env.update(dt, this.camera.position, this.time);
@@ -328,6 +335,15 @@ async function boot() {
     await game.init((p, label) => { fill.style.width = Math.round(p * 100) + '%'; if (label) text.textContent = label; });
     game.applySettings({});
     game.update(1 / 60);
+    // Start in the drowned city: add #deep (or ?start=deep) to the address. Until the story's
+    // breach in the Kursaal pit leads down there, this is the way in.
+    if (!TEST && (location.hash === '#deep' || params.get('start') === 'deep')) {
+      try {
+        const m = dbg._zone('deep.opera').marks.arrival;
+        dbg.mark('deep.opera', 'arrival'); game.freeCam = false;
+        game.player.teleport([m.pos[0], m.pos[1] - 1.5, m.pos[2]], Math.atan2(m.pos[0] - m.look[0], m.pos[2] - m.look[2]), 0);
+      } catch (e) { console.warn('deep start failed', e); }
+    }
     if (!TEST) { game.run(); game.ui.showTitle(); } else game.render();
     bootEl.classList.add('done');
     dbg.ready = true;

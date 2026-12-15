@@ -13,8 +13,9 @@
 //   cues.muffle(on)              under water: everything dull
 //   cues.has(name)               is this one of ours?
 // Names: attendantStep, lanternCreak, hideBreath, lockerOpen, lockerClose; loop: attendantDrone.
+// [dive] airAlarm, gasp; [hunt] whisper, joints, stinger, scream (the creatures under the water).
 
-export const CUE_NAMES = ['attendantStep', 'lanternCreak', 'hideBreath', 'lockerOpen', 'lockerClose'];
+export const CUE_NAMES = ['attendantStep', 'lanternCreak', 'hideBreath', 'lockerOpen', 'lockerClose', 'airAlarm', 'gasp', 'whisper', 'joints', 'stinger', 'scream'];
 export const LOOP_NAMES = ['attendantDrone'];
 
 export class Cues {
@@ -147,6 +148,63 @@ const SYNTH = {
   // A thin wooden door on old hinges: the latch clicks, the hinge groans a little.
   lockerOpen(C, t, level, pan) { door(C, t, level, pan, 1); },
   lockerClose(C, t, level, pan) { door(C, t, level, pan, -1); },
+  // [dive] The dive computer's alarm: three short high beeps.
+  airAlarm(C, t, level) {
+    const c = C.ctx, v = C._voice(0);
+    for (let i = 0; i < 3; i++) {
+      const o = c.createOscillator(); o.type = 'square'; o.frequency.value = 2300;
+      const g = c.createGain(); env(g, t + i * 0.16, 0.05 * level, 0.005, 0.08);
+      o.connect(g); g.connect(v); o.start(t + i * 0.16); o.stop(t + i * 0.16 + 0.12);
+    }
+  },
+  // [dive] Coming up into air: a sharp, ragged breath in.
+  gasp(C, t, level) {
+    const c = C.ctx, v = C._voice(0);
+    const n = C._noiseSrc(), f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.4;
+    f.frequency.setValueAtTime(900, t); f.frequency.linearRampToValueAtTime(2100, t + 0.45);
+    const g = c.createGain(); env(g, t, 0.16 * level, 0.06, 0.5);
+    n.connect(f); f.connect(g); g.connect(v); n.start(t, Math.random() * 0.5); n.stop(t + 0.7);
+  },
+  // [hunt] A whisper from nowhere: breathy noise shaped like a few syllables, off to one side.
+  whisper(C, t, level, pan) {
+    const c = C.ctx, v = C._voice(pan || (Math.random() < 0.5 ? -0.7 : 0.7));
+    const n = C._noiseSrc(), f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 4;
+    const g = c.createGain(); g.gain.setValueAtTime(0, t);
+    for (let i = 0; i < 5; i++) {
+      const a = t + i * 0.19; f.frequency.setValueAtTime(1800 + Math.random() * 1600, a);
+      g.gain.linearRampToValueAtTime(0.07 * level, a + 0.05); g.gain.linearRampToValueAtTime(0.01 * level, a + 0.17);
+    }
+    g.gain.linearRampToValueAtTime(0, t + 1.05);
+    n.connect(f); f.connect(g); g.connect(v); n.start(t, Math.random() * 0.5); n.stop(t + 1.1);
+  },
+  // [hunt] Joints popping and cloth dragging through water, close by.
+  joints(C, t, level, pan) {
+    const c = C.ctx, v = C._voice(pan);
+    for (let i = 0; i < 4; i++) {
+      const a = t + i * (0.07 + Math.random() * 0.08), n = C._noiseSrc(), hp = c.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = 400 + Math.random() * 500; hp.Q.value = 6;
+      const g = c.createGain(); env(g, a, 0.3 * level, 0.002, 0.05);
+      n.connect(hp); hp.connect(g); g.connect(v); n.start(a, Math.random() * 0.8); n.stop(a + 0.1);
+    }
+  },
+  // [hunt] The lunge: a low brass-and-strings stab with a shriek inside it.
+  stinger(C, t, level) {
+    const c = C.ctx, v = C._voice(0);
+    for (const [type, f0, peak] of [['sawtooth', 73, 0.14], ['sawtooth', 77.8, 0.12], ['square', 1240, 0.035], ['sawtooth', 1310, 0.03]]) {
+      const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f0 * 1.06, t + 1.2);
+      const g = c.createGain(); env(g, t, peak * level, 0.02, 1.3);
+      o.connect(g); g.connect(v); o.start(t); o.stop(t + 1.5);
+    }
+  },
+  // [hunt] A scream through the water: a held note bending down and breaking, muffled.
+  scream(C, t, level) {
+    const c = C.ctx, v = C._voice(0);
+    const o = c.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(620, t); o.frequency.exponentialRampToValueAtTime(180, t + 1.6);
+    const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 9; lg.gain.value = 40; lfo.connect(lg); lg.connect(o.frequency);
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1100;
+    const g = c.createGain(); env(g, t, 0.2 * level, 0.05, 1.7);
+    o.connect(lp); lp.connect(g); g.connect(v); o.start(t); lfo.start(t); o.stop(t + 1.9); lfo.stop(t + 1.9);
+  },
 };
 
 function door(C, t, level, pan, dir) {

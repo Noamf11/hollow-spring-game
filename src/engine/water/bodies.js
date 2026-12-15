@@ -15,6 +15,13 @@
 //                                             clockwise seen from above), fastest half-way out and
 //                                             still at the middle and at the walls, so floats
 //                                             circle the pool instead of piling up at one end
+//
+// An air pocket (b.water({ ..., pocket: true, level, top }) in a zone file) is a body too: air
+// trapped under a dome, a balcony or a bell, inside a bigger body of water. Its own water line is
+// the bottom of its box (never above the water around it), and it only answers for heights from
+// `reach` below that line up to the top of the box: under a submerged bell the water line is the
+// bell's, above the bell it is the pool's. Pockets come first in the list, so they win.
+//   pocket fields: pocket: true, top (y of the box's top), bottom (its water line), reach (m)
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const ease = (t) => t * t * (3 - 2 * t);   // slow start, slow finish: valves open and close gently
@@ -23,6 +30,7 @@ const ease = (t) => t * t * (3 - 2 * t);   // slow start, slow finish: valves op
 export function makeBody(def) {
   const x0 = Math.min(def.x0, def.x1), x1 = Math.max(def.x0, def.x1);
   const z0 = Math.min(def.z0, def.z1), z1 = Math.max(def.z0, def.z1);
+  if (def.pocket) return makePocket(def, x0, z0, x1, z1);
   const emptyLevel = def.emptyLevel ?? def.floorY;
   const fullLevel = Math.max(def.fullLevel ?? def.level ?? emptyLevel, emptyLevel);
   const body = {
@@ -38,6 +46,27 @@ export function makeBody(def) {
     swirl: def.swirl || 0,
   };
   return body;
+}
+
+function makePocket(def, x0, z0, x1, z1) {
+  const bottom = def.level, reach = def.reach ?? 2.2;
+  const body = makeBody(Object.assign({}, def, { pocket: false, floorY: bottom - reach, emptyLevel: bottom - reach - 1, fullLevel: bottom, level: bottom }));
+  return Object.assign(body, { x0, z0, x1, z1, pocket: true, top: def.top, bottom, reach, caustics: 0 });
+}
+
+// Does body b answer for height y? (Always, except a pocket outside its band of heights.)
+export const inBand = (b, y) => !b.pocket || (y <= b.top && y >= b.level - b.reach);
+
+// A pocket's water line follows the water around it (`around`, or null): its own bottom, but
+// never higher than that water, and none at all once that water is drained.
+export function pocketLevel(pocket, around) {
+  return around && !isEmpty(around) ? Math.min(pocket.bottom, around.level) : pocket.emptyLevel;
+}
+
+// The first body that answers at (x, y, z): the water the point is in or over, or null.
+export function bodyAt(bodies, x, y, z) {
+  for (const b of bodies) if (inside(b, x, z) && !isEmpty(b) && inBand(b, y)) return b;
+  return null;
 }
 
 // Floor height under (x, z). Pools are deeper at one end so you can stand at the other.
@@ -105,7 +134,7 @@ export function currentAt(b, x, z, out) {
 // The water at (x, z), as the contract in water.js describes, or null.
 export function queryBodies(bodies, x, y, z) {
   for (const b of bodies) {
-    if (!inside(b, x, z) || isEmpty(b)) continue;
+    if (!inside(b, x, z) || isEmpty(b) || !inBand(b, y)) continue;
     return { id: b.id, surfaceY: b.level, floorY: floorAt(b, x, z), depth: b.level - y, warm: b.warm, current: currentAt(b, x, z, [0, 0]) };
   }
   return null;
@@ -116,7 +145,7 @@ export function queryBodies(bodies, x, y, z) {
 // now and then to clean them up). out.current must be a two-number array. Returns out or null.
 export function queryBodiesInto(bodies, x, y, z, out) {
   for (const b of bodies) {
-    if (!inside(b, x, z) || isEmpty(b)) continue;
+    if (!inside(b, x, z) || isEmpty(b) || !inBand(b, y)) continue;
     out.id = b.id; out.surfaceY = b.level; out.floorY = floorAt(b, x, z); out.depth = b.level - y; out.warm = b.warm;
     currentAt(b, x, z, out.current);
     return out;

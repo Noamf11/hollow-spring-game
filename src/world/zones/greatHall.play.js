@@ -329,6 +329,10 @@ export function playGreatHall(play, zone, game) {
       if (!flag('poolFull')) { share('poolFull'); if (game.ui) game.ui.toast('The great pool is full again.', 3); }
     }
   });
+
+  // [dive] An air station beside the deep end, on the east side of the pool: hold E to set it
+  // up. From then on its regulator fills your tank within reach, and you wake here.
+  if (game.dive) game.dive.station({ id: Z + '.station1', zone: Z, pos: [6.8, 0, -9.6], yaw: Math.PI / 2 });
 }
 
 // [systems] The helper robot (src/actors/robot.js) rests by the entrance until Q wakes it. Its job

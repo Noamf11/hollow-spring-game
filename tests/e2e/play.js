@@ -69,9 +69,10 @@ const T = (code, a) => ev(code, a);
 // 1. what is there
 const reg = await T(() => ({ things: __game.game.play.things.map((t) => t.id).sort(), tokens: __game.game.play.tokens.length, carry: __game.game.play.carryables.map((c) => c.id).sort(), lights: __game.game.lamps.lights.length, lamps: __game.game.lamps.known.size, Q: __game.game.Q.lamps }));
 // (the three lockers are places to hide from the Attendant: src/play/hide.js)
+// (the air station by the deep end: src/play/dive.js)
 // (the hall's own things: the townsfolk of every zone are registered too, built only near their zone)
 const hallThings = reg.things.filter((id) => id.startsWith('greatHall.') && !id.includes('.npc.'));
-check(hallThings.join() === 'greatHall.lampSwitch,greatHall.locker1,greatHall.locker2,greatHall.locker3,greatHall.valve', 'things registered', hallThings.join());
+check(hallThings.join() === 'greatHall.lampSwitch,greatHall.locker1,greatHall.locker2,greatHall.locker3,greatHall.station1,greatHall.valve', 'things registered', hallThings.join());
 check(reg.tokens === 8, '8 tokens', String(reg.tokens));
 // the story's four (the loose furniture of greatHall.props.js is carryable too, and tested in physics.js)
 const story = ['greatHall.beachBall', 'greatHall.beachBall2', 'greatHall.rubberBall', 'greatHall.wheel'];

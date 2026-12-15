@@ -70,14 +70,12 @@ try {
   }, [sel, re]);
   const clickButton = async (re) => { const b = await boxOf('button', re); if (b) await clickAt(b.x, b.y); return !!b; };
 
-  // ---- 1. Begin: on a machine without a graphics card, it switches itself off, and says so
+  // ---- 1. Begin: ray tracing starts off (the player turns it on in Settings), so nothing is built
   check(await clickButton('^\\s*(begin|continue)'), 'Begin button found');
   await F.waitForFunction(() => window.__game.game.player.enabled, null, { timeout: 30000 }).catch(() => {});
-  let s = await until((x) => x.setting === 'off', 60);
-  check(s.setting === 'off' && s.rtAuto === false, 'standing still on a software renderer turns ray tracing off by itself', JSON.stringify({ setting: s.setting, rtAuto: s.rtAuto }));
-  // (messages wait their turn: another one may be showing)
-  const told = await until((x) => /ray tracing is off/i.test(x.toast || ''), 30);
-  check(/ray tracing is off/i.test(told.toast || ''), 'and a message says so', String(told.toast));
+  await page.waitForTimeout(3000);
+  let s = await until((x) => x.setting === 'off', 10);
+  check(s.setting === 'off', 'ray tracing is off until the player picks it', JSON.stringify({ setting: s.setting, rtAuto: s.rtAuto }));
   check(s.state === 'idle' && !s.overlay, 'nothing was built for it', s.state);
 
   // ---- 2. Settings: When still, lowest resolution

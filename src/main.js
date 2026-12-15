@@ -63,15 +63,15 @@ export class Game {
     // rtAuto: true until the player picks a mode, and only then may the game switch it off by
     // itself on a computer that is too slow for it.
     this.settings = Object.assign({ quality: TEST ? 'low' : 'high', exposure: 1, lens: 1, fov: TUNING.player.fov, sensitivity: 1, volume: 0.8, music: 0.6, invertY: false, spooky: 'normal', headBob: 1, hdr: 'auto', hdrPeak: 4,
-      raytrace: TEST ? 'off' : 'still', rtScale: 0.5, rtAuto: true, fpsMeter: false, dynres: true },
+      raytrace: 'off', rtScale: 0.5, rtAuto: true, fpsMeter: false, dynres: true },
       TEST ? {} : storage.get('settings', {}));
     if (params.get('q')) this.settings.quality = params.get('q');
-    // Until the player picks a ray tracing mode (rtAuto), it follows the quality: "when still" on
-    // high and ultra, off on low and medium. Measured (tools/perf.js --rtframe): the first stop
-    // copies the whole room (1.7 s in the great hall, 3.6 s in the Kursaal on our test machine),
-    // and every later stop starts the traced picture over (0.3 s), then the graphics card traces
-    // flat out while you stand. On an ordinary laptop that is a freeze at every pause.
-    if (this.settings.rtAuto !== false && !TEST) this.settings.raytrace = ['low', 'medium'].includes(this.settings.quality) ? 'off' : 'still';
+    // Ray tracing stays off until the player picks it in Settings (rtAuto = not picked yet). It was
+    // "when still" on high and ultra, but its picture is traced at half size and few samples, so
+    // standing still swapped the sharp, baked view for a smeared, grainy one (seen on an M5 Pro,
+    // 15 Dec 2026). It is also costly: the first stop copies the whole room (1.7 s in the great
+    // hall, 3.6 s in the Kursaal on our test machine). It stays as a choice for photographs.
+    if (this.settings.rtAuto !== false && !TEST) this.settings.raytrace = 'off';
   }
 
   async init(progress) {

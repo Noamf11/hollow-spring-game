@@ -68,10 +68,11 @@ def b2g(v):
 
 # ---------------------------------------------------------------------------- scene
 def use_gpu(device):
-    """Cycles on the GPU: OptiX (the RTX ray-tracing cores) if it works here, else CUDA. Says
-    which one and on which card, so a bake log shows what it ran on."""
+    """Cycles on the GPU: OptiX (the RTX ray-tracing cores) if it works here, else CUDA, else
+    Metal (a Mac's own graphics chip). Says which one and on which card, so a bake log shows
+    what it ran on."""
     prefs = bpy.context.preferences.addons['cycles'].preferences
-    for kind in (['OPTIX', 'CUDA'] if device == 'gpu' else [device.upper()]):
+    for kind in (['OPTIX', 'CUDA', 'METAL'] if device == 'gpu' else [device.upper()]):
         try:
             prefs.compute_device_type = kind
         except TypeError:                   # this Blender was built without it
@@ -700,8 +701,8 @@ def main():
     ap.add_argument('--ref-only', action='store_true')
     ap.add_argument('--force', action='store_true')
     ap.add_argument('--no-encode', action='store_true')
-    ap.add_argument('--device', default='cpu', choices=['cpu', 'gpu', 'optix', 'cuda'],
-                    help='gpu: OptiX if it works, else CUDA (what tools/bake/remote.js uses)')
+    ap.add_argument('--device', default='cpu', choices=['cpu', 'gpu', 'optix', 'cuda', 'metal'],
+                    help='gpu: OptiX if it works, else CUDA (what tools/bake/remote.js uses), else Metal (a Mac)')
     ap.add_argument('--sky', default='photo', choices=['photo', 'physical'],
                     help="photo: the game's HDR sky (skyhdr.py); physical: Blender's sky model")
     a = ap.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:])

@@ -423,9 +423,12 @@ export class Play {
     // a thing with nothing to say right now (the valve once open) does not take the aim, so E
     // still puts down what you carry
     const speaks = (t) => !t.prompt || t.prompt(this) || (this.carried && t.accepts && t.accepts(this.carried));
-    for (const t of this.things) if (!zone || t.zone === zone) consider(t, speaks);
-    for (const t of this.tokens) if (!t.got && (!zone || t.zone === zone)) consider(t);
-    if (!this.carried) for (const c of this.carryables) if ((!zone || c.zone === zone) && this.canLift(c)) consider(c);
+    // (the Deep's districts are one water: a thing on the far side of a district's line, an arm's
+    // length away, is still in reach)
+    const here = (z) => !zone || z === zone || (zone.startsWith('deep.') && typeof z === 'string' && z.startsWith('deep.'));
+    for (const t of this.things) if (here(t.zone)) consider(t, speaks);
+    for (const t of this.tokens) if (!t.got && here(t.zone)) consider(t);
+    if (!this.carried) for (const c of this.carryables) if (here(c.zone) && this.canLift(c)) consider(c);
     return best;
   }
 

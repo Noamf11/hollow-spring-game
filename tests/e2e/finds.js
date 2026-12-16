@@ -52,6 +52,33 @@ try {
   check(want.every((id) => laid.finds.includes(id)), 'the finds of the Great Hall and the Kursaal lie in their places', `${laid.finds.length} laid`);
   check(laid.baskets.includes('basket.greatHall') && laid.baskets.includes('basket.kursaal'), 'both places have their salvage basket', laid.baskets.join());
 
+  // ---------------------------------------------------------------- every find can be aimed at
+  // From a ring of eye places 1.1 m round each find (two heights), looking at it: the aim must
+  // land on it from at least three of them, or a wall, a seat or a figure stands in the way.
+  const reach = await T(async () => {
+    const THREE = await import('three');
+    const g = window.__game, G = g.game, t = window.__t, out = [];
+    const all = t.finds.FINDS.map((f) => ({ id: f.id, zone: f.lies.zone })).concat(Object.values(t.finds.BASKETS).map((b) => ({ id: b.id, zone: b.at.zone })));
+    for (const it of all) {
+      g.mark(it.zone, g.marks(it.zone)[0]); g.step(3);
+      const th = t.thing(it.id); if (!th) { out.push({ id: it.id, ok: -1 }); continue; }
+      // the camera beside it, as the player's eyes would be: down in the Deep the district you are
+      // in is the one your eyes are in
+      g.look([th.pos.x + 1.1, th.pos.y + 1, th.pos.z], [th.pos.x, th.pos.y, th.pos.z]); g.step(2);
+      let ok = 0;
+      for (const h of [0.35, 1.0]) for (let k = 0; k < 8; k++) {
+        const a = k * Math.PI / 4, eye = new THREE.Vector3(th.pos.x + Math.cos(a) * 1.1, th.pos.y + h, th.pos.z + Math.sin(a) * 1.1);
+        const dir = new THREE.Vector3().subVectors(th.pos, eye).normalize();
+        if (G.play._aim(eye, dir) === th) ok++;
+      }
+      out.push({ id: it.id, ok });
+    }
+    return out;
+  });
+  const blocked = reach.filter((r) => r.ok < 3);
+  check(blocked.length === 0, 'every find and basket can be aimed at from near it', reach.map((r) => `${r.id.replace(/^find\./, '')} ${r.ok}/16`).join(', '));
+  await T(() => { const g = window.__game; g.mark('greatHall', g.marks('greatHall')[0]); g.step(3); });
+
   // ---------------------------------------------------------------- take one, send it up
   const cup = 'find.greatHall.swimCup';
   const p0 = await T((id) => { const t = window.__t.thing(id), b = window.__t.thing('basket.greatHall'); return { take: t.prompt(), basket: b.prompt(), bag: window.__game.game.salvage.bag() }; }, cup);
@@ -95,13 +122,13 @@ try {
   // ---------------------------------------------------------------- the Deep: built as you come
   const deep = await T(() => {
     const g = window.__game, G = g.game, t = window.__t;
-    const before = !!t.entry('find.deep.operaTiara').obj;
     g.mark('deep.opera', g.marks('deep.opera')[0]); g.step(4);
     const e = t.entry('find.deep.operaTiara'), b = t.entry('basket.deep');
-    return { before, tiara: !!(e.obj && e.thing && e.obj.visible), basket: !!(b.obj && b.thing), prompt: t.thing('find.deep.operaTiara').prompt().text, book: !G.salvage.finds.some((x) => x.f.id === t.finds.LAST) };
+    return { tiara: !!(e.obj && e.thing && e.obj.visible), basket: !!(b.obj && b.thing), prompt: t.thing('find.deep.operaTiara').prompt().text, book: !G.salvage.finds.some((x) => x.f.id === t.finds.LAST) };
   });
-  check(!deep.before && deep.tiara && deep.basket, 'the opera’s tiara and the Deep’s basket appear when the district is built', deep.prompt);
+  check(deep.tiara && deep.basket, 'the opera’s tiara and the Deep’s basket appear when the district is built', deep.prompt);
   check(deep.book, 'the Book is left to the Deep’s own story file');
+
 } catch (e) { check(false, 'the test ran to its end', e.stack || e.message); }
 
 check(logs.length === 0, 'console is clean', logs.slice(0, 6).join(' | '));

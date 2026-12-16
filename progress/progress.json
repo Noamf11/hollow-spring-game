@@ -1,6 +1,6 @@
 {
  "about": "Where the build of Hollow Spring stands. One file: the progress page (progress/index.html) and the terminal command (npm run progress) both read it. Update it whenever a task starts or finishes. Hours are building time, a guess: low and high. status is done, doing or todo.",
- "updated": "2026-12-16T09:05:00Z",
+ "updated": "2026-12-16T12:00:00Z",
  "started": "2026-12-14T08:47:00Z",
  "picture": {
   "file": "hall.webp",
@@ -362,7 +362,7 @@
     },
     {
      "t": "Cabaret, variety, rock stage, circus, marionettes, backdrop cliffs",
-     "s": "doing"
+     "s": "done"
     },
     {
      "t": "The last find, the city wakes, the escape",
@@ -388,7 +388,7 @@
     },
     {
      "t": "A readable drowned city: lit landmarks, fog that thins, longer flashlight, debris",
-     "s": "doing"
+     "s": "done"
     },
     {
      "t": "The Great Hall's baked light redone for its new doors",

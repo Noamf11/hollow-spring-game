@@ -19,11 +19,16 @@ import { GU } from '../../engine/materials.js';
 import { DEEP, deepZones, deepZoneAt, inBox, distToBox } from './deep.layout.js';
 import { Streamer } from '../stream.js';
 import { DeepMusic } from '../../audio/deepmusic.js';
+import { Silt } from '../../engine/silt.js';
+import { Skyline } from './deep.skyline.js';
+import { deepMaterials } from './deep.dress.js';
 import { buildShaft, buildOpera } from './deep.opera.js';
 import { buildCabaret, buildMarionette } from './deep.sets.js';
+import { buildCrossing, buildVariety, buildRock, buildCircus, buildCliffs } from './deep.districts.js';
 
 // The districts that exist so far, by zone id. The rest of the plan (deep.layout.js) waits.
-export const DEEP_BUILDERS = { 'deep.shaft': buildShaft, 'deep.opera': buildOpera, 'deep.cabaret': buildCabaret, 'deep.marionette': buildMarionette };
+export const DEEP_BUILDERS = { 'deep.shaft': buildShaft, 'deep.opera': buildOpera, 'deep.cabaret': buildCabaret, 'deep.marionette': buildMarionette,
+  'deep.crossing': buildCrossing, 'deep.variety': buildVariety, 'deep.rock': buildRock, 'deep.circus': buildCircus, 'deep.cliffs': buildCliffs };
 
 // In the Deep's water: inside its bounds, under the rock (y -12), or inside the shaft that comes
 // down through it. (Between districts, along the avenues, it is water too.)
@@ -31,11 +36,21 @@ export function inDeepWater(x, y, z, L = DEEP) {
   return inBox(L.bounds, x, y, z) && y < L.shaft.breach.y && (y < L.top || inBox(L.shaft.area, x, y, z));
 }
 
-// How far the eye adapts down here (post.js automatic exposure: at most this many times brighter).
-// fog: share of the water's colour (DEEP.water.colour) the far water is drawn with. The post pass
-// lifts the fog toward the surface side (up to 1.6 times) and the eye then adapts up to evMax
-// times; without this the far water would glow teal instead of closing in, dark.
-export const DEEP_EYE = { evMax: 4, fog: 0.3 };
+// How the drowned city looks (post.js reads these from fx while you are down here):
+//   evMax   how far the eye adapts to the dark (automatic exposure: at most this many times brighter)
+//   fog     share of the water's colour (DEEP.water.colour) the far water is drawn with
+//   base, lift  the far water looking down (base) and how much lighter it is looking up (+ lift):
+//           the light comes from the surface far overhead, so the water above is the lightest
+//           thing there is, and below and level with you it closes in dark. (A flat haze of one
+//           colour is what made the city read as a wall of fog.)
+//   rays    faint shafts of that surface light seen looking up (stronger in the shallower districts)
+//   sil, silK  big things stay darker than the open water behind them for longer than their own
+//           colour lasts: the silhouettes of the theatres against the lighter water above
+//   bloom, bloomFrom  lamps and bulbs glow with a halo in the water (from this brightness up:
+//           lower than above water, where only the sun's glints should bloom)
+//   fill    the water's own faint light on everything (a hemisphere light, teal from above)
+//   silt    brightness of the floating specks in the water's own light (engine/silt.js)
+export const DEEP_EYE = { evMax: 7, fog: 0.5, base: 0.12, lift: 1.4, rays: 0.9, sil: 0.6, silK: 0.01, bloom: 0.22, bloomFrom: 0.35, fill: 0.11, silt: 3 };
 
 export class Deep {
   constructor(game) {
@@ -50,6 +65,23 @@ export class Deep {
     this.music = new DeepMusic(game);
     for (const s of DEEP.stages) this.music.addStage(s);
     this.inside = false; this._saved = null; this.drawn = 0;
+    // The specks in the water (drawn after the haze, each with its own: see engine/silt.js).
+    // the Deep's own glowing surfaces (lit windows, neon, marquee boards: deep.dress.js)
+    if (game.mats) deepMaterials(game.mats);
+    this.silt = game.renderer ? new Silt(game) : null;
+    // The city's skyline: the big masses of every district, as dark shapes only drawn beyond the
+    // streamed cells' reach, so far theatres stand against the water above, and the far glow of
+    // their lights (deep.skyline.js).
+    this.skyline = game.renderer && game.scene ? new Skyline() : null;
+    if (this.skyline) { this.skyline.mesh.visible = false; game.scene.add(this.skyline.mesh); }
+    if (game.post && (this.silt || this.skyline)) {
+      const prev = game.post.afterComp;
+      game.post.afterComp = (r, target, depth, camera) => {
+        if (prev) prev(r, target, depth, camera);
+        if (this.skyline) this.skyline.draw(r, target, depth, camera);
+        if (this.silt) this.silt.draw(r, target, depth, camera);
+      };
+    }
     // what the water answers down here: the surface far overhead, no current, and a diver
     // weighted to float level (see motor.js _swim)
     const q = { surfaceY: DEEP.water.surface, current: [0, 0], neutral: true, deep: true };
@@ -122,9 +154,13 @@ export class Deep {
   // Going under: the helmet lamp on, the room's reflection photo (of a sunny hall) put away.
   _enter() {
     const g = this.game, mats = g.mats;
-    this._saved = { envDiffuse: GU.uEnvDiffuse.value, env: new Map(), evMax: g.post ? g.post.fx.evMax : null, lamp: g.player && g.player.flashlight ? g.player.flashlight.on : false };
+    const fx = g.post ? g.post.fx : null;
+    this._saved = { envDiffuse: GU.uEnvDiffuse.value, env: new Map(), evMax: fx ? fx.evMax : null, lamp: g.player && g.player.flashlight ? g.player.flashlight.on : false,
+      fx: fx ? { bloom: fx.bloom, bloomThreshold: fx.bloomThreshold, waterFogBase: fx.waterFogBase, waterFogLift: fx.waterFogLift, waterRays: fx.waterRays, waterSil: fx.waterSil, waterSilK: fx.waterSilK } : null };
     for (const m of Object.values(mats)) if (m && m.envMapIntensity !== undefined) { this._saved.env.set(m, m.envMapIntensity); m.envMapIntensity = 0.04 * m.envMapIntensity; }
-    if (g.player && g.player.flashlight) g.player.flashlight.toggle(true);
+    if (g.player && g.player.flashlight) { g.player.flashlight.water = true; g.player.flashlight.toggle(true); }
+    if (this.silt) this.silt.on = true;
+    if (this.skyline) { this.skyline.mesh.visible = true; this.skyline.on = true; }
     // the halls up in the town are not seen from down here (the rock is between)
     for (const z of g.world.zones.values()) if (!z.deep) z.group.visible = false;
   }
@@ -135,8 +171,11 @@ export class Deep {
       GU.uEnvDiffuse.value = s.envDiffuse;
       if (g.post && s.evMax !== null) g.post.fx.evMax = s.evMax;
       for (const [m, v] of s.env) m.envMapIntensity = v;
-      if (g.player && g.player.flashlight) g.player.flashlight.toggle(s.lamp);
+      if (g.player && g.player.flashlight) { g.player.flashlight.water = false; g.player.flashlight.toggle(s.lamp); }
+      if (g.post && s.fx) Object.assign(g.post.fx, s.fx);
     }
+    if (this.silt) this.silt.on = false;
+    if (this.skyline) { this.skyline.mesh.visible = false; this.skyline.on = false; }
     this._saved = null;
     if (g.env) g.env.apply(g.env.time);
     // back up: the town's current zone again, drawn as before (setCurrent shows it and its neighbours)
@@ -144,22 +183,30 @@ export class Deep {
     g.world.current = null; g.world.setCurrent(back);
   }
 
-  // Every frame down here: no sun, almost no sky, the dark water closing in at 20-35 m.
+  // Every frame down here: no sun, almost no sky, the dark water closing in at 20-35 m, lighter
+  // overhead, the lamps glowing through it.
   _dark() {
-    const g = this.game, env = g.env, W = DEEP.water;
+    const g = this.game, env = g.env, W = DEEP.water, E = DEEP_EYE;
     if (env) {
       env.sun.intensity = 0;
-      env.fill.intensity = 0.025; env.fill.color.setRGB(0.3, 0.55, 0.6); env.fill.groundColor.setRGB(0.05, 0.06, 0.05);
+      env.fill.intensity = E.fill; env.fill.color.setRGB(0.3, 0.55, 0.62); env.fill.groundColor.setRGB(0.06, 0.06, 0.05);
     }
     GU.uEnvDiffuse.value = 0;
     const fx = g.post && g.post.fx;
     if (fx) {
       // The eye may adapt a little to the dark, not all the way: the Deep must stay dark, with
       // the lamps and the helmet lamp's beam the brightest things in it.
-      fx.evMax = DEEP_EYE.evMax;
+      fx.evMax = E.evMax;
       fx.underwater = 1; fx.waterLevel = W.surface;
-      fx.waterFogColor.setRGB(W.colour[0], W.colour[1], W.colour[2]).multiplyScalar(DEEP_EYE.fog); fx.waterFogDensity = W.density;
+      fx.waterFogColor.setRGB(W.colour[0], W.colour[1], W.colour[2]).multiplyScalar(E.fog); fx.waterFogDensity = W.density;
+      // the surface's light reaches the shallow districts (the marionettes, the opera) more than
+      // the deep ones (the cliffs, 90 m down)
+      const y = g.camera.position.y, shallow = Math.min(1, Math.max(0.25, (y + 95) / 60));
+      fx.waterFogBase = E.base; fx.waterFogLift = E.lift * (0.6 + 0.4 * shallow); fx.waterRays = E.rays * shallow;
+      fx.waterSil = E.sil; fx.waterSilK = E.silK; fx.bloom = E.bloom; fx.bloomThreshold = E.bloomFrom;
     }
+    if (this.silt && fx) this.silt.update({ ambient: fx.waterFogColor, ambientK: E.silt, density: W.density });
+    if (this.skyline && fx) this.skyline.update(g.camera, { density: W.density, height: g.post.targets?.comp?.height || 720 });
   }
 
   stats() {

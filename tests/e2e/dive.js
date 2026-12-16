@@ -124,7 +124,11 @@ check(Math.hypot(died.pos[0] - 7.7, died.pos[2] + 9.6) < 0.6 && died.air === 240
 check(!died.pinned && died.dark === 0 && died.creature === 'gone', 'your body is your own again; it is gone; the picture is back');
 await T(() => __t.run(0.5)); await shot('04-awake');
 
-check(logs.length === 0, 'console clean', logs.slice(0, 5).join(' | '));
+// (the Great Hall's baked light no longer fits its geometry since its south door was opened (the
+// town): until it is baked again that one warning is expected and reported, not counted, as in baths.js)
+const known = /baked light not used, live bounce light instead\. greatHall:/;
+const other = logs.filter((l) => !known.test(l));
+check(other.length === 0, 'console clean', other.slice(0, 5).join('\n') || (logs.length ? 'only the known: ' + logs[0].slice(0, 160) : ''));
 await browser.close(); server.kill();
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
 process.exit(failed ? 1 : 0);

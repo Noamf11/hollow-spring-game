@@ -22,6 +22,7 @@ import { frontMaterials } from './world/zones/kursaal.front.mats.js';
 import { addKursaalMaterials } from './world/zones/kursaal.mats.js';
 import { loadDressing } from './world/zones/kursaal.dress.js';
 import { Deep } from './world/zones/deep.js';   // [deep] the drowned city under the Kursaal, streamed
+import { DEEP_MODELS } from './world/zones/deep.dress.js';
 import { buildTown, wireTown } from './world/zones/town.js';       // [town] the square (docs/town.md)
 import { townMaterials } from './world/zones/town.mats.js';
 import { playTown } from './world/zones/town.play.js';
@@ -220,7 +221,10 @@ export class Game {
     this.motion = new Motion(this);
     this.motion.addZone(hall); this.motion.addZone(kursaal);
     this.world.setCurrent('greatHall');
-    this.deep = new Deep(this);          // [deep] builds nothing until the player goes down
+    // [deep] the things left lying in the drowned city (its dressing, deep.dress.js), then the Deep,
+    // which builds nothing until the player goes down
+    await loadModels(DEEP_MODELS, { anisotropy: aniso }).catch((e) => console.warn('deep models:', e.message));
+    this.deep = new Deep(this);
 
     // The baked light (assets/lightmaps/<zone>/), if it was baked for this exact geometry.
     // Loaded before anything is drawn: it decides which light the shaders are built with.
@@ -339,6 +343,12 @@ export class Game {
       { zone: 'kursaal', label: 'The Kursaal' },
       { zone: 'deep.opera', label: 'The drowned city: the Opera' },
       { zone: 'deep.cabaret', label: 'The drowned city: the Cabaret' },
+      { zone: 'deep.marionette', label: 'The drowned city: the Marionette Quarter' },
+      { zone: 'deep.crossing', label: 'The drowned city: the Crossing' },
+      { zone: 'deep.variety', label: 'The drowned city: the Variety Theatre' },
+      { zone: 'deep.rock', label: 'The drowned city: the Rock Stage' },
+      { zone: 'deep.circus', label: 'The drowned city: the Big Top' },
+      { zone: 'deep.cliffs', label: 'The drowned city: the Backdrop Cliffs' },
     ];
     const has = (n) => this.world.zones.has(n) || !!(this.deep && this.deep.streamer.entries.has(n));
     return all.filter((p) => has(p.zone));

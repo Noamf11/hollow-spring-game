@@ -19,6 +19,7 @@ import { ZoneBuilder } from '../kit/builder.js';
 import { boxUV } from '../kit/geom.js';
 import { rng } from '../../util.js';
 import { DEEP } from './deep.layout.js';
+import { dressCabaret, dressMarionette, dressed } from './deep.dress.js';
 
 // ---------------------------------------------------------------- cells
 // A district under construction: one ZoneBuilder per cell, picked by where a piece stands.
@@ -311,8 +312,15 @@ export function facade(C, { axis = 'z', at, s0, s1, y0, y1, face = 1, storey = 4
   for (let a = s0 + bay / 2; a < s1 - 0.5; a += bay) {
     W(a - bay / 2 - 0.18, a - bay / 2 + 0.18, y0, y1 - 0.6, 0, 0.16, trim, { collide: false });   // pilaster
     for (let y = y0 + 1.2; y < y1 - 2.4; y += storey) {
+      // a window still lit from inside (bright or dim), its bars and a curtain half across it
       const glow = R() < glowP;
-      W(a - 0.6, a + 0.6, y, y + 2.2, 0.01, 0.03, glow ? 'bulb' : 'black', { collide: false, bevel: 0 });
+      W(a - 0.6, a + 0.6, y, y + 2.2, 0.01, 0.03, glow ? (R() < 0.55 ? 'winLit' : 'winDim') : 'black', { collide: false, bevel: 0 });
+      if (glow) {
+        W(a - 0.04, a + 0.04, y, y + 2.2, 0.03, 0.07, 'black', { collide: false, bevel: 0 });
+        W(a - 0.6, a + 0.6, y + 1.45, y + 1.52, 0.03, 0.07, 'black', { collide: false, bevel: 0 });
+        const c = R() < 0.5 ? -1 : 1, cw = 0.2 + R() * 0.3;
+        W(c < 0 ? a - 0.6 : a + 0.6 - cw, c < 0 ? a - 0.6 + cw : a + 0.6, y, y + 2.2, 0.035, 0.08, 'velvet', { collide: false, bevel: 0 });
+      }
       W(a - 0.72, a + 0.72, y - 0.12, y, 0, 0.2, trim, { collide: false });                       // sill
       W(a - 0.72, a + 0.72, y + 2.2, y + 2.38, 0, 0.12, trim, { collide: false });                 // lintel
     }
@@ -353,17 +361,17 @@ export function* buildCabaret(mats) {
     }
   }
   yield;
-  facade(C, { axis: 'x', at: -134, s0: 24, s1: 52, y0: -46, y1: -30, face: 1, storey: 3.4, bay: 2.8, glowP: 0.08, seed: 5, tint: [0.7, 0.62, 0.55] });
-  facade(C, { axis: 'x', at: -162, s0: 24, s1: 52, y0: -48, y1: -32, face: -1, storey: 3.4, bay: 2.8, glowP: 0.05, seed: 6, tint: [0.55, 0.6, 0.62] });
+  facade(C, { axis: 'x', at: -134, s0: 24, s1: 52, y0: -46, y1: -30, face: 1, storey: 3.4, bay: 2.8, glowP: 0.2, seed: 5, tint: [0.7, 0.62, 0.55] });
+  facade(C, { axis: 'x', at: -162, s0: 24, s1: 52, y0: -48, y1: -32, face: -1, storey: 3.4, bay: 2.8, glowP: 0.12, seed: 6, tint: [0.55, 0.6, 0.62] });
   streetLamp(C, 32, -42.4, -142.6); streetLamp(C, 48, -45.6, -155);
   yield;
   // the square: silt, the club fronts round it, their signs
   C.silt(A.x0, A.x1, A.z0 + 20, A.z1 - 10, F, { t: 1.5 });
   yield;
-  facade(C, { axis: 'z', at: 56, s0: -200, s1: -158, y0: F, y1: F + 14, face: 1, storey: 3.6, glowP: 0.12, seed: 7, tint: [0.62, 0.5, 0.42] });
-  facade(C, { axis: 'z', at: 56, s0: -146, s1: -126, y0: F, y1: F + 12, face: 1, storey: 3.6, glowP: 0.12, seed: 8, tint: [0.5, 0.42, 0.5] });
-  facade(C, { axis: 'x', at: -200, s0: 56, s1: 140, y0: F, y1: F + 16, face: 1, storey: 3.6, glowP: 0.1, seed: 9, tint: [0.45, 0.48, 0.55] });
-  facade(C, { axis: 'x', at: -126, s0: 56, s1: 140, y0: F, y1: F + 12, face: -1, storey: 3.6, glowP: 0.1, seed: 10, tint: [0.6, 0.45, 0.4] });
+  facade(C, { axis: 'z', at: 56, s0: -200, s1: -158, y0: F, y1: F + 14, face: 1, storey: 3.6, glowP: 0.3, seed: 7, tint: [0.62, 0.5, 0.42] });
+  facade(C, { axis: 'z', at: 56, s0: -146, s1: -126, y0: F, y1: F + 12, face: 1, storey: 3.6, glowP: 0.3, seed: 8, tint: [0.5, 0.42, 0.5] });
+  facade(C, { axis: 'x', at: -200, s0: 56, s1: 140, y0: F, y1: F + 16, face: 1, storey: 3.6, glowP: 0.25, seed: 9, tint: [0.45, 0.48, 0.55] });
+  facade(C, { axis: 'x', at: -126, s0: 56, s1: 140, y0: F, y1: F + 12, face: -1, storey: 3.6, glowP: 0.25, seed: 10, tint: [0.6, 0.45, 0.4] });
   yield;
   // signs over the doors: bulbs in a frame, a few dead
   for (const [x, z, w] of [[57, -180, 6], [57, -136, 5], [80, -199.4, 7], [118, -126.6, 6]]) {
@@ -409,6 +417,13 @@ export function* buildCabaret(mats) {
   }
   yield;
   litter(C, R, 60, 140, -195, -130, F, 40);
+  // landmarks at the way in (the lit things to steer by: warm lamps, a glowing arch, lit windows)
+  for (const [x, z, p] of [[64, -146, 16], [64, -170, 16], [82, -131, 14], [78, -196, 14]]) C.lamp(x, F + 5.2, z, { drop: 0.3, r: 0.2, power: p, range: 15, color: 0xffb070, group: 'street' });
+  for (let i = 0; i <= 24; i++) { const a = (i / 24) * Math.PI; C.sphere(76, F + 0.5 + Math.sin(a) * 6.5, -150 + Math.cos(a) * 6.5, 0.1, R() > 0.12 ? 'bulb' : 'brass', { seg: 6 }); }
+  for (const z of [-156.6, -143.4]) C.cyl(76, F, z, 0.14, 0.5, 'iron', { seg: 6, collide: false });
+  for (const [x, z] of [[84, -126.4], [104, -126.4], [96, -199.6]]) for (let i = 0; i < 10; i++) C.sphere(x + i * 0.6 - 3, F + 3.4, z, 0.07, 'bulb', { seg: 6 });
+  yield* dressCabaret(C); dressed(C);
+  C.marks.arrival = { pos: [60, F + 1.7, -150], look: [100, F + 4, -163] };
   C.marks.lane = { pos: [24, -39.6, -141.5], look: [56, -46, -153] };
   C.marks.square = { pos: [66, -46.2, -150], look: [100, -46, -166] };
   C.marks.dancers = { pos: [cx - 3, F + 1.9, cz + 7], look: [cx, F + 2.2, cz - 8] };
@@ -473,6 +488,8 @@ export function* buildMarionette(mats) {
   audience(C, { x0: -6, x1: 6, z0: 44, rows: 6, y: F, face: Math.PI, pitch: -1.1, gap: 0.6, aisle: [0, 1.2], seed: 31, empty: 0.5, kinds: ['seatedBlue', 'seatedGown', 'seatedSuit'] });
   litter(C, R, -30, 30, 0, 40, F, 24);
   for (const [x, z] of [[-10, 4], [10, 4], [-10, 36], [10, 36]]) streetLamp(C, x, F, z, { power: 10, range: 10, color: 0xffd8a0 });
+  yield* dressMarionette(C); dressed(C);
+  C.marks.arrival = { pos: [2.5, F + 1.7, 28], look: [-0.5, F + 5, 56] };
   C.marks.steps = { pos: [0, -36.2, -96], look: [0, -34, -60] };
   C.marks.square = { pos: [0, F + 1.7, 6], look: [0, F + 3, 50] };
   C.marks.puppets = { pos: [2, F + 2.2, 47], look: [-1, F + 3.4, 60] };

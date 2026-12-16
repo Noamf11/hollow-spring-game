@@ -83,31 +83,31 @@ export const DEEP = {
       floor: -48, area: box(52, 150, -60, -20, -215, -115),
     },
     variety: {
-      zone: 'deep.variety', year: 1955, title: 'The Variety Theatre', by: 'DEEP-2', built: false,
-      floor: -55, area: box(-175, -75, -66, -24, -288, -200),
+      zone: 'deep.variety', year: 1955, title: 'The Variety Theatre', by: 'DEEP-2', built: true,
+      floor: -55, area: box(-175, -45, -66, -24, -288, -200),
     },
     rock: {
-      zone: 'deep.rock', year: 1974, title: 'The Rock Stage', by: 'DEEP-2', built: false,
-      floor: -62, area: box(90, 215, -74, -26, -370, -290),
+      zone: 'deep.rock', year: 1974, title: 'The Rock Stage', by: 'DEEP-2', built: true,
+      floor: -62, area: box(45, 215, -74, -26, -370, -290),
     },
     circus: {
-      zone: 'deep.circus', year: 1931, title: 'The Big Top', by: 'DEEP-2', built: false,
-      floor: -68, area: box(-235, -105, -80, -26, -370, -290),
+      zone: 'deep.circus', year: 1931, title: 'The Big Top', by: 'DEEP-2', built: true,
+      floor: -68, area: box(-235, -45, -80, -26, -370, -290),
     },
     marionette: {
       zone: 'deep.marionette', year: 1908, title: 'The Marionette Quarter', by: 'DEEP-2', built: true,
       floor: -35, area: box(-75, 75, -42, -14, -95, 115),
     },
     cliffs: {
-      zone: 'deep.cliffs', year: null, title: 'The Backdrop Cliffs', by: 'DEEP-2', built: false,
+      zone: 'deep.cliffs', year: null, title: 'The Backdrop Cliffs', by: 'DEEP-2', built: true,
       // painted backdrops as tall as cliffs: the city's north edge, the deepest place, and the
       // first stage at their foot. (The east and west edges are cliffs too, unbuilt for now.)
       floor: -88, area: box(-300, 300, -92, -12, -420, -372),
     },
     crossing: {
-      zone: 'deep.crossing', year: null, title: 'The Crossing', by: 'DEEP-2', built: false,
+      zone: 'deep.crossing', year: null, title: 'The Crossing', by: 'DEEP-2', built: true,
       // where the avenues meet: a round plaza like an orchestra pit seen from above
-      floor: -46, area: box(-40, 40, -56, -18, -310, -240), centre: { x: 0, z: -275, r: 30 },
+      floor: -46, area: box(-44, 44, -92, -18, -372, -240), centre: { x: 0, z: -275, r: 30 },
     },
   },
 
@@ -122,6 +122,9 @@ export const DEEP = {
     { id: 'varietyRow', zone: 'deep.variety', w: 10, path: [[-30, -46, -275], [-60, -50, -268], [-80, -55, -262]] },
     { id: 'rockRoad', zone: 'deep.rock', w: 12, path: [[24, -46, -292], [60, -54, -312], [95, -62, -330]] },
     { id: 'circusWay', zone: 'deep.circus', w: 10, path: [[-24, -46, -292], [-65, -58, -318], [-108, -68, -338]] },
+    // the promenade from the cabaret's north end to the rock stage, and the way from the variety row to the big top
+    { id: 'rockPromenade', zone: 'deep.rock', w: 12, path: [[110, -48, -214], [112, -52, -250], [118, -58, -285], [130, -62, -300]] },
+    { id: 'vaudevilleWay', zone: 'deep.circus', w: 10, path: [[-150, -57, -288], [-162, -62, -302], [-185, -68, -312]] },
     { id: 'marionetteSteps', zone: 'deep.marionette', w: 6, path: [[0, -38, -100], [0, -37, -80], [0, -35, -40], [0, -35, 0]] },
     { id: 'theDescent', zone: 'deep.cliffs', w: 10, path: [[0, -46, -305], [0, -60, -340], [0, -78, -372], [0, -88, -395]] },
   ],

@@ -66,7 +66,18 @@ export class Post {
       // under water (set by the water system): underwater 0..1 turns it on, waterLevel is the
       // height of the surface the camera is at, so the picture can split along the waterline
       underwater: 0, waterLevel: 0, waterFogColor: new THREE.Color(0.03, 0.2, 0.22), waterFogDensity: 0.16, wobble: 0,
+      // How the water's haze changes with the direction you look: waterFogBase looking down,
+      // plus waterFogLift looking up (light comes from the surface). waterRays: faint shafts of
+      // surface light seen looking up (0 = none). waterSil: how much darker than the open water
+      // a solid thing stays far away (0 = none), fading with distance at waterSilK per metre: so
+      // the silhouettes of big buildings stand against the lighter water above them, instead of
+      // dissolving into one flat colour (the drowned city, src/world/zones/deep.js).
+      waterFogBase: 0.5, waterFogLift: 1.1, waterRays: 0, waterSil: 0, waterSilK: 0.01,
     };
+    // Called after the haze is applied, to draw into the finished (not yet exposed) picture:
+    // afterComp(renderer, target, depthTexture, camera). The water's floating specks use it
+    // (engine/silt.js): they carry their own haze, and are hidden behind what the depth shows.
+    this.afterComp = null;
     // Called with (scene, camera) before the scene is drawn, when there is water: the water
     // system photographs its mirror image of the room here (see water/mirror.js).
     this.beforeScene = null;
@@ -220,7 +231,15 @@ export class Post {
       }, { defines: Object.assign({ VOL_STEPS: Math.max(1, Q.vol) }, Q.volTint ? { VOL_TINT: 1 } : {}) });
 
     this.mComp = mat(DEPTH + /* glsl */ `
-      uniform sampler2D tScene, tAO, tVol; uniform float uAo, uVol, uUnder, uFogDensity, uWaterLevel; uniform vec3 uFogColor; uniform mat4 uCamWorld;
+      uniform sampler2D tScene, tAO, tVol; uniform float uAo, uVol, uUnder, uFogDensity, uWaterLevel, uFogBase, uFogLift, uRays, uSil, uSilK, uTime; uniform vec3 uFogColor; uniform mat4 uCamWorld;
+      // Shafts of light from the surface, seen from below: vertical beams look like rays fanning
+      // out from the point straight overhead, so they are stripes around it (by the angle round
+      // the vertical), drifting slowly, strongest looking up and fading toward the horizon.
+      float hsRays(vec3 d) {
+        float a = atan(d.z, d.x), t = uTime;
+        float s = 0.55 * sin(a * 7.0 + t * 0.05) + 0.3 * sin(a * 13.0 - t * 0.07 + 1.7) + 0.25 * sin(a * 23.0 + t * 0.11 + 4.1);
+        return pow(max(s, 0.0), 2.2) * smoothstep(0.15, 0.85, d.y) + 0.35 * pow(max(d.y, 0.0), 6.0);
+      }
       void main() {
         vec3 c = texture2D(tScene, vUv).rgb;
         c *= mix(1.0, texture2D(tAO, vUv).r, uAo);
@@ -235,8 +254,13 @@ export class Post {
           float dist = length(vp);
           float trans = exp(-dist * uFogDensity);
           // Under water the light comes from above: the haze is brighter looking up, darker down.
-          float up = normalize(mat3(uCamWorld) * vp).y;
-          vec3 fog = uFogColor * (0.5 + 1.1 * smoothstep(-0.4, 1.0, up));
+          vec3 wd = normalize(mat3(uCamWorld) * vp);
+          float up = wd.y;
+          vec3 fog = uFogColor * (uFogBase + uFogLift * smoothstep(-0.4, 1.0, up));
+          if (uRays > 0.0) fog += uFogColor * uRays * hsRays(wd);
+          // A solid thing hides the lit water behind it: it stays darker than the open water
+          // for longer than its own colour lasts (open water, at the far plane, keeps it all).
+          fog *= 1.0 - uSil * exp(-dist * uSilK);
           vec3 tint = mix(vec3(1.0), uFogColor / max(max(uFogColor.r, max(uFogColor.g, uFogColor.b)), 1e-4), 0.45);
           c = mix(c, mix(c * tint, fog, 1.0 - trans), under);
           c *= 1.0 - 0.6 * (1.0 - smoothstep(0.0, 0.005, abs(wy))) * uUnder;   // the waterline itself: a thin dark meniscus
@@ -249,6 +273,7 @@ export class Post {
         gl_FragColor = vec4(max(c, 0.0), 1.0);
       }`, { tScene: { value: null }, tAO: { value: null }, tVol: { value: null }, tDepth: { value: null }, uProjInv: { value: new THREE.Matrix4() },
         uAo: { value: 0 }, uVol: { value: 0 }, uUnder: { value: 0 }, uFogDensity: { value: 0.1 }, uFogColor: { value: new THREE.Color() },
+        uFogBase: { value: 0.5 }, uFogLift: { value: 1.1 }, uRays: { value: 0 }, uSil: { value: 0 }, uSilK: { value: 0.01 }, uTime: { value: 0 },
         uWaterLevel: { value: 0 }, uCamWorld: { value: new THREE.Matrix4() } });
 
     // Measures the average brightness of the picture (center counts more) and eases toward it.
@@ -403,7 +428,9 @@ export class Post {
       u.uAo.value = aoOn ? fx.aoStrength * (1 - ovMix) : 0; u.uVol.value = volOn ? 1 : 0;
       u.uUnder.value = fx.underwater; u.uFogDensity.value = fx.waterFogDensity; u.uFogColor.value.copy(fx.waterFogColor);
       u.uWaterLevel.value = fx.waterLevel; u.uCamWorld.value.copy(camera.matrixWorld);
+      u.uFogBase.value = fx.waterFogBase; u.uFogLift.value = fx.waterFogLift; u.uRays.value = fx.waterRays; u.uSil.value = fx.waterSil; u.uSilK.value = fx.waterSilK; u.uTime.value = time;
       this._pass(this.mComp, T.comp);
+      if (this.afterComp) { this.afterComp(r, T.comp, depth, camera); r.setRenderTarget(null); }
     }
 
     // automatic exposure

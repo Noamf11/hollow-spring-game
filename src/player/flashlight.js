@@ -80,6 +80,8 @@ export class Flashlight {
     s.autoUpdate = false; s.needsUpdate = true;
     if (game.scene) { game.scene.add(light); game.scene.add(light.target); }
     this.on = false;
+    // In deep water (deep.js sets this): the beam's numbers come from TUNING.flashlight.deep.
+    this.water = false;
     this.level = 0;                        // 0..1, eased so switching is a quick fade, not a pop
     this.aim = new THREE.Quaternion();     // where the hand points (lags behind the view)
     this.sway = 0;
@@ -115,7 +117,10 @@ export class Flashlight {
     const target = this.on ? 1 : 0;
     this.level += (target - this.level) * (1 - Math.exp(-dt * 30));
     if (!this.on && this.level < 0.002) this.level = 0;
-    L.intensity = F.intensity * this.level;
+    // (all of these are numbers the shaders already take: changing them rebuilds nothing)
+    const W = this.water && F.deep ? F.deep : F;
+    L.intensity = W.intensity * this.level;
+    L.distance = W.distance; L.decay = W.decay ?? 2; L.angle = W.angle; L.penumbra = W.penumbra;
     L.updateMatrixWorld(); L.target.updateMatrixWorld();
   }
 }

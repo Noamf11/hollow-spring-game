@@ -1,4 +1,4 @@
-// Browser test of the Deep: a swim through three districts of the drowned city.
+// Browser test of the Deep: a swim through every district of the drowned city.
 //   node tests/e2e/deep.js [--port 9061] [--q medium] [--w 1280 --h 720] [--shots shots/deep]
 // The run: start with nothing of the Deep built, in the marionette quarter; wait for streaming to
 // build it; swim north down the steps into the opera's Arrival, up the Opera Street to the stalls, back and east along
@@ -117,9 +117,34 @@ const worst = res.frames.reduce((a, f) => ({ calls: Math.max(a.calls, f.calls), 
 check(res.frames.length >= 20 && worst.calls <= BUDGET.calls && worst.tris <= BUDGET.tris, `every view on the way within budget at q=${q} (${BUDGET.calls} calls, ${BUDGET.tris} triangles)`, `${res.frames.length} views, worst ${worst.calls} calls, ${worst.tris} triangles`);
 for (const f of res.frames.filter((_, i) => i % 6 === 0)) console.log(`      at ${f.at.join(',')}  ${f.zone}  calls ${f.calls}  tris ${f.tris}  cells drawn ${f.drawn}  built: ${f.loaded.join(' ')}`);
 
+
+// ------------------------------------------------------------------ 2b. on through the rest of the city: the promenade, the rock stage, the Crossing,
+// the variety theatre, the big top, and down the Descent to the first stage
+const up = (pts) => pts.map(([x, y, z]) => [x, y + 1.6, z]);
+const tour = [
+  { to: 'deep.rock', kind: 'rock', pts: [[100, -46.3, -205], [110, -48, -214], [112, -52, -250], [118, -58, -285], [130, -62, -300], [152, -62, -310], [130, -62, -302], [118, -62, -312], [95, -62, -330]] },
+  { to: 'deep.crossing', kind: null, pts: [[95, -62, -330], [60, -54, -312], [24, -46, -292], [0, -46, -275], [-30, -46, -275]] },
+  { to: 'deep.variety', kind: 'variety', at: 7, pts: [[-30, -46, -275], [-80, -55, -262], [-92, -55, -250], [-91, -55, -220], [-125, -53.5, -204], [-125, -53.5, -222], [-125, -52.5, -236], [-125, -53.5, -216], [-160, -55, -204], [-160, -55, -288]] },
+  { to: 'deep.circus', kind: 'circus', pts: [[-160, -55, -288], [-162, -62, -302], [-185, -67, -312], [-150, -66, -320], [-126, -66, -338], [-160, -64, -336], [-126, -66, -338], [-108, -68, -338]] },
+  { to: 'deep.crossing', kind: null, pts: [[-108, -68, -338], [-65, -58, -318], [-24, -46, -292], [0, -46, -285]] },
+  { to: 'deep.cliffs', kind: null, pts: [[0, -46, -285], [0, -46, -305], [0, -60, -340], [0, -78, -372], [0, -86, -395], [0, -85.4, -402]] },
+];
+for (const leg of tour) {
+  const pts = up(leg.pts), cut = leg.at ?? pts.length - 1;
+  await ev((p) => window.__t.swim(p, 6), pts.slice(0, cut + 1));
+  if (leg.kind) { lis = await ev(() => window.__t.listen(1500)); check(lis.peak > 1e-3 && lis.levels[0].kind === leg.kind, `in ${leg.to} its performance is the loudest`, `peak ${lis.peak.toFixed(4)}  ${JSON.stringify(lis.levels.map((l) => [l.kind, l.gain]))}`); }
+  if (cut < pts.length - 1) await ev((p) => window.__t.swim(p, 6), pts.slice(cut));
+}
+const all = await ev(() => ({ frames: window.__t.frames, visited: [...window.__t.visited], stats: window.__game.game.deep.stats() }));
+for (const z of ['deep.crossing', 'deep.rock', 'deep.variety', 'deep.circus', 'deep.cliffs']) check(all.visited.includes(z), `swam through ${z}`);
+const worst2 = all.frames.reduce((a, f) => ({ calls: Math.max(a.calls, f.calls), tris: Math.max(a.tris, f.tris) }), { calls: 0, tris: 0 });
+check(all.frames.length >= 80 && worst2.calls <= BUDGET.calls && worst2.tris <= BUDGET.tris, `every view of the whole swim within budget at q=${q}`, `${all.frames.length} views, worst ${worst2.calls} calls, ${worst2.tris} triangles`);
+check(all.stats.maxSliceMs < 120, 'every district built in slices', `longest ${all.stats.maxSliceMs} ms`);
+for (const f of all.frames.filter((_, i) => i % 12 === 0)) console.log(`      at ${f.at.join(',')}  ${f.zone}  calls ${f.calls}  tris ${f.tris}  cells drawn ${f.drawn}`);
+
 // ------------------------------------------------------------------ 3. pictures from every bookmark
 if (shotDir) {
-  for (const zone of ['deep.shaft', 'deep.opera', 'deep.cabaret', 'deep.marionette']) {
+  for (const zone of ['deep.shaft', 'deep.opera', 'deep.cabaret', 'deep.marionette', 'deep.crossing', 'deep.variety', 'deep.rock', 'deep.circus', 'deep.cliffs']) {
     const marks = await ev((z) => window.__game.marks(z), zone);
     for (const m of marks) {
       const out = await ev(([z, mk]) => { const g = window.__game; g.mark(z, mk); g.step(3); g.game.post.snapAdapt = true; g.step(1); const i = g.info(), s = g.stats(); return { url: g.shot(), calls: i.calls, tris: i.tris, mean: s.mean, dark: s.dark }; }, [zone, m]);
@@ -129,7 +154,11 @@ if (shotDir) {
   }
 }
 
-check(logs.length === 0, 'console clean', logs.slice(0, 10).join('\n'));
+// (the Great Hall's baked light no longer fits its geometry since its south door was opened (the
+// town): until it is baked again that one warning is expected and reported, not counted, as in baths.js)
+const known = /baked light not used, live bounce light instead\. greatHall:/;
+const other = logs.filter((l) => !known.test(l));
+check(other.length === 0, 'console clean', other.slice(0, 10).join('\n') || (logs.length ? 'only the known: ' + logs[0].slice(0, 160) : ''));
 console.log(failed ? `\n${failed} check(s) FAILED` : '\nall checks passed');
 await browser.close(); server.kill();
 process.exit(failed ? 1 : 0);

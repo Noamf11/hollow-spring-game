@@ -109,6 +109,10 @@ export const TUNING = {
     color: 0xffe4c2,      // warm white, like an old incandescent bulb
     lag: 13,              // how quickly the beam catches up when you turn (lower = lazier hand)
     shadowSize: 512,      // shadow map size in pixels
+    // The helmet lamp in the drowned city's water (deep.js switches to it): the beam reaches about
+    // 25 m before the water swallows it, falls off more gently than in air (the water scatters
+    // light back into the beam), and its edge is softer. Same light, other numbers: no shader rebuilt.
+    deep: { intensity: 46, distance: 42, decay: 1.25, angle: 0.48, penumbra: 0.75 },
   },
 
   water: {

@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { rng } from '../../util.js';
 import { DEEP, operaFloorAt } from './deep.layout.js';
 import { Cells, audience, stage, facade, streetLamp, litter, figureGeo } from './deep.sets.js';
+import { dressOpera, dressed } from './deep.dress.js';
 
 // ---------------------------------------------------------------- the shaft
 export function* buildShaft(mats) {
@@ -81,8 +82,11 @@ export function* buildOpera(mats) {
   yield;
 
   // ---- the palace front (west): giant columns, storeys of dark windows, a grand door to the foyer
-  facade(C, { axis: 'z', at: St.x0, s0: St.z0, s1: St.z1, y0: St.floorN, y1: top, face: 1, storey: 4.6, bay: 3.6, glowP: 0.04, seed: 12, tint: [0.62, 0.55, 0.48] });
-  yield;
+  // (in three stretches, a yield between them: its lit windows make it a long piece of work)
+  for (const [s0, s1, seed] of [[St.z0, St.z0 + 28.8, 12], [St.z0 + 28.8, St.z0 + 57.6, 13], [St.z0 + 57.6, St.z1, 14]]) {
+    facade(C, { axis: 'z', at: St.x0, s0, s1, y0: St.floorN, y1: top, face: 1, storey: 4.6, bay: 3.6, glowP: 0.22, seed, tint: [0.62, 0.55, 0.48] });
+    yield;
+  }
   for (let z = St.z0 + 3.6; z < St.z1 - 2; z += 7.2) {
     const y = fl(z);
     C.box(St.x0, y, z - 0.9, St.x0 + 1.8, y + 1.2, z + 0.9, 'marble');                       // pedestal
@@ -219,13 +223,15 @@ export function* buildOpera(mats) {
   }
   yield;
 
+  yield* dressOpera(C); dressed(C);
   C.spawns.arrival = { pos: [0, A.floor + 0.05, -111], yaw: 0 };
-  C.marks.arrival = { pos: [2.6, A.floor + 1.5, -121.2], look: [-2.5, A.floor + 0.7, -111] };
+  // (also where Choose a place puts you: looking up the Opera Street, its name, the lit loges)
+  C.marks.arrival = { pos: [2.2, A.floor + 1.62, -109], look: [-1, A.floor + 3.4, -150] };
   C.marks.landing = { pos: [3.5, A.floor + 1.7, -104], look: [-1, A.floor + 0.8, -118] };
   C.marks.street = { pos: [2.5, fl(-126) + 3.2, -126], look: [0, fl(-170) + 2.5, -170] };
   C.marks.boxes = { pos: [-5.5, fl(-150) + 4, -150], look: [9.5, -30, -138] };
   C.marks.chandelier = { pos: [-4.5, fl(-150) + 2.2, -150], look: [D.chandelier.x, D.chandelier.y + 2, D.chandelier.z] };
-  C.marks.stalls = { pos: [-2.5, fl(-176) + 2.4, -176], look: [0, fl(-200) + 1, -200] };
+  C.marks.stalls = { pos: [1.6, fl(-170) + 2.2, -170.5], look: [0, fl(-200) + 1.6, -200] };
   C.marks.stage = { pos: [1.2, fl(-198) + 2.2, -197], look: [0, Sg.floor + 2.4, -212] };
   C.marks.soprano = { pos: [1.3, Sg.floor + 1.75, -205.2], look: [0, Sg.floor + 1.5, -209.5] };
   C.marks.pit = { pos: [-6.5, St.floorN + 1.8, -198.6], look: [2, St.floorN - 1.2, -202.6] };

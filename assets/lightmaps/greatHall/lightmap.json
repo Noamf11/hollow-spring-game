@@ -1,7 +1,7 @@
 {
  "version": 1,
  "zone": "greatHall",
- "hash": "d772b12c",
+ "hash": "2f5d4e82",
  "size": 2048,
  "pages": 2,
  "pad": 2,
@@ -10,7 +10,7 @@
  "layers": [
   {
    "name": "sun",
-   "range": 0.49063652753829956,
+   "range": 0.48688966035842896,
    "files": [
     {
      "rgb": "sun-0.webp",
@@ -24,7 +24,7 @@
   },
   {
    "name": "sky",
-   "range": 0.504077136516571,
+   "range": 0.5072998404502869,
    "files": [
     {
      "rgb": "sky-0.webp",
@@ -38,7 +38,7 @@
   },
   {
    "name": "lamps",
-   "range": 32.98281478881836,
+   "range": 25.78125,
    "files": [
     {
      "rgb": "lamps-0.webp",
@@ -134,8 +134,8 @@
    "strength": 1.0,
    "glass": 0.35
   },
-  "seconds": 240,
-  "date": "2026-12-15",
+  "seconds": 767,
+  "date": "2026-12-16",
   "meaning": {
    "sun": "sunlight after at least one bounce (direct sun is live)",
    "sky": "sky light, direct and bounced",

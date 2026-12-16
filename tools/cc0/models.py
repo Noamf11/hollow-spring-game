@@ -239,6 +239,34 @@ def read_glb(path):
     return doc, binc
 
 
+def write_glb(path, doc, binc):
+    j = json.dumps(doc, separators=(',', ':')).encode('utf-8')
+    j += b' ' * (-len(j) % 4)
+    binc = binc + b'\0' * (-len(binc) % 4)
+    with open(path, 'wb') as f:
+        f.write(struct.pack('<III', 0x46546C67, 2, 12 + 8 + len(j) + 8 + len(binc)))
+        f.write(struct.pack('<II', len(j), 0x4E4F534A) + j)
+        f.write(struct.pack('<II', len(binc), 0x004E4942) + binc)
+
+
+def fit_local(item, src, dst):
+    """A generated model comes at no real size (its longest side about 2 units) and with every
+    surface fully rough. This copy is scaled so that its longest side is item['length'] metres
+    (the real car's length) and given item['roughness'] (paint and glass have a sheen)."""
+    doc, binc = read_glb(src)
+    gi = glb_info(src)
+    longest = max(gi['max'][i] - gi['min'][i] for i in range(3))
+    k = item['length'] / longest if item.get('length') else 1.0
+    scene = doc['scenes'][doc.get('scene', 0)]
+    doc['nodes'].append({'name': item['id'], 'children': scene['nodes'], 'scale': [k, k, k]})
+    scene['nodes'] = [len(doc['nodes']) - 1]
+    if item.get('roughness') is not None:
+        for m in doc.get('materials', []):
+            m.setdefault('pbrMetallicRoughness', {})['roughnessFactor'] = item['roughness']
+    write_glb(dst, doc, binc)
+    return dst
+
+
 def accessor(doc, binc, i):
     acc = doc['accessors'][i]
     if 'sparse' in acc:
@@ -379,7 +407,8 @@ def sources_lines(entries):
              'budget and quantized, origin moved to the middle of the footprint on the floor. Unchanged otherwise.', '',
              '| File | Source | Licence | Used for | Date |', '|---|---|---|---|---|']
     for e in sorted(entries.values(), key=lambda x: x['file']):
-        lines.append(f"| `assets/models/{e['file']}` | Poly Haven: {e['title']} ({e['page']}) | CC0 1.0 | {e['use']} | {DATE} |")
+        src = e.get('source') or f"Poly Haven: {e['title']} ({e['page']})"
+        lines.append(f"| `assets/models/{e['file']}` | {src} | {e.get('licence') or 'CC0 1.0'} | {e['use']} | {e.get('date') or DATE} |")
     lines.append(f"| `assets/models/index.json` | Written by tools/cc0/models.py: what each model above is, its size, "
                  f"mass and physics shape | ours, like the code | src/world/kit/models.js | {DATE} |")
     lines.append('')
@@ -407,6 +436,7 @@ def main():
     idx_path = os.path.join(OUT, 'index.json')
     index = json.load(open(idx_path)) if os.path.exists(idx_path) else {}
     index.pop('_about', None)
+    old = dict(index)
     meta_path = os.path.join(CACHE, 'meta.json')
     meta = json.load(open(meta_path)) if os.path.exists(meta_path) else {}
     failed = []
@@ -418,7 +448,19 @@ def main():
         out = os.path.join(CACHE, 'glb', name + '.glb')
         packed = os.path.join(OUT, name + '.glb.json')
         try:
-            if not index_only:
+            if not index_only and item.get('local'):
+                # A model made once elsewhere (a paid generation from a photo: see its `source`),
+                # kept as a GLB in the cache. Without that file, what is already packed stays.
+                src = os.path.join(ROOT, item['local'])
+                if os.path.exists(src):
+                    src_tris = glb_info(src)['tris']
+                    os.makedirs(os.path.join(CACHE, 'work'), exist_ok=True)
+                    src = fit_local(item, src, os.path.join(CACHE, 'work', name + '.src.glb'))
+                    os.makedirs(os.path.dirname(out), exist_ok=True)
+                    convert(item, src, src_tris, out)
+                    os.remove(src)
+                    meta[name] = {'title': item.get('title', item['id']), 'src_tris': src_tris, 'authors': []}
+            elif not index_only:
                 src, info, src_tris = download(item)
                 os.makedirs(os.path.dirname(out), exist_ok=True)
                 convert(item, src, src_tris, out)
@@ -432,12 +474,17 @@ def main():
             size = [round(gi['max'][i] - gi['min'][i], 3) for i in range(3)]
             index[name] = {
                 'file': name + '.glb.json', 'id': item['id'], 'title': m['title'], 'kind': item['kind'],
-                'page': f"https://polyhaven.com/a/{item['id']}", 'authors': m['authors'], 'use': item.get('use', ''),
+                'page': item.get('page') or f"https://polyhaven.com/a/{item['id']}", 'authors': m['authors'], 'use': item.get('use', ''),
                 'bytes': os.path.getsize(out), 'tex': item.get('tex', 1024), 'tris': gi['tris'], 'srcTris': m['src_tris'],
                 'draws': gi['draws'], 'materials': gi['materials'],
                 'size': size, 'min': gi['min'], 'max': gi['max'],
                 'mass': item.get('mass', 5), 'physics': physics_for(item, gi),
             }
+            if item.get('date') or (name in old and old[name].get('date')):
+                index[name]['date'] = item.get('date') or old[name]['date']
+            for k in ('source', 'licence'):      # a model that is not from Poly Haven says where it is from
+                if item.get(k):
+                    index[name][k] = item[k]
             parts = parts_for(item, gi)
             if parts:
                 index[name]['parts'] = parts

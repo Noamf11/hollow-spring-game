@@ -3076,6 +3076,102 @@
    ]
   }
  },
+ "car_205": {
+  "file": "car_205.glb.json",
+  "id": "car_205",
+  "title": "Hatchback, from a photo of a 1987-1994 Peugeot 205",
+  "kind": "car",
+  "page": "https://commons.wikimedia.org/wiki/File:1987-1994_Peugeot_205_GTi_3-door_hatchback_01.jpg",
+  "authors": [],
+  "use": "parked on Rue Ti\u00e8de; one more nose down in the flood",
+  "bytes": 329752,
+  "tex": 2048,
+  "tris": 8455,
+  "srcTris": 8455,
+  "draws": 1,
+  "materials": [
+   "Material.001"
+  ],
+  "size": [
+   1.906,
+   1.54,
+   3.71
+  ],
+  "min": [
+   -0.9532,
+   0.0,
+   -1.855
+  ],
+  "max": [
+   0.9532,
+   1.5404,
+   1.855
+  ],
+  "mass": 850,
+  "physics": {
+   "box": [
+    0.9532,
+    0.7702,
+    1.855
+   ],
+   "at": [
+    0.0,
+    0.7702,
+    0.0
+   ]
+  },
+  "date": "16 Dec 2026",
+  "source": "3D model made from one real photo by Higgsfield (hunyuan3d_v3_image_to_3d, LowPoly, 40 000 faces; background removed first; 19 credits). Photo: Wikimedia Commons, 1987-1994 Peugeot 205 GTi 3-door hatchback 01.jpg, by OSX, released into the public domain; number plate painted out before use",
+  "licence": "photo: public domain; model: generated, ours"
+ },
+ "car_van_t4": {
+  "file": "car_van_t4.glb.json",
+  "id": "car_van_t4",
+  "title": "Panel van, from a photo of a 1999 Volkswagen Transporter",
+  "kind": "car",
+  "page": "https://commons.wikimedia.org/wiki/File:1999_Volkswagen_Transporter_(70)_2.0_SWB_van_(2011-04-28)_01.jpg",
+  "authors": [],
+  "use": "parked on Rue Ti\u00e8de",
+  "bytes": 348656,
+  "tex": 2048,
+  "tris": 9187,
+  "srcTris": 9187,
+  "draws": 1,
+  "materials": [
+   "Material.001"
+  ],
+  "size": [
+   2.454,
+   2.295,
+   4.71
+  ],
+  "min": [
+   -1.2271,
+   0.0,
+   -2.355
+  ],
+  "max": [
+   1.2271,
+   2.2949,
+   2.355
+  ],
+  "mass": 1600,
+  "physics": {
+   "box": [
+    1.2271,
+    1.1475,
+    2.355
+   ],
+   "at": [
+    0.0,
+    1.1475,
+    0.0
+   ]
+  },
+  "date": "16 Dec 2026",
+  "source": "3D model made from one real photo by Higgsfield (hunyuan3d_v3_image_to_3d, LowPoly, 40 000 faces; background removed first; 19 credits). Photo: Wikimedia Commons, 1999 Volkswagen Transporter (70) 2.0 SWB van (2011-04-28) 01.jpg, by OSX, released into the public domain; number plate painted out before use",
+  "licence": "photo: public domain; model: generated, ours"
+ },
  "cardboard_box_01": {
   "file": "cardboard_box_01.glb.json",
   "id": "cardboard_box_01",
@@ -4320,6 +4416,53 @@
     0,
     0.4746,
     0
+   ]
+  }
+ },
+ "covered_car": {
+  "file": "covered_car.glb.json",
+  "id": "covered_car",
+  "title": "Covered Car",
+  "kind": "car",
+  "page": "https://polyhaven.com/a/covered_car",
+  "authors": [
+   "MP"
+  ],
+  "use": "a car left under a tarpaulin on Rue Ti\u00e8de",
+  "bytes": 283668,
+  "tex": 1024,
+  "tris": 8998,
+  "srcTris": 12592,
+  "draws": 1,
+  "materials": [
+   "covered_car"
+  ],
+  "size": [
+   1.789,
+   1.411,
+   4.38
+  ],
+  "min": [
+   -0.8944,
+   -0.0001,
+   -2.1901
+  ],
+  "max": [
+   0.8944,
+   1.4112,
+   2.1901
+  ],
+  "mass": 900,
+  "physics": {
+   "box": [
+    0.8944,
+    0.7056,
+    2.1901
+   ],
+   "at": [
+    0.0,
+    0.7056,
+    0.0
    ]
   }
  },
@@ -9314,7 +9457,7 @@
   "authors": [
    "Ulan Cabanilla"
   ],
-  "use": "foyer café tables, the bar",
+  "use": "foyer caf\u00e9 tables, the bar",
   "bytes": 141940,
   "tex": 1024,
   "tris": 3999,

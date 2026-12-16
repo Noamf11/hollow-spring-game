@@ -12,6 +12,12 @@ import * as THREE from 'three';
 import { T } from './town.layout.js';
 import { lathe, merge } from '../kit/geom.js';
 import { groundAt, sign } from './town.square.js';
+import { ModelSet, isLoaded } from '../kit/models.js';
+
+// The real van: a model made from one photograph of a real panel van (assets/SOURCES.md), loaded
+// with the street's cars before the town is built (src/main.js). Where it is not loaded (the Node
+// tests), the van is built from the kit as before, its back doors open and the load inside.
+const REAL = 'car_van_t4', REAL_LEN = 4.71;
 
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const at = (x, y, z, ry = 0, rx = 0, rz = 0) => new THREE.Matrix4().compose(v3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), v3(1, 1, 1));
@@ -22,6 +28,18 @@ export function buildVan(b) {
   const X = (u) => X1 - u;                   // u: metres forward from the back doors (the van faces west)
   const SILL = 0.6, FLOOR = 0.7, ROOF = 2.24, CARGO = 3.85, NOSE = 4.8;
 
+  const real = isLoaded(REAL);
+  if (real) {
+    // nose west, its back bumper where the kit van's back doors were; the gear stands behind it
+    const set = new ModelSet({ name: 'van' });
+    set.add(REAL, X(REAL_LEN / 2 + 0.03), g, zc, { rotY: -Math.PI / 2 });
+    set.addTo(b);
+    b.solid(X(REAL_LEN + 0.03), g, zN, X(0.03), g + 1.95, zS);
+    // the company's name on both sides, on the flat panel behind the cab door
+    sign(b, 'company', [X(1.75), g + 1.33, zN - 0.012], [0, 0, -1], 2.3, 0.43);
+    sign(b, 'company', [X(1.75), g + 1.33, zS + 0.012], [0, 0, 1], 2.3, 0.43);
+  }
+  if (!real) {
   // ---- the body ----------------------------------------------------------------------------
   // the cargo box: floor, sides, roof, the bulkhead behind the cab; hollow so you see in at the back
   b.box(X(CARGO), g + SILL, zN + 0.04, X(0), g + FLOOR - 0.03, zS - 0.04, 'ironBlack', { bevel: 0 });
@@ -120,6 +138,8 @@ export function buildVan(b) {
     b.obox(c.x, g + ROOF - 0.08, c.z, 0.44, 0.06, 0.1, r, 'rubber', { collide: false, bevel: 0.02 });
   }
 
+  }
+
   // ---- the load -----------------------------------------------------------------------------
   // dive cylinders: 12-litre steel, yellow paint, a black boot, a chrome valve; strapped upright in
   // a rack along the north side, and two already out on the paving
@@ -127,15 +147,23 @@ export function buildVan(b) {
   const boot = b.cached('vBoot', () => new THREE.CylinderGeometry(0.098, 0.1, 0.12, 16, 1, true).translate(0, 0.06, 0));
   const valve = b.cached('vValve', () => new THREE.CylinderGeometry(0.03, 0.03, 0.06, 8).rotateZ(Math.PI / 2).translate(0, 0.74, 0));
   const putTank = (m) => { b.inst(tank, 'tankYellow', m); b.inst(boot, 'rubber', m, { shadow: false }); b.inst(valve, 'zinc', m, { shadow: false }); };
-  for (let k = 0; k < 5; k++) putTank(at(X(0.45 + k * 0.21), g + FLOOR, zN + 0.16, k * 0.7));
-  b.box(X(1.4), g + FLOOR + 0.42, zN + 0.04, X(0.32), g + FLOOR + 0.46, zN + 0.27, 'ironBlack', { bevel: 0, collide: false });   // the rack's bar
-  b.solid(X(1.4), g + FLOOR, zN + 0.04, X(0.32), g + FLOOR + 0.8, zN + 0.28);
+  if (real) {
+    // the real van's doors are shut: the five cylinders stand in a row against its back bumper
+    for (let k = 0; k < 5; k++) putTank(at(X(-0.16), g, zc - 0.42 + k * 0.21, k * 0.7));
+    b.box(X(-0.05), g + 0.42, zc - 0.55, X(-0.27), g + 0.46, zc + 0.55, 'ironBlack', { bevel: 0, collide: false });       // the rack's bar
+    b.solid(X(-0.04), g, zc - 0.55, X(-0.28), g + 0.8, zc + 0.55);
+  } else {
+    for (let k = 0; k < 5; k++) putTank(at(X(0.45 + k * 0.21), g + FLOOR, zN + 0.16, k * 0.7));
+    b.box(X(1.4), g + FLOOR + 0.42, zN + 0.04, X(0.32), g + FLOOR + 0.46, zN + 0.27, 'ironBlack', { bevel: 0, collide: false });   // the rack's bar
+    b.solid(X(1.4), g + FLOOR, zN + 0.04, X(0.32), g + FLOOR + 0.8, zN + 0.28);
+  }
   putTank(at(X(-1.8), g + 0.1, zc + 0.1, Math.PI / 2 + 0.2, 0, Math.PI / 2 - 0.02));             // lying on the paving
   putTank(at(X(-0.95), g, zc + 0.45, 1.1));
   // crates: plank boxes with rope handles (instances of one crate); some inside, some unloaded
   const crate = b.cached('vCrate', () => new THREE.BoxGeometry(0.62, 0.42, 0.42).translate(0, 0.21, 0));
   const crates = [[X(2.2), g + FLOOR, zc + 0.35, 0.05], [X(2.85), g + FLOOR, zc + 0.35, -0.04], [X(2.5), g + FLOOR + 0.42, zc + 0.33, 0.1],
-    [X(2.6), g + FLOOR, zN + 0.35, 1.57], [X(-0.9), g, zN + 0.25, 0.25], [X(-1.35), g, zN + 0.7, -0.2], [X(-1.1), g + 0.42, zN + 0.45, 0.05]];
+    [X(2.6), g + FLOOR, zN + 0.35, 1.57], [X(-0.9), g, zN + 0.25, 0.25], [X(-1.35), g, zN + 0.7, -0.2], [X(-1.1), g + 0.42, zN + 0.45, 0.05]]
+    .filter(([x]) => !real || x > X1);          // (the four inside the kit van stay in the real one, out of sight)
   for (const [x, y, z, r] of crates) {
     b.inst(crate, 'boards', at(x, y, z, r));
     const q = new THREE.Vector3(0.31, 0, 0.21).applyAxisAngle(v3(0, 1, 0), r);

@@ -148,6 +148,8 @@ Converted by glTF Transform: textures to WebP (512 or 1024 px), geometry simplif
 | `assets/models/brass_goblets.glb.json` | Poly Haven: Brass Goblets (https://polyhaven.com/a/brass_goblets) | CC0 1.0 | the bar | 14 Dec 2026 |
 | `assets/models/brass_vase_01.glb.json` | Poly Haven: Brass Vase 01 (https://polyhaven.com/a/brass_vase_01) | CC0 1.0 | boxes, the bar | 14 Dec 2026 |
 | `assets/models/brass_vase_03.glb.json` | Poly Haven: Brass Vase 03 (https://polyhaven.com/a/brass_vase_03) | CC0 1.0 | the foyer console | 14 Dec 2026 |
+| `assets/models/car_205.glb.json` | 3D model made from one real photo by Higgsfield (hunyuan3d_v3_image_to_3d, LowPoly, 40 000 faces; background removed first; 19 credits). Photo: Wikimedia Commons, 1987-1994 Peugeot 205 GTi 3-door hatchback 01.jpg, by OSX, released into the public domain; number plate painted out before use | photo: public domain; model: generated, ours | parked on Rue Tiède; one more nose down in the flood | 16 Dec 2026 |
+| `assets/models/car_van_t4.glb.json` | 3D model made from one real photo by Higgsfield (hunyuan3d_v3_image_to_3d, LowPoly, 40 000 faces; background removed first; 19 credits). Photo: Wikimedia Commons, 1999 Volkswagen Transporter (70) 2.0 SWB van (2011-04-28) 01.jpg, by OSX, released into the public domain; number plate painted out before use | photo: public domain; model: generated, ours | parked on Rue Tiède | 16 Dec 2026 |
 | `assets/models/cardboard_box_01.glb.json` | Poly Haven: Cardboard Box 01 (https://polyhaven.com/a/cardboard_box_01) | CC0 1.0 | the cloakroom, the box office | 14 Dec 2026 |
 | `assets/models/cashregister_01.glb.json` | Poly Haven: Cash Register 01 (https://polyhaven.com/a/CashRegister_01) | CC0 1.0 | the 1958 ticket kiosk (cash drawer open) | 14 Dec 2026 |
 | `assets/models/cassette_player.glb.json` | Poly Haven: Cassette Player (https://polyhaven.com/a/cassette_player) | CC0 1.0 | the stage manager's box (the 1970s radio) | 14 Dec 2026 |
@@ -157,6 +159,7 @@ Converted by glTF Transform: textures to WebP (512 or 1024 px), geometry simplif
 | `assets/models/chandelier_02.glb.json` | Poly Haven: Chandelier 02 (https://polyhaven.com/a/Chandelier_02) | CC0 1.0 | corridors, boxes | 14 Dec 2026 |
 | `assets/models/chandelier_03.glb.json` | Poly Haven: Chandelier 03 (https://polyhaven.com/a/Chandelier_03) | CC0 1.0 | the foyer's fallen chandelier | 14 Dec 2026 |
 | `assets/models/classicconsole_01.glb.json` | Poly Haven: Classic Console 01 (https://polyhaven.com/a/ClassicConsole_01) | CC0 1.0 | foyer console under the mirror wall | 14 Dec 2026 |
+| `assets/models/covered_car.glb.json` | Poly Haven: Covered Car (https://polyhaven.com/a/covered_car) | CC0 1.0 | a car left under a tarpaulin on Rue Tiède | 14 Dec 2026 |
 | `assets/models/desk_lamp_arm_01.glb.json` | Poly Haven: Desk Lamp Arm 01 (https://polyhaven.com/a/desk_lamp_arm_01) | CC0 1.0 | the stage manager's desk | 14 Dec 2026 |
 | `assets/models/dining_chair_02.glb.json` | Poly Haven: Dining Chair 02 (https://polyhaven.com/a/dining_chair_02) | CC0 1.0 | the bar, the dress-circle bar | 14 Dec 2026 |
 | `assets/models/dustpan.glb.json` | Poly Haven: Dustpan (https://polyhaven.com/a/dustpan) | CC0 1.0 | backstage | 14 Dec 2026 |
@@ -222,24 +225,3 @@ Converted by glTF Transform: textures to WebP (512 or 1024 px), geometry simplif
 | `assets/models/wooden_stool_02.glb.json` | Poly Haven: Wooden Stool 02 (https://polyhaven.com/a/wooden_stool_02) | CC0 1.0 | backstage | 14 Dec 2026 |
 | `assets/models/woodentable_01.glb.json` | Poly Haven: Wooden Table 01 (https://polyhaven.com/a/WoodenTable_01) | CC0 1.0 | props table in the wings | 14 Dec 2026 |
 | `assets/models/index.json` | Written by tools/cc0/models.py: what each model above is, its size, mass and physics shape | ours, like the code | src/world/kit/models.js | 14 Dec 2026 |
-| `assets/surfaces/sandstone_blocks/albedo.webp` | Poly Haven: Large Sandstone Blocks (https://polyhaven.com/a/large_sandstone_blocks) | CC0 1.0 | the baths block: steam wing and street front (cream sandstone, 1910) | 14 Dec 2026 |
-| `assets/surfaces/sandstone_blocks/normal.webp` | Poly Haven: Large Sandstone Blocks (https://polyhaven.com/a/large_sandstone_blocks) | CC0 1.0 | the baths block: steam wing and street front (cream sandstone, 1910) | 14 Dec 2026 |
-| `assets/surfaces/sandstone_blocks/arm.webp` | Poly Haven: Large Sandstone Blocks (https://polyhaven.com/a/large_sandstone_blocks) | CC0 1.0 | the baths block: steam wing and street front (cream sandstone, 1910) | 14 Dec 2026 |
-| `assets/surfaces/brick_factory/albedo.webp` | Poly Haven: Factory Brick (https://polyhaven.com/a/factory_brick) | CC0 1.0 | the baths: boiler house, laundry and chimney | 14 Dec 2026 |
-| `assets/surfaces/brick_factory/normal.webp` | Poly Haven: Factory Brick (https://polyhaven.com/a/factory_brick) | CC0 1.0 | the baths: boiler house, laundry and chimney | 14 Dec 2026 |
-| `assets/surfaces/brick_factory/arm.webp` | Poly Haven: Factory Brick (https://polyhaven.com/a/factory_brick) | CC0 1.0 | the baths: boiler house, laundry and chimney | 14 Dec 2026 |
-| `assets/surfaces/brick_red/albedo.webp` | Poly Haven: Red Brick 03 (https://polyhaven.com/a/red_brick_03) | CC0 1.0 | the Hôtel des Cures' red brick front (street, hotel) | 14 Dec 2026 |
-| `assets/surfaces/brick_red/normal.webp` | Poly Haven: Red Brick 03 (https://polyhaven.com/a/red_brick_03) | CC0 1.0 | the Hôtel des Cures' red brick front (street, hotel) | 14 Dec 2026 |
-| `assets/surfaces/brick_red/arm.webp` | Poly Haven: Red Brick 03 (https://polyhaven.com/a/red_brick_03) | CC0 1.0 | the Hôtel des Cures' red brick front (street, hotel) | 14 Dec 2026 |
-| `assets/surfaces/granite_paving/albedo.webp` | Poly Haven: Granite Tile (https://polyhaven.com/a/granite_tile) | CC0 1.0 | Rue Tiède's sidewalks and curbs | 14 Dec 2026 |
-| `assets/surfaces/granite_paving/normal.webp` | Poly Haven: Granite Tile (https://polyhaven.com/a/granite_tile) | CC0 1.0 | Rue Tiède's sidewalks and curbs | 14 Dec 2026 |
-| `assets/surfaces/granite_paving/arm.webp` | Poly Haven: Granite Tile (https://polyhaven.com/a/granite_tile) | CC0 1.0 | Rue Tiède's sidewalks and curbs | 14 Dec 2026 |
-| `assets/surfaces/wood_peeling/albedo.webp` | Poly Haven: Wood Peeling Paint Weathered (https://polyhaven.com/a/wood_peeling_paint_weathered) | CC0 1.0 | shopfronts, window frames and doors of Rue Tiède | 14 Dec 2026 |
-| `assets/surfaces/wood_peeling/normal.webp` | Poly Haven: Wood Peeling Paint Weathered (https://polyhaven.com/a/wood_peeling_paint_weathered) | CC0 1.0 | shopfronts, window frames and doors of Rue Tiède | 14 Dec 2026 |
-| `assets/surfaces/wood_peeling/arm.webp` | Poly Haven: Wood Peeling Paint Weathered (https://polyhaven.com/a/wood_peeling_paint_weathered) | CC0 1.0 | shopfronts, window frames and doors of Rue Tiède | 14 Dec 2026 |
-| `assets/surfaces/shutter_rusty/albedo.webp` | Poly Haven: Rusty Metal Shutter (https://polyhaven.com/a/rusty_metal_shutter) | CC0 1.0 | the shops' iron roll shutters on Rue Tiède | 14 Dec 2026 |
-| `assets/surfaces/shutter_rusty/normal.webp` | Poly Haven: Rusty Metal Shutter (https://polyhaven.com/a/rusty_metal_shutter) | CC0 1.0 | the shops' iron roll shutters on Rue Tiède | 14 Dec 2026 |
-| `assets/surfaces/shutter_rusty/arm.webp` | Poly Haven: Rusty Metal Shutter (https://polyhaven.com/a/rusty_metal_shutter) | CC0 1.0 | the shops' iron roll shutters on Rue Tiède | 14 Dec 2026 |
-| `assets/surfaces/corrugated_iron/albedo.webp` | Poly Haven: Worn Corrugated Iron (https://polyhaven.com/a/worn_corrugated_iron) | CC0 1.0 | the fire brigade's fence closing Rue Tiède | 14 Dec 2026 |
-| `assets/surfaces/corrugated_iron/normal.webp` | Poly Haven: Worn Corrugated Iron (https://polyhaven.com/a/worn_corrugated_iron) | CC0 1.0 | the fire brigade's fence closing Rue Tiède | 14 Dec 2026 |
-| `assets/surfaces/corrugated_iron/arm.webp` | Poly Haven: Worn Corrugated Iron (https://polyhaven.com/a/worn_corrugated_iron) | CC0 1.0 | the fire brigade's fence closing Rue Tiède | 14 Dec 2026 |

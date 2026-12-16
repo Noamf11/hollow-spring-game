@@ -34,7 +34,7 @@ export const FEEL = {
   chair: [0.55, 0.15], sofa: [0.7, 0.05], stool: [0.55, 0.15], table: [0.55, 0.1], furniture: [0.6, 0.05],
   lamp: [0.4, 0.2], decor: [0.5, 0.2], bar: [0.35, 0.25], bucket: [0.45, 0.2], book: [0.6, 0.05], crate: [0.6, 0.1],
   ladder: [0.55, 0.1], luggage: [0.6, 0.1], radio: [0.5, 0.15], clock: [0.5, 0.15], thermos: [0.4, 0.3], vase: [0.4, 0.2],
-  frame: [0.5, 0.1], tool: [0.5, 0.15], small: [0.5, 0.2],
+  frame: [0.5, 0.1], tool: [0.5, 0.15], small: [0.5, 0.2], car: [0.8, 0.05],
 };
 
 export function modelIndex(fetchJson = null) {

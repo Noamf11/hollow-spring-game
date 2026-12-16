@@ -44,6 +44,7 @@ import { playGreatHall } from './world/zones/greatHall.play.js';
 import { playKursaal } from './world/zones/kursaal.play.js';
 // [P2 street] Rue Tiède and the front of the Hôtel des Cures (until the town loader builds the P2 zones)
 import { buildStreet } from './world/zones/street.js';
+import { CAR_MODELS } from './world/zones/street.cars.js';
 import { streetMaterials } from './world/zones/street.mats.js';
 import { playStreet } from './world/zones/street.play.js';
 import { prepareWear } from './world/kit/wear.js';
@@ -196,6 +197,8 @@ export class Game {
     progress(0.72, 'Paving the square');
     await townMaterials(this.mats, { size: Q.tex, anisotropy: aniso, quality: Q.name });
     const t2 = performance.now();
+    // the real cars (models made from photographs): the company's van on the square, the street's cars
+    await loadModels(CAR_MODELS, { anisotropy: aniso }).catch((e) => console.warn('cars:', e.message));
     const town = this.world.add(await buildTown(this.mats)); this.gi.addZone(town); this.water.addZone(town); this.lamps.addZone(town);
     this.timings.townBuild = Math.round(performance.now() - t2);
     // [/town]
@@ -287,9 +290,7 @@ export class Game {
     await nextFrame();
     // The sky's soft fill light: with baked light the sky is already in the pictures and in the
     // baked probes (so no fill); with live bounce light the probes see the sky (a little fill).
-    const baked = this.lightmaps.active;
-    this.env.fillScale = baked ? 0 : this.gi.enabled ? 0.12 : 1; this.env.apply(this.env.time);
-    GU.uEnvDiffuse.value = baked || this.gi.enabled ? 0 : 1;
+    this.skyFill();
     this.env.update(0, new THREE.Vector3().fromArray(this.world.current.env.pos), 0);
     this.lamps.paintNow();               // saved lamps already lit when the light is photographed
     this.lightmaps.update(true);
@@ -327,6 +328,15 @@ export class Game {
   // A zone the camera has just moved into: the first time, bake its bounce light (behind whatever
   // the screen shows; it takes a moment), then light the scene with its probe grid and take its
   // reflection photo, so shiny floors and mirrors show this room and not the last one.
+  // With bounce light off (?gi=0: tests and pictures only) a zone without baked light has nothing
+  // but the sun, so there the sky's fill comes back whole; a baked zone keeps none.
+  skyFill() {
+    const lit = this.lightmaps.zones.has(this.world.current.name);
+    const f = this.gi.enabled ? (this.lightmaps.active ? 0 : 0.12) : lit ? 0 : 1;
+    if (f !== this.env.fillScale) { this.env.fillScale = f; this.env.apply(this.env.time); }
+    GU.uEnvDiffuse.value = this.gi.enabled || lit ? 0 : 1;
+  }
+
   relight(zone) {
     const e = this.gi.grids.get(zone.name);
     if (e && !e.baked) this.gi.bakeNow(zone.name);
@@ -407,6 +417,7 @@ export class Game {
       this.lamps.update(dt);
       this.env.update(dt, this.camera.position, this.time);
       if (this.deep) this.deep.update(dt);   // [deep] after env: down there it puts the daylight out
+      if (!this.gi.enabled) this.skyFill();
       this.lightmaps.update();          // how strong the baked sun, sky and lamp light is right now
       this.gi.update();
     }

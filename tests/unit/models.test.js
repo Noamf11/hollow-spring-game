@@ -15,7 +15,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const DIR = path.join(root, 'assets/models');
 const INDEX = JSON.parse(fs.readFileSync(path.join(DIR, 'index.json'), 'utf8'));
 const ENTRIES = Object.entries(INDEX).filter(([k]) => k !== '_about');
-const BUDGET = 15e6;   // bytes, every model together (the hosted page carries them all)
+const BUDGET = 16e6;   // bytes, every model together (the hosted page carries them all)
 
 // the GLB's own bytes, out of the packed JSON the page ships (see unpackGLB in models.js)
 const glbBytes = (file) => Buffer.from(unpackGLB(JSON.parse(fs.readFileSync(file, 'utf8'))));
@@ -42,7 +42,9 @@ test('the model index matches the files, and the files fit the budget', () => {
     total += bytes;
     assert.ok(bytes < 1.2e6, `${name}: ${bytes} bytes is a lot for one thing`);
     assert.ok(FEEL[e.kind], `${name}: kind ${e.kind} has no friction / bounce in FEEL`);
-    assert.match(e.page, /^https:\/\/polyhaven\.com\/a\//);
+    // from Poly Haven, or (a model made from a photo) the photo's own page, with where it is from
+    if (e.source) { assert.match(e.page, /^https:\/\/commons\.wikimedia\.org\/wiki\/File:/); assert.ok(e.licence, `${name}: no licence`); }
+    else assert.match(e.page, /^https:\/\/polyhaven\.com\/a\//);
   }
   assert.ok(total <= BUDGET, `models take ${(total / 1e6).toFixed(2)} MB (budget ${BUDGET / 1e6} MB)`);
 });
@@ -76,8 +78,10 @@ test('every model stands on the floor, centred, at a believable size', () => {
     assert.ok(Math.abs(e.min[0] + e.max[0]) < 0.01 && Math.abs(e.min[2] + e.max[2]) < 0.01, `${name}: footprint not centred`);
     e.size.forEach((s, i) => assert.ok(Math.abs(s - (e.max[i] - e.min[i])) < 0.002, `${name}: size`));
     const big = Math.max(...e.size);
-    assert.ok(big > 0.04 && big < 3, `${name}: ${big} m across`);
-    assert.ok(e.mass > 0 && e.mass < 200, `${name}: mass ${e.mass}`);
+    const car = e.kind === 'car';      // the only things here longer than 3 m and heavier than 200 kg
+    assert.ok(big > 0.04 && big < (car ? 5.6 : 3), `${name}: ${big} m across`);
+    assert.ok(e.mass > 0 && e.mass < (car ? 2500 : 200), `${name}: mass ${e.mass}`);
+    if (car) assert.ok(big > 3.2 && e.size[1] > 1.2 && e.size[1] < 2.4, `${name}: not the size of a car (${e.size})`);
   }
   // a few things whose size everyone knows
   const h = (n) => INDEX[n].size[1];

@@ -10,9 +10,10 @@ A first-person exploration game that runs in a browser. You restore an abandoned
     are allowed (decided 14 Dec 2026). Download them while building, never at run time. Convert
     them to WebP (textures, 1K or 2K) or glTF/GLB (models) under `assets/`.
   - Generated assets (pictures, music, sound effects, 3D models from the Higgsfield tools) are
-    allowed for what CC0 lacks. Budget: at most 50 more Higgsfield credits for the rest of the
-    game (a picture costs about 2, a 3-minute music track about 26); log each spend and ask
-    before going over.
+    allowed for what CC0 lacks. Budget: at most 12 more Higgsfield credits for the rest of the
+    game (50 were allowed on 14 Dec 2026; 38 went on the two street cars on 16 Dec 2026, see
+    assets/SOURCES.md). A picture costs about 2, a 3-minute music track about 26, a 3D model
+    from a photo 18 to 38; log each spend and ask before going over.
   - Every file in `assets/` gets a line in `assets/SOURCES.md`: source site and page, or tool,
     model and prompt; licence; date.
   - Nothing copies the game that inspired this one.

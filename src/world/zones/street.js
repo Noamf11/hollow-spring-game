@@ -25,6 +25,8 @@ import * as print from '../kit/print.js';
 import { T } from './town.layout.js';
 import { PAINT, southFace, windowSet, shutterState, shopfront, dressFacade, roof, lettering, boxOf } from './street.parts.js';
 import { buildHotelFront } from './street.hotel.js';
+import { buildStreetCars, COVERED } from './street.cars.js';
+import { isLoaded } from '../kit/models.js';
 import { rng } from '../../util.js';
 
 const S = T.street, H = T.hotel, PH = T.pharmacy, BR = T.roofs.bridge;
@@ -65,6 +67,7 @@ export function buildStreet(mats) {
   b.region = 'low';
   lamps(b);
   things(b, R);
+  buildStreetCars(b, { roadY });      // real cars, where their models are loaded (street.cars.js)
   b.region = null;
 
   // The cold flood: dark, still and mirror-like, with leaves and one floating hat; no steam.
@@ -537,8 +540,9 @@ function lamps(b) {
 // ---------------------------------------------------------------- things in the street
 function things(b, R) {
   // a covered car at the curb in front of the pharmacy: the shape of a 1950s saloon under a tarpaulin
-  {
-    const [cx, cz] = [12.5, 44.5], y = roadY(cx);
+  // (a stand-in: where the photo-scanned one is loaded, street.cars.js parks that one here)
+  if (!isLoaded('covered_car')) {
+    const [cx, cz] = [COVERED.x, COVERED.z], y = roadY(cx);
     const g = new THREE.BoxGeometry(4.4, 1.0, 1.75, 16, 4, 6);
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {

@@ -64,7 +64,7 @@ await T(() => __game.go('street'));
 const reg = await T(() => {
   const P = __game.game.play, W = __game.game.world;
   return { zones: [...W.zones.keys()], things: P.things.filter((t) => /^(street|hotel)\./.test(t.id)).map((t) => t.id).sort(),
-    tokens: P.tokens.filter((t) => t.id.startsWith('town.')).map((t) => `${t.id}@${t.zone}`).sort(),
+    tokens: P.tokens.filter((t) => t.id.startsWith('town.') && /^(street|hotel)$/.test(t.zone)).map((t) => `${t.id}@${t.zone}`).sort(),
     street: W.zones.get('street').neighbors, hotel: W.zones.get('hotel').neighbors };
 });
 check(reg.zones.includes('street') && reg.zones.includes('hotel'), 'street and hotel are loaded', reg.zones.join());

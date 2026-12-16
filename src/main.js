@@ -4,7 +4,7 @@
 //   update(dt): move everything forward by dt seconds (player, water, lamps, clock)
 //   render():   draw the picture
 import * as THREE from 'three';
-import { makeQuality } from './engine/quality.js';
+import { makeQuality, pickQuality } from './engine/quality.js';
 import { buildTextures } from './engine/textures/library.js';
 import { createMaterials, GU } from './engine/materials.js';
 import { Environment } from './engine/env.js';
@@ -72,6 +72,20 @@ const params = new URLSearchParams(location.search);
 const hash = location.hash.replace('#', '');
 const TEST = params.has('test') || hash === 'test';
 
+// The name of this computer's graphics chip, as the browser reports it ('' if it will not say).
+// Asked on a throwaway canvas, before the game's own is set up, because the quality preset
+// decides how that one is made.
+function gpuName() {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (!gl) return '';
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();   // give the context back at once
+    return String(name || '');
+  } catch (e) { return ''; }
+}
+
 export class Game {
   constructor(canvas) {
     this.canvas = canvas;
@@ -88,9 +102,12 @@ export class Game {
     // rtAuto: true until the player picks a mode, and only then may the game switch it off by
     // itself on a computer that is too slow for it.
     this.settings = Object.assign({ quality: TEST ? 'low' : 'high', exposure: 1, lens: 1, fov: TUNING.player.fov, sensitivity: 1, volume: 0.8, music: 0.6, invertY: false, spooky: 'normal', headBob: 1, hdr: 'auto', hdrPeak: 4,
-      raytrace: 'off', rtScale: 0.5, rtAuto: true, fpsMeter: false, dynres: true },
+      raytrace: 'off', rtScale: 0.5, rtAuto: true, qAuto: true, fpsMeter: false, dynres: true },
       TEST ? {} : storage.get('settings', {}));
+    // Until the player picks a quality in Settings (qAuto), it follows this computer's graphics
+    // chip: every screen pixel on a strong one, a lighter preset on a weak one (quality.js).
     if (params.get('q')) this.settings.quality = params.get('q');
+    else if (this.settings.qAuto !== false && !TEST) this.settings.quality = pickQuality(gpuName());
     // Ray tracing stays off until the player picks it in Settings (rtAuto = not picked yet). It was
     // "when still" on high and ultra, but its picture is traced at half size and few samples, so
     // standing still swapped the sharp, baked view for a smeared, grainy one (seen on an M5 Pro,
@@ -410,6 +427,8 @@ export class Game {
   applySettings(patch) {
     // the player chose a ray tracing mode: from now on it is theirs (no switching off by itself)
     if (patch && 'raytrace' in patch && !('rtAuto' in patch)) patch = Object.assign({}, patch, { rtAuto: false });
+    // the same for the quality: once chosen, it is no longer guessed from the graphics chip
+    if (patch && 'quality' in patch && !('qAuto' in patch)) patch = Object.assign({}, patch, { qAuto: false });
     Object.assign(this.settings, patch);
     storage.set('settings', this.settings);
     this.camera.fov = this.settings.fov; this.camera.updateProjectionMatrix();

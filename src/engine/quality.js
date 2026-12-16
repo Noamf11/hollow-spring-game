@@ -28,3 +28,21 @@ export function makeQuality(name, overrides = {}) {
   const base = PRESETS[name] || PRESETS.medium;
   return Object.assign({ name: PRESETS[name] ? name : 'medium' }, base, overrides);
 }
+
+// Which preset to start with on this computer, from the name of its graphics chip (what the
+// browser reports, e.g. "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)").
+// Why: 'high' draws at most 1.25 pixels per screen point, so on a Retina screen the picture is
+// stretched and looks soft; a strong chip can draw every pixel ('ultra'). A weak one gets a preset
+// that keeps the game smooth. The player's own choice in Settings always wins over this guess,
+// and the automatic resolution (dynres.js) still steps down if frames run long.
+export function pickQuality(gpu) {
+  const g = String(gpu || '');
+  if (!g) return 'high';                                             // the browser would not say
+  if (/swiftshader|llvmpipe|software|basic render/i.test(g)) return 'low';   // no graphics chip at all
+  const m = /Apple M(\d+)( Pro| Max| Ultra)?/i.exec(g);
+  if (m) return m[2] || Number(m[1]) >= 3 ? 'ultra' : 'high';        // M1/M2 without Pro: high
+  if (/RTX|Radeon RX|Arc\(TM\) A[57]|Arc A[57]/i.test(g)) return 'ultra';   // a graphics card for games
+  if (/GTX|Quadro|Radeon Pro/i.test(g)) return 'high';
+  if (/Intel|UHD|Iris|HD Graphics|Mali|Adreno|PowerVR/i.test(g)) return 'medium';   // built into the processor, or a phone
+  return 'high';
+}

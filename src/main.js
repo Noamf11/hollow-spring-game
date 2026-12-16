@@ -17,7 +17,20 @@ import { EnvProbe } from './engine/envprobe.js';
 import { warmUp } from './engine/warmup.js';
 import { World } from './world/world.js';
 import { buildGreatHall } from './world/zones/greatHall.js';
+import { buildKursaal } from './world/zones/kursaal.js';
+import { frontMaterials } from './world/zones/kursaal.front.mats.js';
+import { addKursaalMaterials } from './world/zones/kursaal.mats.js';
+import { loadDressing } from './world/zones/kursaal.dress.js';
 import { Deep } from './world/zones/deep.js';   // [deep] the drowned city under the Kursaal, streamed
+import { buildTown, wireTown } from './world/zones/town.js';       // [town] the square (docs/town.md)
+import { townMaterials } from './world/zones/town.mats.js';
+import { playTown } from './world/zones/town.play.js';
+import { buildBaths } from './world/zones/baths.js';                 // [baths] the roofs and the entrance hall
+import { buildBathsEntrance } from './world/zones/bathsEntrance.js';
+import { bathsMaterials } from './world/zones/baths.mats.js';
+import { playBaths } from './world/zones/baths.play.js';
+import { playBathsEntrance } from './world/zones/bathsEntrance.play.js';
+                                                                       // [/baths]
 import { installDebug } from './debug/debug.js';
 import { Water } from './engine/water.js';
 import { Dust } from './engine/dust.js';
@@ -27,6 +40,18 @@ import { Motion } from './engine/motion.js';
 import { Play } from './play/play.js';
 import { Dynamics } from './physics/dynamics.js';
 import { playGreatHall } from './world/zones/greatHall.play.js';
+import { playKursaal } from './world/zones/kursaal.play.js';
+// [P2 street] Rue Tiède and the front of the Hôtel des Cures (until the town loader builds the P2 zones)
+import { buildStreet } from './world/zones/street.js';
+import { streetMaterials } from './world/zones/street.mats.js';
+import { playStreet } from './world/zones/street.play.js';
+import { prepareWear } from './world/kit/wear.js';
+import * as print from './world/kit/print.js';
+import { T as TOWN } from './world/zones/town.layout.js';
+import { buildHotel, HOTEL_MODELS } from './world/zones/hotel.js';
+import { playHotel } from './world/zones/hotel.play.js';
+import { loadModels } from './world/kit/models.js';
+// [/P2 street]
 import { Systems } from './play/systems.js';     // [systems] quests and journal (J), map (M), helper (Q)
 import { Player } from './player/player.js';
 import { Audio } from './audio/audio.js';
@@ -53,8 +78,8 @@ export class Game {
     this.events = createEvents();
     this.time = 0;
     this.test = TEST;
-    this.testSave = TEST && params.get('save') === '1';   // testing: save and load the game as in play
     this.freeCam = TEST;
+    this.keepSave = TEST && params.has('save');   // testing: save and load progress even in test mode
     if (params.has('gib')) this.giBounces = Number(params.get('gib'));   // testing: fewer light bounces = faster start
     this.lmWanted = params.get('lm') !== '0';   // testing: lm=0 ignores the baked light (live bounce light only)
     this.paused = false; this.started = false;
@@ -123,6 +148,9 @@ export class Game {
     const aniso = Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy());
     const tex = await buildTextures(Q.tex, aniso, (p) => progress(0.05 + p * 0.55, 'Painting tiles'));
     this.tex = tex; this.mats = createMaterials(tex);
+    // The Kursaal is built of photographed surfaces (CC0, assets/surfaces): loaded from our own files.
+    progress(0.6, 'Unrolling the velvet');
+    await addKursaalMaterials(this.mats, { size: Q.tex, anisotropy: aniso });
 
     progress(0.62, 'Raising the halls');
     await nextFrame();
@@ -134,8 +162,46 @@ export class Game {
     this.lamps = new Lamps(this);        // a fixed set of real lights, handed to the lamps that are on
     const hall = this.world.add(buildGreatHall(this.mats));
     this.gi.addZone(hall); this.water.addZone(hall); this.lamps.addZone(hall);
-    this.motion = new Motion(this);      // cloth and hanging things (moved in the zone's wind)
-    this.motion.addZone(hall);
+    // The Kursaal (docs/kursaal.md), one of the places "Choose a place" offers. Its photographed surfaces are fetched
+    // first, so its first picture and its bounce light already show them. (The great hall stays
+    // loaded: a new game starts there.)
+    progress(0.7, 'Opening the Kursaal');
+    await frontMaterials(this.mats, { aniso });
+    // and what was left behind in it (printed matter, CC0 models): before building, for the same reason
+    await loadDressing({ quality: Q.name, anisotropy: aniso });
+    const t0 = performance.now();
+    const kursaal = this.world.add(buildKursaal(this.mats, { detail: Q.detail })); this.gi.addZone(kursaal); this.water.addZone(kursaal); this.lamps.addZone(kursaal);
+    this.timings = { kursaalBuild: Math.round(performance.now() - t0) };
+    // [town] The square between the Kursaal and the Great Hall (docs/town.md). Outdoors the zones
+    // touch, so the player walks from one into the next: each zone says where its ground is (area
+    // boxes) and which neighbours it draws (see town.js wireTown and world.js follow).
+    progress(0.72, 'Paving the square');
+    await townMaterials(this.mats, { size: Q.tex, anisotropy: aniso, quality: Q.name });
+    const t2 = performance.now();
+    const town = this.world.add(await buildTown(this.mats)); this.gi.addZone(town); this.water.addZone(town); this.lamps.addZone(town);
+    this.timings.townBuild = Math.round(performance.now() - t2);
+    // [/town]
+    // [baths] The baths (docs/town.md): their roofs (the rooftop route), and the entrance hall
+    // between Rue Tiède and the Great Hall's open south door. The Great Hall now opens onto it.
+    await bathsMaterials(this.mats, { aniso });
+    const baths = this.world.add(buildBaths(this.mats)), bathsEntrance = this.world.add(buildBathsEntrance(this.mats));
+    for (const z of [baths, bathsEntrance]) { this.gi.addZone(z); this.water.addZone(z); this.lamps.addZone(z); }
+    // [/baths]
+    // [P2 street] Rue Tiède (docs/town.md section 5), built here until the town loader builds the
+    // P2 zones together; its printed signs and wear need the print atlas and the wear sheet first.
+    progress(0.71, 'Paving the street');
+    await streetMaterials(this.mats, { aniso });
+    await prepareWear(this.mats, { anisotropy: aniso });
+    await print.load({ quality: this.settings.quality, anisotropy: aniso });
+    const street = this.world.add(buildStreet(this.mats)); this.gi.addZone(street); this.water.addZone(street); this.lamps.addZone(street);
+    // the Hôtel des Cures behind it (docs/town.md section 6), its furniture from assets/models
+    await loadModels(HOTEL_MODELS, { anisotropy: aniso }).catch((e) => console.warn('hotel furniture:', e.message));
+    const hotel = this.world.add(buildHotel(this.mats)); this.gi.addZone(hotel); this.water.addZone(hotel); this.lamps.addZone(hotel);
+    wireTown(this.world);   // [town] areas and neighbours of every outdoor zone, once all are added
+    // [/P2 street]
+    // cloth and hanging things, moved in each zone's wind (src/engine/motion.js, docs/motion.md)
+    this.motion = new Motion(this);
+    this.motion.addZone(hall); this.motion.addZone(kursaal);
     this.world.setCurrent('greatHall');
     this.deep = new Deep(this);          // [deep] builds nothing until the player goes down
 
@@ -152,6 +218,9 @@ export class Game {
     this.physics = new Dynamics(this);
     await this.physics.init({ disable: params.get('physics') === '0' });
     this.physics.addZone(hall);
+    this.physics.addZone(kursaal);       // the fuse, and whatever else in the Kursaal is loose
+    this.physics.addZone(town);     // [town]
+    this.physics.addZone(street); this.physics.addZone(hotel);   // [P2 street]
 
     // Every system exists BEFORE the light is baked: the player's flashlight is a real light, and
     // adding a light after the bake would make three.js rebuild every shader; and a saved game
@@ -184,6 +253,10 @@ export class Game {
     this.hunt = new Hunt(this);
     // [/dive]
     this.play.addZone(hall, playGreatHall);
+    this.play.addZone(kursaal, playKursaal);   // the fuse, the work lights, the curtain winch, the organ
+    this.play.addZone(town, playTown);     // [town]
+    this.play.addZone(baths, playBaths); this.play.addZone(bathsEntrance, playBathsEntrance);   // [baths]
+    this.play.addZone(street, playStreet); this.play.addZone(hotel, playHotel);   // [P2 street]
     // chairs, crates and floats placed by hand come to rest before the light is photographed
     this.physics.settle(1.5); this.play.syncAll();
 
@@ -199,12 +272,16 @@ export class Game {
     this.env.update(0, new THREE.Vector3().fromArray(this.world.current.env.pos), 0);
     this.lamps.paintNow();               // saved lamps already lit when the light is photographed
     this.lightmaps.update(true);
+    const first = this.world.current.name, t1 = performance.now();
     this.envProbe.capture(this.world.current);
     // (in slices, with pauses: a big zone's live bounce light takes many seconds to bake)
-    await this.gi.bakeSpread('greatHall', { onProgress: (p) => progress(0.8 + 0.1 * p, 'Letting the light in') });
-    this.gi.setActive(['greatHall']);
+    await this.gi.bakeSpread(first, { onProgress: (p) => progress(0.8 + 0.1 * p, 'Letting the light in') });
+    this.gi.setActive([first]);
     this.envProbe.capture(this.world.current);
     this.lamps.forgetChanges();
+    this.timings.firstLight = Math.round(performance.now() - t1);
+    // From now on, entering another zone (through a door, or a bookmark) lights it properly.
+    this.events.on('zone', (z) => this.relight(z));
 
     const start = this.world.current.spawns.start;
     this.player.teleport(start.pos, start.yaw, 0);
@@ -224,6 +301,17 @@ export class Game {
     if (!TEST && this.settings.raytrace !== 'off') { progress(0.97, 'Preparing the ray tracer'); await this.raytrace.prepare(); }
     this.net.start();     // [coop] look for a room; it lights up later, if there is one
     progress(1, 'Ready');
+  }
+
+  // A zone the camera has just moved into: the first time, bake its bounce light (behind whatever
+  // the screen shows; it takes a moment), then light the scene with its probe grid and take its
+  // reflection photo, so shiny floors and mirrors show this room and not the last one.
+  relight(zone) {
+    const e = this.gi.grids.get(zone.name);
+    if (e && !e.baked) this.gi.bakeNow(zone.name);
+    this.gi.setActive([zone.name, ...zone.neighbors]);
+    this.lamps.paintNow();
+    this.envProbe.capture(zone);
   }
 
   // The places the title's "Choose a place" offers, in the order of the story; only those built.
@@ -281,6 +369,7 @@ export class Game {
       this.time += dt;
       GU.uTime.value = this.time;
       this.player.update(dt);   // every frame: it knows when someone else has the camera (see player.js)
+      this.world.follow(this.player.position);   // [baths] walked through a door into another zone?
       this.world.update(dt, this.time);
       this.play.update(dt);
       this.motion.update(dt);          // after the balls moved, before the lamps hand out their lights

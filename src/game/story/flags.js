@@ -8,7 +8,7 @@
 
 // The zones the story knows. 'visited' conditions and every townsperson and echo use these.
 // (The finale is played in the Kursaal: its people and its echo stand there, zone 'kursaal'.)
-export const ZONES = ['greatHall', 'kursaal', 'town', 'underworks'];
+export const ZONES = ['greatHall', 'kursaal', 'town', 'underworks', 'baths', 'street', 'hotel', 'bathsEntrance'];
 
 export const PROVIDED = {
   // src/world/zones/greatHall.play.js (built)
@@ -28,6 +28,18 @@ export const PROVIDED = {
     'town.buvetteOpen',   // the buvette's door was unlocked (it opens once 'story.m09.key' is set)
     'town.buvetteTap',    // the brass spring tap on the buvette's counter was turned on: water runs
     'town.hatchOpen',     // the helper slid the hatch's bolt from inside the grating: the hatch is open
+    // P2's own (docs/town.md "Ids"): the door onto the square, the clock, the notes, the hotel loop
+    'greatHall.northDoorOpen', 'town.hatchBolt', 'town.dusk', 'town.lampsOn', 'street.lampsOn',
+    'town.note.tramSheet', 'town.note.closure', 'town.mission.hotel',
+    'hotel.triedDoor', 'hotel.frontDoorOpen', 'hotel.note.register', 'hotel.note.photo',
+  ],
+  // Rue Tiède and the Hôtel des Cures (P2): the side quest town.hotel (docs/town.md).
+  hotel: [
+    'hotel.triedDoor',        // the hotel's revolving door was tried from the street (street.play.js)
+    'hotel.frontDoorOpen',    // the cart was pulled out and the floor bolt drawn (hotel.play.js)
+    'town.mission.hotel',     // a townsperson asked you to look into the hotel (for a later line)
+    'hotel.note.register',    // the porter's register was read, in the lodge (hotel.play.js)
+    'hotel.note.photo',       // the 1912 photograph above the reception desk was looked at
   ],
   // The underworks (P4, to build): see docs/story.md, "The underworks".
   underworks: [

@@ -1,4 +1,24 @@
 {
+ "brick_factory": {
+  "decal": false,
+  "size": [
+   1.5,
+   1.5
+  ],
+  "source": "https://polyhaven.com/a/factory_brick",
+  "tint": null,
+  "use": "the baths: boiler house, laundry and chimney"
+ },
+ "brick_red": {
+  "decal": false,
+  "size": [
+   1.0,
+   1.0
+  ],
+  "source": "https://polyhaven.com/a/red_brick_03",
+  "tint": null,
+  "use": "the H\u00f4tel des Cures' red brick front (street, hotel)"
+ },
  "carpet_dirty": {
   "decal": false,
   "size": [
@@ -29,6 +49,16 @@
   "tint": null,
   "use": "cellars, service areas"
  },
+ "corrugated_iron": {
+  "decal": false,
+  "size": [
+   1.8,
+   1.8
+  ],
+  "source": "https://polyhaven.com/a/worn_corrugated_iron",
+  "tint": null,
+  "use": "the fire brigade's fence closing Rue Ti\u00e8de"
+ },
  "damask": {
   "decal": false,
   "size": [
@@ -48,6 +78,16 @@
   "source": "https://ambientcg.com/view?id=Metal048A",
   "tint": null,
   "use": "gilding, brass (tinted per use)"
+ },
+ "granite_paving": {
+  "decal": false,
+  "size": [
+   2.3,
+   2.3
+  ],
+  "source": "https://polyhaven.com/a/granite_tile",
+  "tint": null,
+  "use": "Rue Ti\u00e8de's sidewalks and curbs"
  },
  "iron_rusty": {
   "decal": false,
@@ -149,6 +189,26 @@
   "tint": null,
   "use": "town roofs"
  },
+ "sandstone_blocks": {
+  "decal": false,
+  "size": [
+   3.0,
+   3.0
+  ],
+  "source": "https://polyhaven.com/a/large_sandstone_blocks",
+  "tint": null,
+  "use": "the baths block: steam wing and street front (cream sandstone, 1910)"
+ },
+ "shutter_rusty": {
+  "decal": false,
+  "size": [
+   1.9,
+   1.9
+  ],
+  "source": "https://polyhaven.com/a/rusty_metal_shutter",
+  "tint": null,
+  "use": "the shops' iron roll shutters on Rue Ti\u00e8de"
+ },
  "stage_boards": {
   "decal": false,
   "size": [
@@ -208,5 +268,15 @@
   "source": "https://polyhaven.com/a/decrepit_wallpaper",
   "tint": null,
   "use": "corridors, offices, backstage"
+ },
+ "wood_peeling": {
+  "decal": false,
+  "size": [
+   0.762,
+   0.762
+  ],
+  "source": "https://polyhaven.com/a/wood_peeling_paint_weathered",
+  "tint": null,
+  "use": "shopfronts, window frames and doors of Rue Ti\u00e8de"
  }
 }

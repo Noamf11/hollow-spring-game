@@ -7,6 +7,10 @@
 //             // optional:
 //             slope: { axis: 'z', y0, y1 },  floor height at the low end (z0) and high end (z1) of
 //                                             the axis; without it the floor is flat at floorY
+//                    { ..., from, to }        the slope runs only between these two values of the
+//                                             axis (a raked floor that levels out); flat beyond
+//             pits: [{ x0, z0, x1, z1, floorY }],  deeper holes in the floor (an orchestra pit):
+//                                             the floor there is floorY, whatever the slope says
 //             murk: 0..1,                    0 = clear teal, 1 = green and cloudy (abandoned)
 //             leaves: n,                     dead leaves drifting on it
 //             fountain: { x, z, r, y },      a fountain whose rim (radius r, height y) drips into it
@@ -35,7 +39,7 @@ export function makeBody(def) {
   const fullLevel = Math.max(def.fullLevel ?? def.level ?? emptyLevel, emptyLevel);
   const body = {
     id: def.id, def, zone: def.zone || null,
-    x0, z0, x1, z1, floorY: def.floorY, slope: def.slope || null,
+    x0, z0, x1, z1, floorY: def.floorY, slope: def.slope || null, pits: def.pits || [],
     emptyLevel, fullLevel,
     level: clamp(def.level ?? fullLevel, emptyLevel, fullLevel),
     anim: null,                          // { from, to, t, dur } while the level is moving
@@ -70,10 +74,15 @@ export function bodyAt(bodies, x, y, z) {
 }
 
 // Floor height under (x, z). Pools are deeper at one end so you can stand at the other.
+// A pit (a hole in that floor) wins over the slope: the orchestra pit of the flooded Kursaal is
+// 2 m deeper than the stalls around it, and you must be able to dive into it.
 export function floorAt(body, x, z) {
+  for (const p of body.pits || []) if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1) return p.floorY;
   const s = body.slope;
   if (!s) return body.floorY;
-  const t = s.axis === 'x' ? (x - body.x0) / (body.x1 - body.x0) : (z - body.z0) / (body.z1 - body.z0);
+  const ax = s.axis === 'x';
+  const a = s.from ?? (ax ? body.x0 : body.z0), b = s.to ?? (ax ? body.x1 : body.z1);
+  const t = ((ax ? x : z) - a) / (b - a);
   return s.y0 + (s.y1 - s.y0) * clamp(t, 0, 1);
 }
 

@@ -24,8 +24,8 @@
 //   slab(x0, z0, x1, z1, y, t, { hole, mat })      a solid floor slab, its top laid with patches
 //   Merged meshes are named '<zone>:<material>' (userData.noShadow, userData.decal say more);
 //   instanced meshes are named the same way (isInstancedMesh tells them apart).
-//   lamp(x, y, z, { drop, r, color, power, range, group })      hanging globe, registered lamp
-//   sconce(x, y, z, nx, nz, { group, power, range, color })     wall lamp facing (nx, nz), registered
+//   lamp(x, y, z, { drop, r, color, power, range, group, id, glow, cord })   hanging globe, registered lamp
+//   sconce(x, y, z, nx, nz, { group, power, range, color, id })  wall lamp facing (nx, nz), registered
 //   inst(geo, mat, matrix, { shadow, collide, colGeo, proxyGeo })
 //   decal(pos, nrm, w, h, cell, { rot, up })                    a patch of dirt, moss, wear, water
 //   b.lightmap = { density, ... }   this zone's lightmap settings (defaults: TUNING.lightmap)
@@ -35,6 +35,13 @@
 // material can opt out (userData.lightmap = false: glass, leaves) or ask for fewer pixels per
 // metre (userData.lmScale: hidden foundations). Instanced pieces have no such place: they take
 // their light from the probe grid, unless they are big enough to be merged (TUNING.lightmap.mergeArea).
+//   region = 'name'   (optional) what is added from now on goes into meshes of its own, so a big
+//                     zone's far parts can be skipped when they are out of view (see build)
+//   cell(id, box, regions, { shadows })  a room: which regions are seen from inside its box
+//   portal(a, b, quad)                    a doorway between two rooms (engine/cells.js decides,
+//                                         each frame, which regions the camera can see)
+//   detail = 0 | 1    how finely zones model small repeated pieces (set from the quality preset)
+//   lamp / sconce also take { id }: a name for one lamp, so a prompt or a puzzle can point at it
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { sweep, archPoints, boxUV } from './geom.js';
@@ -44,8 +51,8 @@ import { TUNING } from '../../tuning.js';
 import { Wind } from '../../engine/wind.js';
 import { makeCloth, makeHang } from './moving.js';
 
-const NO_SHADOW = new Set(['glass', 'decal']);
-const DECAL_MATS = new Set(['decal', 'ivy']);
+const NO_SHADOW = new Set(['glass', 'decal', 'wear']);
+const DECAL_MATS = new Set(['decal', 'ivy', 'wear']);   // (wear: the stains and cracks of kit/wear.js)
 const _m = new THREE.Matrix4();
 
 // Triangles of a box, optionally with chamfered ("beveled") edges. Real objects never have
@@ -107,6 +114,7 @@ export class ZoneBuilder {
     this.extras = [];           // separate objects (lamps, special panes)
     this.lamps = []; this.waters = []; this.stains = []; this.interact = []; this.bodies = [];
     this.spawns = {}; this.marks = {}; this.updaters = [];
+    this.wear = null;           // shader wear: dust, algae, old flood lines (see wear.js)
     this.drafts = [];           // where air comes in (see draft() and src/engine/wind.js)
     this.cloths = []; this.hangs = [];   // things that move (see kit/moving.js, docs/motion.md)
     this._capture = null;       // pieces being collected by capture()
@@ -114,7 +122,31 @@ export class ZoneBuilder {
     this.env = null;            // where its reflection photo is taken (see envprobe.js)
     this._cache = new Map();    // shared geometry for repeated pieces (columns, panels)
     this.lightmap = Object.assign({}, TUNING.lightmap);   // a zone may change these (see lightmapUV.js)
+    // Which part of the zone is being built (null = one part). Each part's triangles are merged
+    // into meshes of their own: a big zone then costs only what is in view, at the price of a few
+    // more draw calls. Small zones leave it alone.
+    this.region = null;
+    // How finely small repeated pieces (balusters, seat standards) are modelled: 1 in full, 0
+    // plainer, with fewer facets, for slower machines. Only pieces drawn many times as instances
+    // change: those take their light from the probe grid, so a lightmap bake still fits.
+    this.detail = 1;
+    // Separate objects (lamps, models, moving parts) belong to the part being built when they are
+    // added, like everything else, so they are skipped with it (see engine/cells.js).
+    const push = this.extras.push.bind(this.extras);
+    this.extras.push = (...items) => { for (const e of items) if (e.userData.region === undefined) e.userData.region = this.region; return push(...items); };
+    // The rooms of the zone and the doorways between them, for drawing only what can be seen
+    // from where the camera stands (see cell() and portal() below, and engine/cells.js).
+    this.cells = []; this.portals = [];
   }
+
+  // A room of the zone: a box [x0, y0, z0, x1, y1, z1] (the first cell whose box holds the camera
+  // is its room), the parts (regions) seen in it, and optionally the parts whose shadows can fall
+  // in it (the rest are not even drawn into the sun's shadow while the camera is here).
+  cell(id, box, regions, { shadows = null } = {}) { this.cells.push({ id, box, regions, shadows }); return this; }
+  // A doorway (or window, or arch) between two rooms: four corners [x, y, z] of a flat opening.
+  portal(a, b, quad) { this.portals.push({ a, b, quad }); return this; }
+  // the key of a merged mesh: material, '|ns' when it casts no shadow, '#region' when set
+  _key(mat, shadow) { return (shadow ? mat : mat + '|ns') + (this.region ? '#' + this.region : ''); }
 
   // ---- low level: add triangles ---------------------------------------------------------
   // uv 'box': texture coordinates come from world position (so tiles line up across pieces).
@@ -137,7 +169,7 @@ export class ZoneBuilder {
 
   addArrays(pos, nor, mat, srcUv = null, uvMul = [1, 1], proxy = true, shadow = true, tint = null, wet = null) {
     const uv = this._uv(pos, mat, srcUv, uvMul);
-    this._push(this.buckets, shadow ? mat : mat + '|ns', pos, nor, uv, tint, wet);
+    this._push(this.buckets, this._key(mat, shadow), pos, nor, uv, tint, wet);
     if (proxy) this._push(this.pbuckets, mat, pos, nor, uv, tint, wet);
   }
   _push(map, key, pos, nor, uv, tint = null, wet = null) {
@@ -185,7 +217,7 @@ export class ZoneBuilder {
   inst(geo, mat, matrix, { shadow = true, collide = false, colGeo = null, proxyGeo = null } = {}) {
     if (!this.mats[mat]) throw new Error(`unknown material "${mat}"`);
     if (!geo.userData.hsId) geo.userData.hsId = THREE.MathUtils.generateUUID();
-    const key = geo.userData.hsId + '|' + mat + (shadow ? '' : '|ns');
+    const key = geo.userData.hsId + '|' + mat + (shadow ? '' : '|ns') + (this.region ? '#' + this.region : '');
     let e = this.insts.get(key);
     if (!e) {
       // scale the geometry's own uv (metres) by the material's texture size, once
@@ -196,6 +228,7 @@ export class ZoneBuilder {
       this.insts.set(key, (e = { geo: g, mat, shadow, matrices: [] }));
     }
     e.matrices.push(matrix.clone());
+    if (this._capture) this._capture.push({ inst: key, i: e.matrices.length - 1 });
     if (collide) { const c = (colGeo || geo).clone().applyMatrix4(matrix); this.col.push(new Float32Array((c.index ? c.toNonIndexed() : c).attributes.position.array)); }
     if (proxyGeo) { const p = proxyGeo.clone().applyMatrix4(matrix); const q = p.index ? p.toNonIndexed() : p; if (!q.attributes.normal) q.computeVertexNormals(); this._push(this.pbuckets, mat, q.attributes.position.array, q.attributes.normal.array, this._uv(q.attributes.position.array, mat, null, [1, 1])); }
     return this;
@@ -602,26 +635,34 @@ export class ZoneBuilder {
 
   // Registers a lamp with the lighting system (src/engine/lamps.js switches it). `mesh` is the
   // glass that glows when on. Every lamp of the kit goes through here, so they all behave alike.
-  _lamp(mesh, pos, { color = 0xffc98a, power = 34, range = 16, group = 'main' } = {}) {
+  // id: a name for this one lamp, so a prompt or a puzzle can say "lamp chandelierW".
+  _lamp(mesh, pos, { color = 0xffc98a, power = 34, range = 16, group = 'main', id = null } = {}) {
     mesh.userData.detail = true;
+    if (id) mesh.name = 'lamp:' + id;
     this.extras.push(mesh);
-    this.lamps.push({ pos: pos.clone(), mesh, color: new THREE.Color(color), power, range, group, on: false, level: 0 });
+    this.lamps.push({ id, pos: pos.clone(), mesh, color: new THREE.Color(color), power, range, group, on: false, level: 0 });
     return this;
   }
 
   // A hanging globe lamp. Registered so the lighting system can switch it on later.
+  // glow: instead of the globe, any shape (in world coordinates) that glows when the lamp is on:
+  // the candle bulbs of a chandelier, the glass of a wall light. The light then sits at (x, y, z)
+  // itself, and cord: false leaves out the cord and the cap (the fitting brings its own).
   // swing: { id, mass, ... } (or true): it hangs free and swings when knocked or in a draft, its
-  // light going with it (see hang()).
-  lamp(x, y, z, { drop = 1.4, r = 0.24, color = 0xffc98a, power = 34, range = 16, group = 'main', swing = null } = {}) {
+  // light going with it (see hang()). With glow, give swing its anchor and length too.
+  lamp(x, y, z, { drop = 1.4, r = 0.24, color = 0xffc98a, power = 34, range = 16, group = 'main', id = null, glow = null, cord = true, swing = null } = {}) {
+    // (captured, so a swinging lamp's cord and cap can be lifted out of the merged geometry)
     const parts = this.capture(() => {
+      if (!cord) return;
       this.cyl(x, y - drop, z, 0.012, drop, 'brass', { seg: 5, collide: false, shadow: false });
       this.cyl(x, y - drop - 0.07, z, 0.11, 0.09, 'brass', { seg: 12, collide: false, rTop: 0.04 });
     });
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), this.mats.lampOff);
-    mesh.position.set(x, y - drop - 0.07 - r * 0.9, z);
-    this._lamp(mesh, mesh.position, { color, power, range, group });
+    const mesh = new THREE.Mesh(glow || new THREE.SphereGeometry(r, 20, 14), this.mats.lampOff);
+    if (!glow) mesh.position.set(x, y - drop - 0.07 - r * 0.9, z);
+    const at = glow ? new THREE.Vector3(x, y, z) : mesh.position;
+    this._lamp(mesh, at, { color, power, range, group, id });
     if (swing) {
-      const gy = mesh.position.y;
+      const gy = at.y;
       this.hang(Object.assign({ anchor: [x, y, z], length: y - gy, kind: 'lamp', parts, mesh, lamps: [this.lamps[this.lamps.length - 1]], hit: [[x, gy, z, r + 0.02]] }, swing === true ? {} : swing));
     }
     return this;
@@ -646,7 +687,7 @@ export class ZoneBuilder {
   // A wall lamp: a brass back plate, a curved arm and a tulip-shaped glass shade, on the wall at
   // (x, y, z) facing the room along (nx, nz). Registered like the hanging lamps (same group,
   // same switch), only a little weaker: it lights the wall it hangs on and the floor below.
-  sconce(x, y, z, nx, nz, { color = 0xffc58a, power = 16, range = 9, group = 'main' } = {}) {
+  sconce(x, y, z, nx, nz, { color = 0xffc58a, power = 16, range = 9, group = 'main', id = null } = {}) {
     const parts = this.cached('sconce', () => sconceParts());
     const rot = Math.atan2(nx, nz);
     const M = new THREE.Matrix4().makeRotationY(rot).setPosition(x, y, z);
@@ -654,7 +695,7 @@ export class ZoneBuilder {
     const mesh = new THREE.Mesh(parts.shade, this.mats.lampOff);
     mesh.position.set(x, y, z); mesh.rotation.y = rot; mesh.updateMatrixWorld(true);
     const glow = parts.lightAt.clone().applyMatrix4(M);
-    return this._lamp(mesh, glow, { color, power, range, group });
+    return this._lamp(mesh, glow, { color, power, range, group, id });
   }
 
   // A decal: a thin patch laid on a surface (dirt, moss, wear, a puddle, a stain). pos = its
@@ -675,7 +716,7 @@ export class ZoneBuilder {
     const P = [], NN = [], UV = [];
     for (const [i, j, k] of [[0, 1, 2], [0, 2, 3]]) for (const t of [i, j, k]) { P.push(q[t].x, q[t].y, q[t].z); NN.push(N.x, N.y, N.z); UV.push(uvs[t][0], uvs[t][1]); }
     if (!this.mats[mat]) throw new Error(`unknown material "${mat}"`);
-    this._push(this.buckets, mat + '|ns', new Float32Array(P), new Float32Array(NN), new Float32Array(UV));
+    this._push(this.buckets, this._key(mat, false), new Float32Array(P), new Float32Array(NN), new Float32Array(UV));
     return this;
   }
 
@@ -702,6 +743,13 @@ export class ZoneBuilder {
     };
     // Big repeated pieces (column shafts, capitals) are drawn merged with the rest, so each copy
     // gets its own baked light (an instance shares one shape, so it cannot have its own pixels).
+    // A hanging thing's instanced pieces (a chandelier's arms, chain links, crystal drops) leave
+    // their instanced meshes before those are made: they swing with it, in its own meshes.
+    for (const h of this.hangs) h._inst = this._takeInstances(h.parts);
+    for (const [key, e] of this.insts) {
+      if (e.matrices.includes(null)) e.matrices = e.matrices.filter(Boolean);
+      if (!e.matrices.length) this.insts.delete(key);
+    }
     const merged = new Set();
     if (this.lightmap && this.lightmap.mergeArea > 0) {
       for (const [key, e] of this.insts) {
@@ -709,7 +757,8 @@ export class ZoneBuilder {
         merged.add(key);
         for (const m of e.matrices) {
           const g = e.geo.clone(); g.applyMatrix4(m);   // (turns the normals with it)
-          this._push(this.buckets, e.shadow ? e.mat : e.mat + '|ns', g.attributes.position.array, g.attributes.normal.array, g.attributes.uv.array);
+          const region = key.split('#')[1];   // (a merged copy stays in its own part of the zone)
+          this._push(this.buckets, (e.shadow ? e.mat : e.mat + '|ns') + (region ? '#' + region : ''), g.attributes.position.array, g.attributes.normal.array, g.attributes.uv.array);
         }
       }
     }
@@ -718,7 +767,7 @@ export class ZoneBuilder {
     const fill = (buckets, parent) => {
       let t = 0;
       for (const [key, b] of buckets) {
-        const [mat, flag] = key.split('|');
+        const [base, region] = key.split('#'), [mat, flag] = base.split('|');
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', cat(b.pos, 3)); geo.setAttribute('normal', cat(b.nor, 3)); geo.setAttribute('uv', cat(b.uv, 2));
         if (parent === full && lm && lm.uv.has(key)) geo.setAttribute('hsLm', new THREE.BufferAttribute(lm.uv.get(key), 3));
@@ -732,10 +781,11 @@ export class ZoneBuilder {
         // Decals and ivy are thin cards lying ON a surface: the surface below decides the sound.
         mesh.name = `${this.name}:${mat}`;
         mesh.userData.noShadow = flag === 'ns';
+        mesh.userData.region = region || null;
         mesh.userData.decal = DECAL_MATS.has(mat);
         mesh.castShadow = flag !== 'ns' && !NO_SHADOW.has(mat); mesh.receiveShadow = true;
         if (mat === 'glass') mesh.renderOrder = 5;
-        if (mat === 'decal') mesh.renderOrder = 1;
+        if (mat === 'decal' || mat === 'wear') mesh.renderOrder = 1;
         if (parent === full) meshOfKey.set(key, mesh);
         parent.add(mesh);
       }
@@ -746,6 +796,7 @@ export class ZoneBuilder {
     for (const [key, e] of this.insts) {
       if (merged.has(key)) continue;
       const im = new THREE.InstancedMesh(e.geo, this.mats[e.mat], e.matrices.length);
+      im.userData.region = key.split('#')[1] || null;
       e.matrices.forEach((m, i) => im.setMatrixAt(i, m));
       im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere();
       // (named like the merged meshes; isInstancedMesh tells them apart, see player/surface.js)
@@ -753,11 +804,16 @@ export class ZoneBuilder {
       full.add(im);
       tris += (e.geo.attributes.position.count / 3) * e.matrices.length;
     }
-    for (const e of this.extras) { if (e.userData.detail) e.layers.set(3); group.add(e); }
     // Things that move: in a group of their own (the bake leaves them out: they are not still)
     const motion = new THREE.Group(); motion.name = 'motion'; group.add(motion);
     for (const h of this.hangs) motion.add(this._liftOut(h, meshOfKey));
     for (const c of this.cloths) { motion.add(c); if (c.rod) motion.add(c.rod); }
+    for (const e of this.extras) {
+      if (e.userData.detail) e.layers.set(3);
+      group.add(e);
+      // (the meshes inside a separate object belong to its part of the zone)
+      if (e.userData.region) e.traverse((o) => { if (o.isMesh && o.userData.region === undefined) o.userData.region = e.userData.region; });
+    }
     let n = 0; for (const c of this.col) n += c.length;
     const cp = new Float32Array(n); let o = 0; for (const c of this.col) { cp.set(c, o); o += c.length; }
     const colGeo = new THREE.BufferGeometry(); colGeo.setAttribute('position', new THREE.BufferAttribute(cp, 3));
@@ -768,7 +824,9 @@ export class ZoneBuilder {
       name: this.name, group, full, proxy, colGeo, bvh, bounds, tris, proxyTris,
       lamps: this.lamps, waters: this.waters, stains: this.stains, interact: this.interact,
       bodies: this.bodies, spawns: this.spawns, marks: this.marks, updaters: this.updaters, neighbors: [], gi: this.gi, env: this.env,
+      cells: this.cells, portals: this.portals,
       lightmap: lm ? lm.info : null, bake: this.bake || {},
+      wear: this.wear, models: this.models || [],   // CC0 model sets placed with kit/models.js (loose ones go to the physics)
       wind: new Wind({ drafts: this.drafts }), cloths: this.cloths, hangs: this.hangs,
     };
   }
@@ -776,13 +834,30 @@ export class ZoneBuilder {
   // A hanging thing's group: its own meshes, and copies of the pieces it had in the merged meshes
   // (capture()), whose triangles there are folded to one point: they no longer show, while the
   // merged mesh keeps its size, its baked light and the bake's fingerprint (computed before this).
+  // The instanced pieces captured for a hanging thing, taken out of their instanced meshes (their
+  // matrix is set to null; build() drops those) and placed as copies, gathered per material.
+  _takeInstances(parts) {
+    const byMat = new Map();
+    for (const c of parts) {
+      if (!c.inst) continue;
+      const e = this.insts.get(c.inst), m = e && e.matrices[c.i];
+      if (!m) continue;
+      const g = e.geo.clone().applyMatrix4(m);    // (turns the normals with it)
+      if (!byMat.has(e.mat)) byMat.set(e.mat, []);
+      byMat.get(e.mat).push(g);
+      e.matrices[c.i] = null;
+    }
+    return byMat;
+  }
+
   _liftOut(h, meshOfKey) {
     const hg = new THREE.Group(); hg.name = `hang:${h.id}`;
     // (one mesh per material: pieces that cast a shadow and pieces that do not go together, as
     // a swinging thing casts none: its still shadow is in the baked light)
     const byMat = new Map();
     for (const c of h.parts) {
-      const mat = c.key.split('|')[0];
+      if (c.inst) continue;     // (instanced pieces: see _takeInstances)
+      const mat = c.key.split('#')[0].split('|')[0];
       if (!byMat.has(mat)) byMat.set(mat, []);
       byMat.get(mat).push(c);
     }
@@ -811,6 +886,18 @@ export class ZoneBuilder {
       m.name = pieces[0].name.replace('|ns', ''); m.castShadow = false; m.receiveShadow = true;
       hg.add(m);
     }
+    for (const [mat, geos] of h._inst || []) {
+      const geo = new THREE.BufferGeometry();
+      for (const name of ['position', 'normal', 'uv']) {
+        const k = geos[0].attributes[name].itemSize, out = new Float32Array(geos.reduce((n, g) => n + g.attributes[name].array.length, 0));
+        let o = 0; for (const g of geos) { out.set(g.attributes[name].array, o); o += g.attributes[name].array.length; }
+        geo.setAttribute(name, new THREE.BufferAttribute(out, k));
+      }
+      geo.computeBoundingSphere();
+      const m = new THREE.Mesh(geo, this.mats[mat]);
+      m.name = `${this.name}:${mat}`; m.castShadow = false; m.receiveShadow = true;
+      hg.add(m);
+    }
     for (const m of h.meshes) hg.add(m);
     h.object = hg;
     return hg;
@@ -825,7 +912,7 @@ export class ZoneBuilder {
     if (!L || !(L.density > 0)) return null;
     const keys = [], pieces = [];
     for (const [key, b] of this.buckets) {
-      const m = this.mats[key.split('|')[0]];
+      const m = this.mats[key.split('#')[0].split('|')[0]];   // key: material, '|ns', '#region'
       if (m.userData.lightmap === false) continue;
       keys.push(key);
       const scale = L.density * (m.userData.lmScale ?? 1);

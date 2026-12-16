@@ -418,8 +418,9 @@ function helperJob(play, zone, game, M, add, flag, set) {
   });
 }
 
-// Materials for the play props. Made once per game and kept on game.mats so every zone shares them.
-function materials(game) {
+// Materials for the play props. Made once per game and kept on game.mats so every zone shares them
+// (the Kursaal's tokens use the same coin and glint: see kursaal.play.js).
+export function materials(game) {
   if (game.mats._play) return game.mats._play;
   const base = game.mats;
   const std = (o) => patchStandard(new THREE.MeshStandardMaterial(o));

@@ -23,6 +23,8 @@
 //     switch (the list is SOUNDS in src/audio/sounds.js). An unknown name warns once, then is quiet.
 //   It listens to game.events: 'settings' (settings.volume and .music, 0..1), 'menu' (true/false,
 //   or { open }) and 'pause' (true/false): music softens under a menu; 'zone': a new room's echo.
+//   A zone may list smaller rooms in it (zones.js `rooms`: the Kursaal's foyer); standing in one,
+//   the listener hears that room's echo.
 //   It reads, when they exist: game.play.state.flag() (the pool filling: water pours at the spout),
 //   game.play.tokens (which note a token rings), game.lamps.known (a faint hum near lit lamps),
 //   game.water.query() and .bodies (where the water surface is; a running fountain trickles),
@@ -44,6 +46,7 @@ import { Cues } from './cues.js';
 const AHEAD = 0.3;               // sounds are scheduled this far ahead (s): smooth even if a frame is late
 const DROP = 0.08;               // a splash weaker than this is one drop
 const DROPS_FOR = 20;            // after a drop from the water system, the ambience leaves drips to it this long (s)
+const ROOM_CHECK = 0.2;          // how often (s) to look which of a zone's rooms the listener is in
 // Lamp hum: how many lamps at once, how far it carries (m), how loud: at the edge of hearing, so
 // it is noticed only standing right under a lamp in a quiet moment.
 export const HUM = { voices: 3, reach: 9, level: 0.008 };
@@ -117,12 +120,40 @@ export class Audio {
     if (!this.engine || !zone || zone === this.zone) return;
     this.zone = zone;
     this.zs = zoneSound(zone);
-    this.engine.setRoom(this.zs.acoustics);
+    this.room = this._roomAt(this._ear());
+    this.engine.setRoom(this.room ? this.room.acoustics : this.zs.acoustics);
+    this.roomCheck = this.engine.now + ROOM_CHECK;
+    this._prepareRooms();
     if (this.ambience) this.ambience.stop(2);
     for (const l of this.loops.values()) l.v.stop(1.5);
     this.loops.clear();
     this.ambience = new Ambience(this.engine, this.zs.ambience, this._waterEnv(zone));
     this.ambience.start(this.engine.now + 0.2);
+  }
+
+  // Which of the zone's rooms holds this point (null: the zone's own big room).
+  _roomAt(p) {
+    if (!p || !this.zs || !this.zs.rooms) return null;
+    for (const r of this.zs.rooms) {
+      const b = r.box;
+      if (p[0] >= b[0] && p[0] <= b[3] && p[1] >= b[1] && p[1] <= b[4] && p[2] >= b[2] && p[2] <= b[5]) return r;
+    }
+    return null;
+  }
+  _ear() { const c = this.game && this.game.camera; return c ? [c.position.x, c.position.y, c.position.z] : null; }
+
+  // Each of the zone's echoes takes a moment to work out: do them now, one at a time between
+  // frames, so walking through a door later swaps the echo at once instead of stuttering.
+  _prepareRooms() {
+    const zs = this.zs, eng = this.engine;
+    if (!zs.rooms || !zs.rooms.length) return;
+    const todo = [zs.acoustics, ...zs.rooms.map((r) => r.acoustics)];
+    const next = () => {
+      if (this.zs !== zs || !todo.length) return;
+      try { eng.prepareRoom(todo.shift()); } catch (e) { warnOnce('a room echo failed (' + (e && e.message || e) + ')'); return; }
+      if (todo.length) setTimeout(next, 30);
+    };
+    setTimeout(next, 30);
   }
 
   // Where the water is, for drips and lapping: the water system knows the live surface; before it
@@ -157,6 +188,11 @@ export class Audio {
     if (this.music) this.music.schedule(until);
     this._placeLoops();
     this._lampHum(cam);
+    if (this.zs && this.zs.rooms && eng.now >= this.roomCheck) {
+      this.roomCheck = eng.now + ROOM_CHECK;
+      const r = this._roomAt(this._ear());
+      if (r !== this.room) { this.room = r; eng.setRoom(r ? r.acoustics : this.zs.acoustics); }
+    }
     if (this.underwater) {
       if (!(this.bubbleNext > eng.now - 1)) this.bubbleNext = eng.now + 0.8;
       while (this.bubbleNext < until) { eng.play('bubbles', { at: this.bubbleNext, pan: (eng.R() - 0.5) * 1.2, volume: 0.6 + eng.R() * 0.4 }); this.bubbleNext += 1.5 + eng.R() * 3.5; }
@@ -173,10 +209,10 @@ export class Audio {
       fountain: (id) => { const b = W && W.bodies && W.bodies.find((x) => x.id === id); return !!(b && b.fountain && b.fountain.on && !(b.level <= b.emptyLevel + 1e-4)); },
     };
     for (const L of zs.loops) {
-      let on = false; try { on = !!L.when(flag, water); } catch (e) { on = false; }
+      let on = false; try { on = !!L.when(flag, water, this.game); } catch (e) { on = false; }
       let cur = this.loops.get(L.id);
       if (on && !cur && LOOPS[L.sound]) {
-        const v = eng.voice({ bus: L.bus || 'sfx', pos: L.pos, wet: 1 });
+        const v = eng.voice({ bus: L.bus || 'sfx', pos: L.pos, wet: L.wet ?? 1, falloff: L.falloff || null });
         if (v) { cur = { v, c: LOOPS[L.sound](v), next: 0 }; this.loops.set(L.id, cur); }
       } else if (!on && cur) { cur.v.stop(L.fadeOut ?? 2); this.loops.delete(L.id); cur = null; }
       // the pour changes as the water rises toward the spout: less fall, less splash

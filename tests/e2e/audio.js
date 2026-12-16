@@ -4,7 +4,9 @@
 //    OfflineAudioContext (which computes sound as fast as it can instead of playing it) with the
 //    hall's echo, the limiter and all: each footstep surface, splashes, every one-shot, 20 s of
 //    ambience, the pour, the lamp hum, under water, and 30 s of music across the loop's
-//    cross-fade. Each is checked: not silent, and its peak below -1 dBFS; the raw mix (before the
+//    cross-fade; then the Kursaal's sounds in its own echo (the organ, its breathing pipe, the
+//    winch, the fuse and the radio in the stage manager's box, a score page, the slap at the stage
+//    front, pigeons, 20 s of the flooded stalls' ambience; files named k_*). Each is checked: not silent, and its peak below -1 dBFS; the raw mix (before the
 //    limiter) must already stay below 0 dBFS, so no single sound leans on the limiter.
 //    WAV files and spectrograms (pictures of the sound: time left to right, pitch bottom to top,
 //    loudness as colour) go to shots/audio/.
@@ -217,6 +219,38 @@ if (only !== 'live') {
         if (i % 4 === 0) eng.splash(front((i % 3) - 1, -2.7, -2), 2, { at: t }); else if (i % 4 === 1) eng.footstep('iron', 5.8, { at: t }); else eng.play(n, { pos: front((i % 5) - 2, 0, -1.5), at: t + 0.003 * i });
       }
     };
+    // ---- the Kursaal, in its own echo (the auditorium's, or the stage manager's box's)
+    const KS = ZONE_SOUND.kursaal, kroom = (id) => KS.rooms.find((r) => r.id === id).acoustics;
+    const inK = (ear, fwd, room, fn) => (eng, ctx) => { eng.setRoom(room || KS.acoustics); eng.setListener(ear, fwd, [0, 1, 0]); return fn(eng, ctx); };
+    const STAGE = [5, 2.22, -119.5], SMB = [-11.6, 2.22, -115.2];          // on the stage before the organ; in the stage manager's box
+    const kloop = (name, pos, dur, o = {}) => (eng) => { const v = eng.voice(Object.assign({ bus: 'ambience', pos, at: 0 }, o)); LOOPS[name](v); v.stop(1, dur); };
+    S.k_organ = inK(STAGE, [0, 0, -1], null, (eng) => {
+      eng.play('organKey', { pos: [6.95, 1.4, -122.77], at: 0.2 });                  // the dead key, before the curtain is up
+      eng.play('organKey', { pos: [6.95, 1.4, -122.77], at: 1.4 });
+      eng.play('organNote', { pos: [0, 4.8, -126.9], at: 1.4 });                     // the one key that sounds
+    });
+    S.k_organPipe = inK(STAGE, [0, 0, -1], null, kloop('organPipe', [0, 4.8, -126.9], 13));
+    S.k_fuse = inK(SMB, [1, 0, 0], kroom('smBox'), (eng) => {
+      eng.play('pickup', { pos: [-10.92, 1.48, -115.42], at: 0.2 });
+      eng.play('fuse', { pos: [-13.16, 2.42, -115.08], at: 1.0, volume: 1 });          // into the cabinet's clips
+      eng.play('fuse', { pos: [-11.3, 0.62, -115.3], at: 2.0, volume: 0.4 });          // dropped on the boards
+    });
+    S.k_radio = inK(SMB, [1, 0, 0], kroom('smBox'), kloop('radio', KS.loops[0].pos, 6, { wet: 0.3, falloff: KS.loops[0].falloff }));
+    // the winch: the motor runs while E is held, the ratchet clicks, and at the top the curtain stops
+    S.k_winch = inK([-8.9, 2.22, -115.6], [0, 0, 1], null, (eng) => {
+      const v = eng.voice({ bus: 'sfx', pos: [-8.85, 1.3, -114.3], at: 0.2 }); LOOPS.winch(v); v.stop(0.3, 4.2);
+      for (let t = 0.3; t < 4.2; t += 0.15) eng.play('ratchet', { pos: [-9.15, 1.52, -114.3], at: t, volume: 0.7 });
+      eng.play('curtainStop', { pos: [0, 10.5, -114.12], at: 4.2 });
+    });
+    S.k_page = inK([-1.6, -2.6, -110.3], [0, -1, 0.0001], null, one('page', { pos: [-1.6, -4.185, -110.45] }));
+    S.k_slap = inK([0, 0.2, -110], [0, 0, -1], null, (eng) => { for (let i = 0; i < 4; i++) eng.play('slap', { pos: [-3 + i * 2, -0.25, -112.9], at: 0.2 + i * 1.5 }); });
+    S.k_coo = inK([0, 18, -120], [0, 0, -1], null, (eng) => { for (let i = 0; i < 3; i++) eng.play('coo', { pos: [2, 20, -122], at: 0.2 + i * 1.6, pitch: 1 }); });
+    // twenty seconds swimming in the stalls: drips, the slap at the stage front, the laylight's
+    // wind and frame, a pigeon taking off and cooing, the room tone, all in the auditorium's echo
+    S.k_ambience = inK([-4, 0.2, -108], [0, 0, -1], null, (eng) => {
+      const stalls = { rect: () => ({ x0: -12, z0: -113, x1: 12, z1: -87.02 }), surfaceY: () => -0.25, floorY: () => -2.2 };
+      const a = new Ambience(eng, KS.ambience, stalls, { first: { vault: 3, pigeon: 9, coo: 5 } }); a.start(0); a.schedule(20);
+    });
   });
   const plan = [
     ...['floorStone', 'marble', 'tileTeal', 'black', 'brass', 'iron', 'wood', 'leafDry', 'water'].map((s) => ['step_' + s, 9.5]),
@@ -224,6 +258,7 @@ if (only !== 'live') {
     ['bounce', 4], ['bounceSoft', 4], ['clank', 5], ['creak', 4.5], ['valve', 8], ['switch', 6],
     ['ambience', 20], ['amb_drips', 7.5], ['amb_vault', 6], ['amb_swifts', 9], ['amb_pigeon', 6], ['amb_lap', 6.5], ['amb_wind', 10], ['amb_room', 8],
     ['pour', 10], ['fountain', 8], ['lamp_hum', 6], ['underwater', 10], ['music', 30], ['pileup', 6],
+    ['k_organ', 6], ['k_organPipe', 14], ['k_fuse', 3.5], ['k_radio', 7], ['k_winch', 9], ['k_page', 3], ['k_slap', 7.5], ['k_coo', 6], ['k_ambience', 20],
   ];
   const t0 = Date.now();
   for (const [name, dur] of plan) {
@@ -246,6 +281,9 @@ if (only !== 'live') {
 
 // ------------------------------------------------------------------ 2. the live game
 if (only !== 'render') {
+  // A new game starts in the Kursaal; the live checks below are the great hall's (its fountain,
+  // pour and lamps), so go there first. The Kursaal's own come at the end.
+  await ev(() => __game.go('greatHall'));
   // before any click: the play layer makes sounds, nothing is heard, nothing is created
   const pre = await ev(() => {
     const G = __game.game;
@@ -307,8 +345,9 @@ if (only !== 'render') {
   // lamps: a faint hum near a lit one
   const hum = await ev(() => {
     const G = __game.game; G.lamps.set('greatHall', null, true, { instant: true });
-    // (not the Attendant's lantern: it is in the pool too, dark while he is away, and the lowest)
-    const l = [...G.lamps.known].filter((x) => x.group !== 'lantern').sort((a, b) => a.pos.y - b.pos.y)[0];
+    // (the hall's own: the Kursaal's lamps stay off; not the Attendant's lantern, dark while he is
+    // away, nor the townsfolk's, which are registered for every zone)
+    const l = [...G.lamps.known].filter((x) => x.zone === 'greatHall' && x.group !== 'lantern' && !String(x.id || '').includes('.npc.')).sort((a, b) => a.pos.y - b.pos.y)[0];
     __game.look([l.pos.x - 1.2, l.pos.y - 0.4, l.pos.z], [l.pos.x, l.pos.y, l.pos.z]); __game.step(2);
     const h = G.audio.hums || [];
     return { voices: h.length, near: h.some((x) => x.lamp === l), level: Math.max(0, ...h.map((x) => x.c.level.value)) };
@@ -348,6 +387,25 @@ if (only !== 'render') {
     return peak;
   });
   check(peak > 0.01 && db(peak) < -1, 'forty sounds at once stay below -1 dBFS', `peak ${db(peak).toFixed(1)} dBFS`);
+  // the Kursaal: its own echo, the radio hissing in the stage manager's box, a smaller echo
+  // inside the box, the foyer's drier one, and the organ pipe once the curtain is up
+  const k = await ev(async () => {
+    const g = __game, G = g.game, a = G.audio, eng = a.engine;
+    g.go('kursaal'); g.step(2);
+    const vol = () => +eng.acoustics.volume.toFixed(0);
+    // which room the ear is in is looked up every 0.2 s of SOUND time, so let the sound clock run
+    const settle = async () => { for (let i = 0; i < 3; i++) { await new Promise((r) => setTimeout(r, 250)); g.step(2); } };
+    g.look([-7.75, 0.2, -100], [-7.75, 0.2, -110]); await settle(); const stalls = { vol: vol(), radio: a.loops.has('radio'), pipe: a.loops.has('organPipe') };
+    g.look([-12, 2.22, -115], [-10.8, 1.5, -115.4]); await settle(); const box = { vol: vol(), room: a.room && a.room.id };
+    g.look([0, 1.62, -79], [0, 1.62, -86]); await settle(); const foyer = { vol: vol(), room: a.room && a.room.id, rt: +eng.acoustics.rtMid.toFixed(2) };
+    G.play.state.setFlag('kursaal.curtainUp', true); g.step(3); const pipe = a.loops.has('organPipe');
+    G.play.state.setFlag('kursaal.curtainUp', false); g.step(3);
+    return { stalls, box, foyer, pipe };
+  });
+  check(k.stalls.vol === 17500 && k.stalls.radio && !k.stalls.pipe, 'the Kursaal: the auditorium echo, the radio hissing', JSON.stringify(k.stalls));
+  check(k.box.room === 'smBox' && k.box.vol < 100 && k.foyer.room === 'foyer' && k.foyer.vol === 3100, 'its rooms: the stage manager\'s box, the foyer', JSON.stringify([k.box, k.foyer]));
+  check(k.pipe, 'the organ pipe breathes once the curtain is up');
+  check(logs.length === 0, 'console still clean', logs.slice(0, 3).join(' | '));
 }
 
 // ------------------------------------------------------------------ spectrograms

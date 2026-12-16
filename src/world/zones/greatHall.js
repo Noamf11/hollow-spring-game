@@ -12,7 +12,7 @@
 // The hall's floor is at y = 0 and its center is at x = 0, z = 0.
 import * as THREE from 'three';
 import { ZoneBuilder } from '../kit/builder.js';
-import { palm, lounger, bench, chandelier, poolLadder, fountain, closedDoor, fallenFrond, rubble, ivy } from '../kit/props.js';
+import { palm, lounger, bench, chandelier, poolLadder, fountain, closedDoor, openDoor, fallenFrond, rubble, ivy } from '../kit/props.js';
 import { PROFILES, coffers, consoleBracket, rosetteBoss, wallFace, dado, tilePicture, tiledPanel, fanlight, terrazzoField, inlaidBand } from '../kit/ornament.js';
 import { rng } from '../../util.js';
 
@@ -188,8 +188,13 @@ export function buildGreatHall(mats) {
   // north: the grand door to the concert hall, and a second stained window
   b.wallX({ z: -L - 0.3, x0: -W - 0.6, x1: W + 0.6, y0: 0, y1: 14.9, t: 0.6, mat: 'plaster', trim: { faces: [1] },
     openings: [{ c: 0, w: 3.0, h: 2.6, arch: true }, { c: 0, w: 6.4, sill: 7.2, h: 2.2, arch: true, fill: 'stained', style: 2, inside: 1, trim: { profile: PROFILES.archivolt } }] });
-  closedDoor(b, 'x', -L - 0.3, 0, 3.0, 2.15, 0.45, { mat: 'wood' });
-  closedDoor(b, 'x', L + 0.3, 0, 3.0, 2.7, 0, { mat: 'wood' });
+  // (the north door onto the town square is a real door on hinges: greatHall.northDoor, in
+  // town.play.js; only the fixed board in the arch above it is built here)
+  { const g = new THREE.CircleGeometry(1.5, 20, 0, Math.PI); for (const r of [0, Math.PI]) b.shape(g, 'wood', { pos: [0, 2.6, -L - 0.3], rot: [0, r, 0] }); b.solid(-1.5, 2.6, -L - 0.35, 1.5, 4.1, -L - 0.25); }
+  // the south door (greatHall.southDoor) to the baths entrance hall stands open: the way you came in
+
+  openDoor(b, 'x', L + 0.3, 0, 3.0, 2.7, 0, { mat: 'wood', swing: -1, depth: -0.3 });
+
 
   // ---------------------------------------------------------------- arcades and galleries
   const ga = abacusHalf(GC.r), ua = abacusHalf(UC.r);

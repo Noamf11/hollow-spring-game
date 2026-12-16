@@ -1,11 +1,13 @@
-// Browser test of things that move in the Great Hall: cloth, hanging lamps, the wind.
+// Browser test of things that move: cloth, hanging lamps, the wind; in the Great Hall, then the Kursaal.
 //   node tests/e2e/motion-a.js [--port 8660] [--q medium] [--shots shots/motion]
 // The run:
 //   1. the kit's moving things are there, and the hall's baked light still loads
 //   2. walk through the arcade curtain: it parts round you (displacement), then falls back
 //   3. a ball thrown at a gallery lamp: the lamp swings, its real light swings with it, it settles
 //   4. far away, the entrance banner sways in its shader (no simulation), from the zone's wind
-//   5. what it costs: JavaScript time per frame for all of this, draw calls and triangles at the
+//   5. the Kursaal: its velvet curtains, chandeliers, fly ropes and sandbags are there; walking
+//      through the house curtain on the stage parts it; a chandelier and the ropes swing (pictures)
+//   6. what it costs: JavaScript time per frame for all of this, draw calls and triangles at the
 //      bookmarks, no new shader programs when things wake, and a clean console
 // Fails (exit code 1) on any broken step and on any console error or warning.
 import { spawn } from 'node:child_process';
@@ -49,10 +51,13 @@ await T(() => {
   t.run = (s, f) => { for (let i = 0; i < Math.round(s * 60); i++) { G.update(1 / 60); t.ms.push(M.lastMs); if (f) f(i); } G.render(); };
 });
 
-// 1. what is there
+// A new game starts in the Kursaal; the first part of this test is the Great Hall's.
+await T(() => __game.go('greatHall'));
+
+// 1. what is there (the hall's own: the Kursaal has moving things too, see 5.)
 const reg = await T(() => {
-  const G = __game.game, M = G.motion;
-  return { cloths: M.cloths.map((c) => c.clothId), hangs: M.hangs.length, lamps: M.hangs.filter((h) => h.lamps.length).length, baked: !!(G.lightmaps && G.lightmaps.active), drafts: G.world.current.wind.drafts.length };
+  const G = __game.game, M = G.motion, hs = M.hangs.filter((h) => h.zone.name === 'greatHall');
+  return { cloths: M.cloths.map((c) => c.clothId), hangs: hs.length, lamps: hs.filter((h) => h.lamps.length).length, baked: !!(G.lightmaps && G.lightmaps.active), drafts: G.world.zones.get('greatHall').wind.drafts.length };
 });
 check(reg.cloths.includes('greatHall.arcadeCurtain') && reg.cloths.includes('greatHall.entranceBanner'), 'the arcade curtain and the entrance banner are there', reg.cloths.join());
 check(reg.hangs === 17 && reg.lamps === 17, '14 gallery lamps and 3 chandeliers hang free', `${reg.hangs} hanging, ${reg.lamps} with lamps`);
@@ -60,6 +65,7 @@ check(reg.drafts >= 10, 'the hall has its drafts', String(reg.drafts));
 check(reg.baked, 'the baked light still loads (nothing still was changed)');
 await T(() => { __game.play(); __game.teleport(0, 0, 19.4, 0, 0); __t.run(1); });
 const programs0 = await T(() => __game.info().programs);
+await T(() => { __t.prog0 = new Set(__game.game.renderer.info.programs.map((p) => p.cacheKey)); });
 
 // 2. walk through the curtain, from the nave into the west aisle (west is yaw PI/2)
 await T(() => { __game.teleport(-6.8, 0, 16.5, Math.PI / 2, 0); __t.run(1.5); });
@@ -151,7 +157,73 @@ const hand = await T(() => {
 });
 check(hand.sim && hand.worst < 0.05, 'near, the banner is simulated, starting where the shader had it', `largest gap ${(hand.worst * 100).toFixed(1)} cm after one step`);
 
-// 5. what it costs
+const programsHall = await T(() => __game.info().programs);
+// 5. the Kursaal (all its lamps on first: switching them on is the lamps' business, not this test's)
+await T(() => { __game.go('kursaal'); __game.game.lamps.set('kursaal', null, true, { instant: true }); __t.run(0.5); for (const m of __game.marks('kursaal')) { __game.mark('kursaal', m); __game.step(1); } });
+const programsK0 = await T(() => __game.info().programs);
+await T(() => { __t.progK = new Set(__game.game.renderer.info.programs.map((p) => p.cacheKey)); });
+const kreg = await T(() => {
+  const G = __game.game, M = G.motion, mine = (x) => x.zone.name === 'kursaal';
+  const cl = M.cloths.filter(mine), hs = M.hangs.filter(mine);
+  return { cloths: cl.map((c) => c.clothId.split('.')[1]), hangs: hs.map((h) => `${h.id.split('.')[1]}:${h.def.kind}${h.lamps.length ? '+lamp' : ''}`), drafts: G.world.zones.get('kursaal').wind.drafts.length };
+});
+check(['boxCurtainsW0', 'boxCurtainsW1', 'boxCurtainsE0', 'boxCurtainsE1', 'boxCurtainsE1Torn', 'houseCurtainW', 'houseCurtainE'].every((c) => kreg.cloths.includes(c)), 'the box curtains (a cloth per row of boxes, one torn) and the house curtains are cloth', kreg.cloths.join(' '));
+check(kreg.hangs.filter((h) => h.endsWith('chandelier+lamp')).length === 3 && kreg.hangs.filter((h) => /rope|sandbag/.test(h)).length === 5, 'three chandeliers hang with their lamps; ropes and sandbags in the fly tower', kreg.hangs.join(' '));
+check(kreg.drafts >= 5, 'the Kursaal has its drafts (doors, smoke vents)', String(kreg.drafts));
+// walk across the stage, just behind the arch, into the gathered west house curtain
+const kw = await T(() => {
+  const G = __game.game, c = G.motion.cloth('kursaal.houseCurtainW'), r = { most: 0 };
+  __game.play(); __game.teleport(-3.2, 0.6, -113.4, Math.PI / 2, 0); __t.run(1);
+  r.sim = c.simulated;
+  __game.key('KeyW', true);
+  __t.run(1.6, () => { r.most = Math.max(r.most, c.sim.displacement()); });
+  __game.key('KeyW', false);
+  r.x = G.player.position.x;
+  return r;
+});
+check(kw.sim && kw.most > 0.2, 'on the stage the house curtain is simulated and parts round you', `moved up to ${kw.most.toFixed(2)} m (you reached x = ${kw.x.toFixed(2)})`);
+// the curtains from the stalls (a swimmer's eye, just above the water), the hall's lamps on
+await T(() => { __game.look([1.5, 0.3, -101.5], [8.5, 6.2, -110.2], 60); __t.run(1); });
+await shot('kursaal-curtains');
+// a foyer chandelier knocked (as by a ball) swings, slowly, its light with it
+const kc = await T(() => {
+  const G = __game.game, M = G.motion, h = M.hanging('kursaal.chandelierW'), a = h.def.anchor, lamp = h.lamps[0].l, rest = lamp.pos.clone();
+  G.lamps.set('kursaal', 'chandeliers', true, { instant: true });
+  h.push(0.7 * h.mass, 0, 0.4 * h.mass);
+  const m = G.world.zones.get('kursaal').marks.stair;      // from the top of the stair, across the foyer
+  __game.look(m.pos, [a[0], a[1] - 2.4, a[2]], 50);
+  const r = { most: 0, light: 0 };
+  __t.run(0.6, () => { r.most = Math.max(r.most, h.offset()); r.light = Math.max(r.light, lamp.pos.distanceTo(rest)); });
+  return r;
+});
+await shot('kursaal-chandelier-swing');
+check(kc.most > 0.05 && kc.light > 0.05, 'a knocked chandelier swings, its light with it', `out ${kc.most.toFixed(3)} m, light moved ${kc.light.toFixed(3)} m`);
+// the fly ropes and sandbags: knocked, from the stage looking up into the tower
+const kr = await T(() => {
+  const M = __game.game.motion, hs = M.hangs.filter((h) => /flyRope|sandbag/.test(h.id));
+  for (const h of hs) h.push(0.8 * h.mass, 0, -0.5 * h.mass);
+  __game.look([11.8, 14 + 1.62, -116.5], [-1.5, 8.5, -121], 65);     // from the upper east fly gallery
+  const r = { most: 0 };
+  __t.run(1.2, () => { for (const h of hs) r.most = Math.max(r.most, h.offset()); });
+  return r;
+});
+await shot('kursaal-fly-ropes');
+check(kr.most > 0.1, 'the fly ropes and sandbags swing', `out up to ${kr.most.toFixed(2)} m`);
+// what the Kursaal's moving things add at its bookmarks (draw calls with and without them)
+const kviews = await T(() => {
+  const out = {}, mo = __game.game.world.zones.get('kursaal').group.getObjectByName('motion');
+  for (const m of __game.marks('kursaal')) {
+    __game.mark('kursaal', m); __game.step(2); const a = __game.info();
+    mo.visible = false; __game.step(1); const b = __game.info(); mo.visible = true;
+    out[m] = [a.calls, a.tris, a.calls - b.calls];
+  }
+  return out;
+});
+console.log('      Kursaal views (calls, triangles, calls for moving things): ' + Object.entries(kviews).map(([k, v]) => `${k} ${v[0]}/${v[1]}/+${v[2]}`).join(', '));
+const kadd = Math.max(...Object.values(kviews).map((v) => v[2]));
+check(kadd <= 30, 'the Kursaal\'s moving things cost few draw calls', `at most ${kadd} more at a bookmark`);
+
+// 6. what it costs
 const cost = await T(() => {
   const ms = __t.ms.filter((x) => x !== undefined).sort((a, b) => a - b);
   return { mean: ms.reduce((s, x) => s + x, 0) / ms.length, p95: ms[Math.floor(ms.length * 0.95)], n: ms.length };
@@ -166,7 +238,8 @@ console.log('      views (calls, triangles): ' + Object.entries(views).map(([k, 
 check(cost.mean < 1.0, 'JavaScript time of the motion update per frame', `mean ${cost.mean.toFixed(3)} ms, 95th percentile ${cost.p95.toFixed(3)} ms over ${cost.n} frames (q=${q})`);
 if (q === 'medium') check(calls <= 300 && tris <= 600000, 'within the medium budget at every bookmark', `at most ${calls} draw calls, ${tris} triangles`);
 const programs1 = await T(() => __game.info().programs);
-check(programs1 === programs0, 'no shader was built when things woke', `${programs0} -> ${programs1} programs`);
+check(programsHall === programs0 && programs1 === programsK0, 'no shader was built when things woke', `great hall ${programs0} -> ${programsHall}, Kursaal ${programsK0} -> ${programs1} programs`);
+if (programs1 !== programsK0) console.log('      new: ' + (await T(() => __game.game.renderer.info.programs.filter((p) => !__t.progK.has(p.cacheKey)).map((p) => p.name + ' ' + p.cacheKey.slice(0, 300)).join('\n      '))));
 for (const l of logs.slice(0, 20)) console.log(l.slice(0, 600));
 check(!logs.length, 'console clean', logs.length + ' errors or warnings');
 

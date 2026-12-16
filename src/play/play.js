@@ -1,7 +1,8 @@
 // Play: the things you can DO in the world (as opposed to walking around in it).
 //
 //   - things you use with E: valves, switches, doors. Some need E held for a moment.
-//   - brass tokens hidden around each zone: walk into one (or press E on it) to collect it
+//   - brass tokens hidden around each zone: walk into one (or press E on it) to collect it;
+//     score pages (the organ's music) are found the same way and counted on their own
 //   - things you can carry (E picks up and puts down) and throw (left mouse button)
 //
 // What you have done is kept in a GameState (src/game/state.js), which is saved, so the hall
@@ -30,9 +31,10 @@ const _q = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0), _q2 = new T
 export class Play {
   constructor(game) {
     this.game = game;
-    // In test mode nothing is loaded or saved, so every test starts from the beginning (unless the
-    // test asks for it with save=1 in the address: then the game saves and loads as in play).
-    this.state = new GameState(game.test && !game.testSave ? null : storage.get('save', null), (kind, key, value) => this._changed(kind, key, value));
+    // In test mode nothing is loaded or saved, so every test starts from the beginning; unless
+    // the test asks for saving (?test=1&save=1, game.keepSave): then it saves and loads like a game.
+    this.saves = !game.test || !!game.keepSave;
+    this.state = new GameState(this.saves ? storage.get('save', null) : null, (kind, key, value) => this._changed(kind, key, value));
     this.things = []; this.tokens = []; this.carryables = [];
     this.bodies = new Bodies();
     // the real physics, when it runs (else null: balls use this.bodies, other things are frozen)
@@ -47,6 +49,7 @@ export class Play {
     this._prompt = undefined;
     this._lastFeet = null; this.playerVel = new THREE.Vector3();
     this.totals = new Map();       // zone -> number of tokens in it
+    this.pageTotals = new Map();   // zone -> number of score pages in it
 
     // Tests and the console reach this as __game.game.play (not __game.play: that name is the
     // debug command that hands the camera to the player).
@@ -83,7 +86,9 @@ export class Play {
 
   // ---- registration (called from the zone's .play.js file) --------------------------------
   // A thing used with E. def: { id, zone, pos, radius, prompt() -> { key, text } | null,
-  //   use(), hold (seconds; 0 = a press is enough), onHold(t 0..1), accepts(carryable), useWith(carryable),
+  //   use(), hold (seconds; 0 = a press is enough; or a function returning the seconds still to
+  //   hold, for a winch that keeps what was wound), onHold(t 0..1), progress(t) -> 0..1 (what the
+  //   ring shows while holding; default t), accepts(carryable), useWith(carryable),
   //   own: [the thing's own solids, from solids()]: they never hide the thing from view }
   thing(def) {
     const t = Object.assign({ radius: 0.3, hold: 0, enabled: () => true }, def);
@@ -92,15 +97,24 @@ export class Play {
     return t;
   }
 
-  // A brass token. def: { id, zone, pos, mesh (the coin), glint (optional sprite) }
+  // A brass token. def: { id, zone, pos, mesh (the coin), glint (optional sprite), set,
+  //   kind ('token', or 'page' for a score page: counted on its own, and found = the flag with its
+  //   id is true, so the journal's notes (src/game/quests/<zone>.js, kind 'score') know it),
+  //   spin (default true; a page lies still and only sways a little) }
+  // set: the name it is counted under (default: its zone). The town's eight tokens lie in four
+  // zones (the square, the baths' roofs, the street, the hotel) but count as one set, 'town';
+  // each still belongs to the zone it lies in (drawn and collected with it).
   token(def) {
-    const t = Object.assign({ type: 'token', radius: 0.12, got: false, phase: this.tokens.length * 1.7 }, def);
-    t.pos = vec(def.pos); t.home = t.pos.clone();
+    const t = Object.assign({ type: 'token', kind: 'token', spin: true, radius: 0.12, got: false, phase: this.tokens.length * 1.7 }, def);
+    t.pos = vec(def.pos); t.home = t.pos.clone(); t.set = def.set || t.zone;
+    if (t.mesh && !t.spin) t.restRot = t.mesh.rotation.clone();
     this.tokens.push(t);
-    this.totals.set(t.zone, (this.totals.get(t.zone) || 0) + 1);
-    if (this.state.hasToken(t.id)) this._hideToken(t);
+    const totals = t.kind === 'page' ? this.pageTotals : this.totals;
+    totals.set(t.set, (totals.get(t.set) || 0) + 1);
+    if (this._has(t)) this._hideToken(t);
     return t;
   }
+  _has(t) { return t.kind === 'page' ? !!this.state.flag(t.id) : this.state.hasToken(t.id); }
 
   // Something you can pick up. def: { id, zone, name ('the beach ball'), mesh (or a slot of a set
   //   drawn together, see kit/loose.js: anything with position and quaternion, and commit()), pos, rot (optional
@@ -187,7 +201,7 @@ export class Play {
       const still = inp && typeof inp.held === 'function' ? inp.held('KeyE') : true;
       if (still && this.focus === h) {
         this.holdT += dt;
-        const k = clamp(this.holdT / h.hold, 0, 1);
+        const k = clamp(this.holdT / this._hold(h), 0, 1);
         if (h.onHold) h.onHold(k);
         if (k >= 1) { this.holding = null; this.holdT = 0; h.use(this); }
       } else { if (h.onHold) h.onHold(-1); this.holding = null; this.holdT = 0; }
@@ -197,8 +211,14 @@ export class Play {
     for (const t of this.tokens) {
       if (t.got) continue;
       const time = g.time + t.phase;
-      t.pos.y = t.home.y + Math.sin(time * 1.7) * 0.025;
-      if (t.mesh) { t.mesh.position.copy(t.pos); t.mesh.rotation.y = time * 1.6; }
+      if (t.spin) {
+        t.pos.y = t.home.y + Math.sin(time * 1.7) * 0.025;
+        if (t.mesh) { t.mesh.position.copy(t.pos); t.mesh.rotation.y = time * 1.6; }
+      } else if (t.mesh && t.restRot) {
+        // a sheet of paper: it stays put, stirring a little in the air (or the water)
+        t.mesh.position.copy(t.pos);
+        t.mesh.rotation.set(t.restRot.x + Math.sin(time * 0.9) * 0.04, t.restRot.y + Math.sin(time * 0.53) * 0.05, t.restRot.z + Math.sin(time * 0.71 + 1) * 0.03);
+      }
       if (t.glint) {
         // a soft glow that flares every few seconds, each token at its own moment
         // drawn a little toward the eye, so the floor a token lies on does not cut the glow in half
@@ -247,7 +267,7 @@ export class Play {
     if (f && f.type === 'thing') {
       if (this.carried && f.accepts && f.accepts(this.carried)) { f.useWith(this.carried, this); return; }
       if (!f.enabled(this)) { if (f.refuse) f.refuse(this); return; }
-      if (f.hold > 0) { if (this.holding !== f) { this.holding = f; this.holdT = 0; } return; }
+      if (this._hold(f) > 0) { if (this.holding !== f) { this.holding = f; this.holdT = 0; } return; }
       f.use(this); return;
     }
     if (f && f.type === 'token') { this.collect(f); return; }
@@ -266,14 +286,17 @@ export class Play {
   collect(t) {
     if (t.got) return;
     t.got = true;
-    const first = this.state.collectToken(t.id);
-    // count by the zone each token was registered in (the same way the total is counted), not by id
-    const g = this.game, n = this.tokens.filter((x) => x.zone === t.zone && this.state.hasToken(x.id)).length, total = this.totals.get(t.zone) || n;
+    const page = t.kind === 'page';
+    const first = page ? this.state.setFlag(t.id, true) : this.state.collectToken(t.id);
+    // count by the set each token was registered in (its zone, unless it names a set), as the total is counted
+    const g = this.game, n = this.tokens.filter((x) => x.set === t.set && x.kind === t.kind && this._has(x)).length;
+    const total = (page ? this.pageTotals : this.totals).get(t.set) || n;
     if (first) {
-      if (g.audio) g.audio.play('token', { pos: t.pos, volume: 0.9 });
+      if (g.audio) g.audio.play(page ? 'page' : 'token', { pos: t.pos, volume: 0.9 });
       const z = g.world.zones.get(t.zone), where = z && z.title ? ` in ${z.title}` : ' here';
-      if (g.ui) g.ui.toast(n >= total ? `Brass token  ${n} / ${total}   All of them${where}!` : `Brass token  ${n} / ${total}`, n >= total ? 4 : 2.4);
-      g.events.emit('token', { id: t.id, count: n, total });
+      const what = page ? 'Score page' : 'Brass token';
+      if (g.ui) g.ui.toast(n >= total ? `${what}  ${n} / ${total}   All of them${where}!` : `${what}  ${n} / ${total}`, n >= total ? 4 : 2.4);
+      g.events.emit(page ? 'page' : 'token', { id: t.id, count: n, total });
     }
     // a little flourish: the coin spins fast, rises and shrinks away
     let a = 0; const y0 = t.pos.y;
@@ -348,7 +371,7 @@ export class Play {
   // ---- saving -------------------------------------------------------------------------------
   // Things are saved where they are, also one in the hands (it then falls from there on loading).
   save() {
-    if ((this.game.test && !this.game.testSave) || this._resetting) return false;
+    if (!this.saves || this._resetting) return false;
     for (const c of this.carryables) this.state.setItemPlace(c.id, c.zone, c.body.pos.toArray(), c.rigid && !c.upright ? c.body.quat.toArray() : null);
     this.saveIn = -1;
     return storage.set('save', this.state.toJSON());
@@ -368,6 +391,8 @@ export class Play {
 
   // ---- inside -------------------------------------------------------------------------------
   _changed() { this.saveIn = 1.0; }          // save a second after the last change
+  // How long a thing wants E held right now (a number, or a function of the play state).
+  _hold(t) { return typeof t.hold === 'function' ? t.hold(this) : t.hold || 0; }
   _remember(c) { this.saveIn = Math.max(this.saveIn, 3); }   // after it has landed
 
   _hideToken(t) { t.got = true; if (t.mesh) t.mesh.visible = false; if (t.glint) t.glint.visible = false; }
@@ -539,9 +564,9 @@ export class Play {
       if (f.type === 'thing') {
         if (this.carried && f.accepts && f.accepts(this.carried)) p = f.promptWith ? f.promptWith(this.carried) : { key: 'E', text: 'Use ' + this.carried.name };
         else p = f.prompt ? f.prompt(this) : null;
-        if (p && f.hold > 0 && p.key === 'E' && !(this.carried && f.accepts && f.accepts(this.carried))) p = { key: 'Hold E', text: p.text };
-        if (this.holding === f) progress = clamp(this.holdT / f.hold, 0, 1);
-      } else if (f.type === 'token') p = { key: 'E', text: 'Take the brass token' };
+        if (p && this._hold(f) > 0 && p.key === 'E' && !(this.carried && f.accepts && f.accepts(this.carried))) p = { key: 'Hold E', text: p.text };
+        if (this.holding === f) { const k = clamp(this.holdT / this._hold(f), 0, 1); progress = f.progress ? clamp(f.progress(k), 0, 1) : k; }
+      } else if (f.type === 'token') p = { key: 'E', text: f.kind === 'page' ? 'Take the score page' : 'Take the brass token' };
       else if (f.type === 'carry') p = { key: 'E', text: 'Pick up ' + f.name };
     } else if (this.carried) p = { key: 'Click', text: 'Throw      E  Put down' };
     const text = p ? (p.key ? `${p.key}  ${p.text}` : p.text) : null;

@@ -34,9 +34,9 @@ export const ZONE_SOUND = {
       swifts: { every: [30, 80], x: 24, y: [11, 17], z: [-26, 26] },          // outside, beyond the side walls
       pigeon: { every: [60, 160], x: [-8, 8], y: [10.5, 12.6], z: [-20, 20] }, // somewhere up in the vault
     },
-    // Sounds that run as long as something in the game says so. `when(flag, water)` reads the
-    // saved progress (game.play.state.flag) and the water (water.fountain(id): is that pool's
-    // fountain running).
+    // Sounds that run as long as something in the game says so. `when(flag, water, game)` reads
+    // the saved progress (game.play.state.flag), the water (water.fountain(id): is that pool's
+    // fountain running) and, for anything else, the game itself.
     loops: [
       { id: 'pour', sound: 'pour', pos: [-3.2, -0.34, -12.98], water: 'greatPool', fadeOut: 3,
         when: (flag) => flag('greatHall.valveOpen') && !flag('greatHall.poolFull') },
@@ -44,6 +44,68 @@ export const ZONE_SOUND = {
         when: (flag, water) => water.fountain('hotBasin') },
     ],
   },
+};
+
+// The Kursaal (docs/kursaal.md, "Sound"). Places from kursaal.layout.js and kursaal.hall.*.js.
+const KURSAAL_ORGAN_PIPE = [0, 4.8, -126.9];        // the pipe front's low middle (the organ stands at z -127.85)
+ZONE_SOUND.kursaal = {
+  // The auditorium and the stage house behind it, one big coupled space: 24 x 26 m of house
+  // rising to the laylight at 17 m, and the fly tower over the stage to 24 m. Plaster, wooden
+  // boxes and stage, the iron of the fly galleries and the fire curtain, flooded stalls. The
+  // 'soft' area is what is left of the seats in the circles and boxes, the drapes, and the old
+  // painted cloths still hanging in the flies: it soaks up the highs more than the lows, so the
+  // echo is long (about 2.4 s) and warm (the lows ring half as long again). Checked by a unit test.
+  acoustics: {
+    bounds: [-14, -2.2, -128, 14, 24, -87],
+    volume: 17500,                     // m³: house about 9 800, stage house 9 800, less the circles and boxes
+    listener: [-6, 0.6, -105],         // swimming down the west side of the stalls
+    faces: { x0: 'plaster', x1: 'plaster', y0: 'water', y1: 'plaster', z0: 'plaster', z1: 'wood' },
+    surfaces: { plaster: 2600, wood: 900, water: 620, iron: 420, glass: 70, open: 12, soft: 2000 },
+    scatter: [{ d: 4, gain: 0.3, side: -1 }, { d: 4, gain: 0.3, side: 1 }, { d: 9, gain: 0.2, side: -1 }],   // box fronts and circle edges
+    preDelay: 0.025,
+  },
+  // Smaller rooms inside the zone, each with its own echo while the listener stands in it
+  // (box: [x0, y0, z0, x1, y1, z1]). Everywhere else hears the auditorium's.
+  rooms: [
+    { id: 'foyer', box: [-12, -1, -86, 12, 11.5, -72],
+      // Marble and plaster, but panelled doors, the cloakroom and bar counters in wood, and wide
+      // openings (the stair to the gallery, the doorways all round): a drier, brighter room
+      // (about 1.6 s, the highs holding up better than in the auditorium).
+      acoustics: { bounds: [-12, 0, -86, 12, 11, -72], volume: 3100, listener: [0, 1.6, -79],
+        faces: { x0: 'plaster', x1: 'plaster', y0: 'marble', y1: 'plaster', z0: 'wood', z1: 'plaster' },
+        surfaces: { marble: 340, stone: 120, plaster: 1050, glass: 60, wood: 800, open: 130, soft: 150 } } },
+    { id: 'vestibule', box: [-7, -1, -72, 7, 7.5, -60],
+      acoustics: { bounds: [-7, 0, -72, 7, 5, -61.75], volume: 720, listener: [0, 1.6, -69],
+        faces: { x0: 'plaster', x1: 'plaster', y0: 'marble', y1: 'plaster', z0: 'wood', z1: 'open' },
+        surfaces: { marble: 84, plaster: 290, stone: 60, wood: 60, open: 45, soft: 10 } } },
+    { id: 'smBox', box: [-13.5, 0.5, -116, -10.5, 3.2, -113.6],
+      // the stage manager's box: a small wooden booth, close and dry
+      acoustics: { bounds: [-13.5, 0.6, -116, -10.5, 3.2, -113.6], volume: 18, listener: [-12, 2.2, -115],
+        faces: { x0: 'wood', x1: 'wood', y0: 'wood', y1: 'plaster', z0: 'wood', z1: 'open' },
+        surfaces: { wood: 36, plaster: 4, glass: 1.5, open: 1.7, soft: 3 } } },
+  ],
+  ambience: {
+    roomTone: 1,
+    // rain finds its way through the laylight and the roof into the flooded stalls
+    drips: { water: 'stalls', leaks: 4, every: [3.5, 8], stray: [10, 24] },
+    // the slow slap of the water against the stage front, across the proscenium opening
+    lapping: { water: 'stalls', every: [4.5, 10], along: [[-6.4, -112.9], [6.4, -112.9]], sound: 'slap' },
+    wind: [[-2.5, 16.8, -100], [3, 16.8, -97.5]],               // broken panes in the laylight
+    vault: { x: [-4.5, 4.5], y: [16.6, 17.2], z: [-102, -96], every: [9, 24] },   // the laylight's iron frame ticking
+    // pigeons live in the laylight and up in the fly tower; now and then one takes off, and they coo
+    pigeon: { every: [45, 120], coo: [14, 38],
+      places: [{ x: [-4.5, 4.5], y: [15.8, 17], z: [-102, -96] }, { x: [-12, 12], y: [18, 23], z: [-127, -115] }] },
+  },
+  loops: [
+    // the radio on the stage manager's desk: always on, heard only close to the box
+    { id: 'radio', sound: 'radio', bus: 'ambience', pos: [-10.85, 1.55, -115.5], wet: 0.3, falloff: { model: 'exponential', rolloff: 1.6 },
+      when: () => true },
+    { id: 'organPipe', sound: 'organPipe', bus: 'ambience', pos: KURSAAL_ORGAN_PIPE, fadeOut: 4,
+      when: (flag) => flag('kursaal.curtainUp') },
+    // the winch motor runs while E is held on it (game.play.holding)
+    { id: 'winch', sound: 'winch', pos: [-8.85, 1.3, -114.3], fadeOut: 0.3,
+      when: (flag, water, game) => !!(game && game.play && game.play.holding && game.play.holding.id === 'kursaal.winch') },
+  ],
 };
 
 // Everything a zone needs, with defaults filled in.

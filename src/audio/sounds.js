@@ -329,6 +329,106 @@ def('bubbles', (v, o, R) => {
   for (let i = 0, n = 1 + Math.floor(R() * 4); i < n; i++) v.bubble(R() * 0.35, between(R, 300, 900), between(R, 0.04, 0.09), between(R, 0.03, 0.06), between(R, 1.4, 2));
 }, { near: 0.4 });
 
+// ---- the Kursaal ------------------------------------------------------------------------------
+// A score page lifted off a wet floor: paper peeling and rustling, and a small soft chime (softer
+// than a token's: a page is a find, not a coin).
+def('page', (v, o, R) => {
+  v.burst({ kind: 'pink', type: 'highpass', f: 1800, f2: 3800, sweep: 0.12, Q: 0.6, attack: 0.03, peak: 0.12, tau: 0.04 });
+  v.burst({ kind: 'white', type: 'bandpass', f: 4200 * vary(R, 0.1), Q: 0.9, at: between(R, 0.12, 0.17), attack: 0.02, peak: 0.07, tau: 0.035 });
+  for (let i = 0; i < 5; i++) v.burst({ type: 'highpass', f: 3000, at: 0.04 + R() * 0.25, attack: 0.0005, peak: between(R, 0.02, 0.05), tau: 0.003 });
+  const f = themeNotes()[0].freq * 2;
+  brassBell(v, 0.2, f, 0.07, R);
+  brassBell(v, 0.32, f * 1.5, 0.05, R);
+}, { near: 0.8 });
+
+// The porcelain fuse: a hard ceramic clink, its brass caps ringing small. Seated in its holder,
+// the spring clips snap round it. Also its knock when it is dropped (volume = how hard).
+def('fuse', (v, o, R) => {
+  const k = clamp(o.volume ?? 1, 0.1, 1);
+  v.burst({ type: 'highpass', f: 3400, attack: 0.0003, peak: 0.12 * k, tau: 0.0014 });
+  v.ring(0, 2350 * vary(R, 0.06), [1, 2.71, 5.18], [1, 0.5, 0.25], [0.035, 0.02, 0.01], 0.07 * k);
+  v.tone({ f: 260, f2: 190, glide: 0.02, attack: 0.001, peak: 0.05 * k, tau: 0.012 });
+  if (k > 0.6) {     // the clips
+    const at = between(R, 0.05, 0.08);
+    v.burst({ type: 'highpass', f: 4200, at, attack: 0.0003, peak: 0.1, tau: 0.002 });
+    v.ring(at, 3900 * vary(R, 0.04), [1, 1.6], [1, 0.5], [0.025, 0.015], 0.03);
+  }
+});
+
+// One tooth of the winch's ratchet: the pawl drops and clicks, the drum's iron answers low.
+def('ratchet', (v, o, R) => {
+  v.burst({ type: 'highpass', f: 2600, attack: 0.0003, peak: 0.13, tau: 0.0016 });
+  v.ring(0, 1240 * vary(R, 0.04), [1, 2.32, 3.96], [1, 0.5, 0.3], [0.03, 0.02, 0.012], 0.05);
+  v.tone({ f: 320 * vary(R, 0.05), attack: 0.001, peak: 0.05, tau: 0.01 });
+});
+
+// The iron fire curtain reaching the top of its run: a deep boom that rolls round the fly tower,
+// the counterweight's chains settling after it.
+def('curtainStop', (v, o, R) => {
+  v.tone({ f: 52, f2: 38, glide: 0.25, attack: 0.004, peak: 0.3, tau: 0.45 });
+  v.burst({ kind: 'brown', type: 'lowpass', f: 280, attack: 0.003, peak: 0.28, tau: 0.12 });
+  v.ring(0.005, 96 * vary(R, 0.03), [1, 2.32, 3.96, 5.71, 7.64], [1, 0.7, 0.45, 0.3, 0.18], [1.4, 0.9, 0.55, 0.32, 0.2], 0.09);
+  v.burst({ f: 1900, Q: 0.8, attack: 0.0006, peak: 0.12, tau: 0.006 });
+  for (let i = 0, at = 0.35; i < 9; i++, at += between(R, 0.07, 0.2)) {
+    v.burst({ type: 'highpass', f: 2800, at, attack: 0.0004, peak: between(R, 0.02, 0.06) * (1 - i / 11), tau: 0.003 });
+    v.ring(at, between(R, 1500, 2600), [1, 2.2], [1, 0.4], [0.04, 0.02], 0.015 * (1 - i / 11));
+  }
+});
+
+// A key of the organ's lowest manual with no wind behind it: wood knocking on felt, the
+// tracker's click, and the key coming back up. Nothing else.
+def('organKey', (v, o, R) => {
+  v.burst({ type: 'lowpass', f: 1400, attack: 0.0006, peak: 0.12, tau: 0.008 });
+  v.tone({ f: 190 * vary(R, 0.05), f2: 150, glide: 0.02, attack: 0.001, peak: 0.07, tau: 0.015 });
+  v.burst({ type: 'highpass', f: 3200, at: 0.004, attack: 0.0003, peak: 0.04, tau: 0.0015 });
+  v.burst({ type: 'lowpass', f: 1100, at: between(R, 0.2, 0.26), attack: 0.0006, peak: 0.05, tau: 0.006 });
+}, { near: 0.9 });
+
+// The one key that sounds: a big open diapason pipe on the theme's first note, two octaves
+// down (D3), with an octave-lower pipe under it. The wind catches the pipe's lip first (a soft
+// breathy "chiff"), the tone swells in and holds, then dies when the key comes back up.
+def('organNote', (v, o, R) => {
+  const t = v.t, f = themeNotes()[0].freq / 4, hold = 2.3;
+  const tone = v.filter('lowpass', 2600, 0.5), g = v.gain(0);
+  tone.connect(g); g.connect(v.out);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 0.12); g.gain.setValueAtTime(1, t + hold); g.gain.setTargetAtTime(0, t + hold, 0.16);
+  const parts = [[1, 0.13], [2, 0.07], [3, 0.045], [4, 0.025], [5, 0.014], [6, 0.008], [0.5, 0.07]];
+  for (const [h, a] of parts) {
+    const osc = v.osc('sine', f * h * (h === 0.5 ? 1 : vary(R, 0.0008)), t, t + hold + 1.4), pg = v.gain(0);
+    // the low pipe speaks a little after the higher partials: big pipes are slow to fill
+    const rise = h === 0.5 ? 0.22 : 0.05 + 0.04 / h;
+    pg.gain.setValueAtTime(0, t); pg.gain.linearRampToValueAtTime(a, t + rise);
+    osc.connect(pg); pg.connect(tone);
+  }
+  v.burst({ kind: 'pink', f: f * 5, Q: 1.4, attack: 0.012, peak: 0.05, tau: 0.05 });     // the chiff
+  const n = v.noise('pink', t, t + hold + 1.4), nb = v.filter('bandpass', f * 3, 1.2), ng = v.gain(0.012);   // wind in the pipe
+  n.connect(nb); nb.connect(ng); ng.connect(tone);
+}, { wet: 1.2 });
+
+// A pigeon cooing up in the dark: a soft, throaty "hoo-HOOO-hoo". o: { pitch } (1 = usual)
+def('coo', (v, o, R) => {
+  const t0 = v.t, p = (o.pitch || 1) * vary(R, 0.06);
+  const notes = [[0, 0.16, 330, 360], [0.24, 0.55, 300, 410], [0.86, 0.2, 360, 320]];
+  for (const [at, dur, fa, fb] of notes) {
+    const t = t0 + at, osc = v.osc('triangle', fa * p, t, t + dur + 0.08);
+    osc.frequency.setValueAtTime(fa * p, t); osc.frequency.linearRampToValueAtTime(fb * p, t + dur * 0.6); osc.frequency.linearRampToValueAtTime(fb * p * 0.92, t + dur);
+    // the throaty roll: the voice flutters about 30 times a second
+    const trem = v.osc('sine', between(R, 24, 34), t, t + dur + 0.08), td = v.gain(0.5), g = v.gain(0), lp = v.filter('lowpass', 900, 0.8);
+    trem.connect(td); td.connect(g.gain);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05, t + 0.04); g.gain.setValueAtTime(0.05, t + dur - 0.05); g.gain.linearRampToValueAtTime(0, t + dur);
+    osc.connect(lp); lp.connect(g); g.connect(v.out);
+  }
+}, { bus: 'ambience', wet: 0.7 });
+
+// The flooded stalls' water slapping slowly against the wooden stage front: a hollow knock of
+// water on boards, and the wash running back.
+def('slap', (v, o, R) => {
+  v.burst({ kind: 'pink', type: 'lowpass', f: 520 * vary(R, 0.2), Q: 0.8, attack: 0.035, peak: 0.1, tau: 0.09 });
+  v.tone({ f: 118 * vary(R, 0.08), f2: 96, glide: 0.06, at: 0.03, attack: 0.004, peak: 0.05, tau: 0.05 });    // the boards, hollow behind
+  v.burst({ kind: 'pink', type: 'bandpass', f: 1400 * vary(R, 0.15), Q: 0.7, at: 0.04, attack: 0.01, peak: 0.025, tau: 0.04 });
+  v.burst({ kind: 'pink', type: 'lowpass', f: 800 * vary(R, 0.2), Q: 0.7, at: between(R, 0.4, 0.6), attack: 0.12, peak: 0.04, tau: 0.15 });  // washing back
+  for (let i = 0, n = 1 + Math.floor(R() * 3); i < n; i++) v.bubble(between(R, 0.08, 0.5), between(R, 350, 700), 0.022, 0.035, 1.7);
+}, { bus: 'ambience' });
 // ---- things that move: cloth and hanging lamps (src/engine/motion.js) ---------------------------
 // A curtain pushed aside: fabric brushing over fabric and over you, a soft rising and falling hiss
 // of low, dull noise (velvet, o.heavy, is lower and softer than canvas), with a faint swish as
@@ -668,6 +768,53 @@ export const LOOPS = {
     p.connect(pbp); pbp.connect(pg);
     const mix = v.gain(0); bg.connect(mix); pg.connect(mix); mix.connect(v.out);
     mix.gain.setValueAtTime(0, t); mix.gain.linearRampToValueAtTime(0.06, t + 2);
+    return { level: mix.gain };
+  },
+  // The stage manager's radio, left on since the night of the flood: a faint hiss with a flutter in it,
+  // and now and then the ghost of a far station's whistle drifting through.
+  radio(v) {
+    const t = v.t;
+    const h = v.noise('white', t), hb = v.filter('bandpass', 2600, 0.7), hg = v.gain(0.6);
+    const m = v.noise('brown', t), ml = v.filter('lowpass', 9, 0.7), mg = v.gain(2.5);     // the flutter
+    m.connect(ml); ml.connect(mg); mg.connect(hg.gain);
+    h.connect(hb); hb.connect(hg);
+    const c = v.noise('white', t), cb = v.filter('highpass', 5000, 0.7), cg = v.gain(0.15);   // crackle riding on the flutter
+    c.connect(cb); cb.connect(cg); mg.connect(cg.gain);
+    const w = v.osc('sine', 3150, t), wl = v.osc('sine', 0.07, t), wd = v.gain(260), wg = v.gain(0.02);
+    wl.connect(wd); wd.connect(w.frequency); w.connect(wg);
+    const mix = v.gain(0), tone = v.filter('lowpass', 5200, 0.6);
+    hg.connect(tone); cg.connect(tone); wg.connect(tone); tone.connect(mix); mix.connect(v.out);
+    mix.gain.setValueAtTime(0, t); mix.gain.linearRampToValueAtTime(0.035, t + 1.5);
+    return { level: mix.gain };
+  },
+  // The organ's one low pipe (D2) sounding on its own, the way a pipe whose valve no longer shuts
+  // does: wind leaks through and it breathes, swelling and sinking as the old bellows sag and fill.
+  organPipe(v) {
+    const t = v.t, f = themeNotes()[0].freq / 8;
+    const tone = v.filter('lowpass', 700, 0.5), breath = v.gain(0.6), out = v.gain(0);
+    for (const [h, a] of [[1, 0.5], [2, 0.3], [3, 0.16], [4, 0.08], [5, 0.04]]) { const o = v.osc('sine', f * h, t), g = v.gain(a); o.connect(g); g.connect(tone); }
+    const n = v.noise('pink', t), nb = v.filter('bandpass', f * 4, 2), ng = v.gain(0.25);
+    n.connect(nb); nb.connect(ng); ng.connect(tone);
+    // two slow swells that drift against each other: the breathing never quite repeats
+    for (const [rate, depth] of [[0.085, 0.3], [0.031, 0.15]]) { const l = v.osc('sine', rate, t), d = v.gain(depth); l.connect(d); d.connect(breath.gain); }
+    tone.connect(breath); breath.connect(out); out.connect(v.out);
+    out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(0.09, t + 5);
+    return { level: out.gain };
+  },
+  // The curtain winch's motor while it runs: a deep electric hum, the gears whining above it and
+  // the rope creaking onto the drum.
+  winch(v) {
+    const t = v.t;
+    const hum = v.osc('hum', 50, t), hl = v.filter('lowpass', 1200, 0.7), hg = v.gain(0.12);
+    hum.connect(hl); hl.connect(hg);
+    const saw = v.osc('sawtooth', 96, t), sb = v.filter('bandpass', 760, 3), sg = v.gain(0.05);
+    saw.connect(sb); sb.connect(sg);
+    const whine = v.osc('sine', 430, t), wl = v.osc('sine', 3.3, t), wd = v.gain(9), wg = v.gain(0.02);
+    wl.connect(wd); wd.connect(whine.frequency); whine.connect(wg);
+    const r = v.noise('brown', t), rl = v.filter('lowpass', 260, 0.7), rg = v.gain(0.25);
+    r.connect(rl); rl.connect(rg);
+    const mix = v.gain(0); for (const g of [hg, sg, wg, rg]) g.connect(mix); mix.connect(v.out);
+    mix.gain.setValueAtTime(0, t); mix.gain.linearRampToValueAtTime(0.5, t + 0.25);
     return { level: mix.gain };
   },
   // A faint mains hum, given to the lit lamps nearest the player.

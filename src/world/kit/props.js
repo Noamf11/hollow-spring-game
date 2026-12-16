@@ -108,6 +108,39 @@ export function closedDoor(b, axis, at, c, w, h, y, { mat = 'wood', arch = true 
   if (arch) { const g = new THREE.CircleGeometry(w / 2, 20, 0, Math.PI); const p = P(c, y + h, 0); b.shape(g, mat, { pos: p, rot: [0, axis === 'x' ? 0 : -Math.PI / 2, 0] }); b.shape(g, mat, { pos: p, rot: [0, axis === 'x' ? Math.PI : Math.PI / 2, 0] }); const a = P(c - w / 2, y + h, -0.05), e = P(c + w / 2, y + h + w / 2, 0.05); b.solid(a[0], a[1], a[2], e[0], e[1], e[2]); }
 }
 
+// A pair of door leaves standing open: hinged at the jambs on one face of the wall (`depth` from
+// the wall's centre line, toward `swing` = +1 / -1 along the wall's normal) and turned `angle`
+// radians out of the opening, so the way through is clear. Panelled like closedDoor; an arched
+// door keeps its fixed tympanum. The leaves are solid (you can walk into them, not through them).
+export function openDoor(b, axis, at, c, w, h, y, { mat = 'wood', swing = 1, depth = 0, angle = 1.48, t = 0.07, arch = true, knob = 'brass' } = {}) {
+  const P = (s, d) => (axis === 'x' ? [s, at + d] : [at + d, s]);
+  const lw = w / 2 - 0.02;
+  for (const side of [-1, 1]) {
+    // hinge at the jamb; closed, the leaf would point toward the middle of the opening
+    const hs = c + side * (w / 2 - 0.01), hd = depth + swing * (t / 2 + 0.005);
+    const ds = -side * Math.cos(angle), dd = swing * Math.sin(angle);
+    const [dx, dz] = axis === 'x' ? [ds, dd] : [dd, ds];
+    const rot = Math.atan2(-dz, dx);
+    const at2 = (k, off = 0) => { const [x, z] = P(hs + ds * k, hd + dd * k); const nx = axis === 'x' ? -dz : -dz, nz = dx; return [x + nx * off * side, z + nz * off * side]; };
+    const [cx, cz] = at2(lw / 2);
+    b.obox(cx, y + h / 2, cz, lw, h, t, rot, mat, { bevel: 0.008 });
+    // raised panels on both faces, and a brass handle near the meeting edge
+    for (const [yy, hh] of [[0.25, h * 0.38], [h * 0.38 + 0.4, h * 0.38]]) {
+      const [px, pz] = at2(lw / 2);
+      b.obox(px, y + yy + hh / 2, pz, lw - 0.24, hh, t + 0.03, rot, mat, { collide: false, bevel: 0.01 });
+    }
+    const [kx, kz] = at2(lw - 0.1);
+    b.obox(kx, y + 1.15, kz, 0.05, 0.3, t + 0.12, rot, knob, { collide: false, bevel: 0.01 });
+  }
+  if (arch) {
+    const g = new THREE.CircleGeometry(w / 2, 20, 0, Math.PI), [px, pz] = P(c, 0);
+    b.shape(g, mat, { pos: [px, y + h, pz], rot: [0, axis === 'x' ? 0 : -Math.PI / 2, 0] });
+    b.shape(g, mat, { pos: [px, y + h, pz], rot: [0, axis === 'x' ? Math.PI : Math.PI / 2, 0] });
+    const a = P(c - w / 2, -0.05), e = P(c + w / 2, 0.05);
+    b.solid(Math.min(a[0], e[0]), y + h, Math.min(a[1], e[1]), Math.max(a[0], e[0]), y + h + w / 2, Math.max(a[1], e[1]));
+  }
+}
+
 // A dead palm frond lying where it fell: a stem with narrow leaflets on both sides, swept
 // forward like a feather, the tip curling off the floor. Decoration only (not solid).
 export function fallenFrond(b, x, z, y, rot, { len = 1.7, seed = 1, w = 0.3 } = {}) {

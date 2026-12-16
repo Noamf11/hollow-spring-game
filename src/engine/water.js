@@ -15,7 +15,8 @@
 //   water.getLevel(id)           current level, or null for an unknown id
 //   water.bodies                 the bodies (see water/bodies.js for their fields)
 //   water.setFountain(id, on)    switch the fountain spilling into a pool on or off
-//   Optional fields in b.water({...}): slope, murk, leaves, fountain, current (see water/bodies.js).
+//   Optional fields in b.water({...}): slope, murk, leaves, fountain, current (see water/bodies.js),
+//   round (the surface is drawn as the ellipse inside the rectangle: a round basin).
 //   water.queryInto(x, y, z, out)  like query(), but fills `out` (with out.current = [0, 0]) instead
 //                                  of making a new object; null outside the water (the physics)
 //   water.wavesAt(id, x, z)      [height, slope x, slope z] of the ripples on pool `id` at (x, z),
@@ -136,7 +137,10 @@ export class Water {
       const w = body.x1 - body.x0, l = body.z1 - body.z0;
       const mat = surfaceMaterial(this.shared);
       mat.uniforms.uRect.value.set(body.x0, body.z0, body.x1, body.z1);
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, l).rotateX(-Math.PI / 2), mat);
+      // round: true draws the surface as the ellipse inside the rectangle (a round basin: the
+      // rectangle's corners would stick out past its rim)
+      const geo = def.round ? new THREE.CircleGeometry(0.5, 48).scale(w, l, 1) : new THREE.PlaneGeometry(w, l);
+      const mesh = new THREE.Mesh(geo.rotateX(-Math.PI / 2), mat);
       mesh.position.set((body.x0 + body.x1) / 2, body.level, (body.z0 + body.z1) / 2);
       mesh.name = 'water:' + body.id;
       mesh.layers.set(1);                     // post.js draws layer 1 after copying the picture behind it

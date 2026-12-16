@@ -56,9 +56,9 @@ export class Motion {
       // where its lamps' lights hang at rest (they swing about the anchor with it)
       h.lamps = d.lamps.map((l) => ({ l, rest: l.pos.clone() }));
       h.hit = d.hit; h._turn = [0, 0, 0, 1]; h._dir = 0; h._creakAt = -10;
-      if (d.rope) this._makeRope(h, d);
       this.hangs.push(h);
     }
+    this._makeRopes(zone, this.hangs.filter((h) => h.zone === zone && h.def.rope));
   }
 
   cloth(id) { return this.cloths.find((c) => c.clothId === id) || null; }
@@ -289,23 +289,36 @@ export class Motion {
     hg._dir = dir;
   }
 
-  // A rope is drawn as a thin tube through its weights (rebuilt only while it moves).
-  _makeRope(hg, d) {
-    const n = hg.n, sides = 6, geo = new THREE.BufferGeometry();
-    const pos = new Float32Array(n * sides * 3), nor = new Float32Array(n * sides * 3), idx = [];
-    for (let i = 0; i < n - 1; i++) for (let s = 0; s < sides; s++) {
-      const a = i * sides + s, b = i * sides + ((s + 1) % sides), c = a + sides, e = b + sides;
-      idx.push(a, c, b, b, c, e);
+  // Ropes are drawn as thin tubes through their weights (rebuilt only while they move): all of a
+  // zone's ropes of one material in ONE mesh, so a fly tower full of lines costs one draw call.
+  _makeRopes(zone, list) {
+    const sides = 6, byMat = new Map();
+    for (const h of list) { const k = h.def.rope.material; if (!byMat.has(k)) byMat.set(k, []); byMat.get(k).push(h); }
+    for (const [mat, hs] of byMat) {
+      const nv = hs.reduce((s, h) => s + h.n * sides, 0), idx = [], geo = new THREE.BufferGeometry();
+      let v0 = 0;
+      for (const h of hs) {
+        for (let i = 0; i < h.n - 1; i++) for (let s = 0; s < sides; s++) {
+          const a = v0 + i * sides + s, b = v0 + i * sides + ((s + 1) % sides), c = a + sides, e = b + sides;
+          idx.push(a, c, b, b, c, e);
+        }
+        h.rope = { v0, sides, r: h.def.rope.radius, rest: h.def.meshes.map((m) => ({ m, p: m.position.clone(), q: m.quaternion.clone() })) };
+        v0 += h.n * sides;
+      }
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nv * 3), 3).setUsage(THREE.DynamicDrawUsage));
+      geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nv * 3), 3).setUsage(THREE.DynamicDrawUsage));
+      geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(nv * 2), 2));
+      geo.setIndex(idx);
+      // a rope can only ever be within its length of its anchor: those spheres together are the
+      // bounds, so ropes out of view cost no draw call
+      const box = new THREE.Box3();
+      for (const h of hs) box.union(new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(...h.def.anchor), new THREE.Vector3(1, 1, 1).multiplyScalar(2 * h.length + 1)));
+      geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+      const mesh = new THREE.Mesh(geo, this.game.mats[mat]);
+      mesh.name = `${zone.name}:${mat}`; mesh.castShadow = false;
+      zone.group.getObjectByName('motion').add(mesh);
+      for (const h of hs) { h.rope.mesh = mesh; this._shapeRope(h); }
     }
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
-    geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3).setUsage(THREE.DynamicDrawUsage));
-    geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * sides * 2), 2));
-    geo.setIndex(idx);
-    const mesh = new THREE.Mesh(geo, this.game.mats[d.rope.material]);
-    mesh.name = `${hg.zone.name}:${d.rope.material}`; mesh.frustumCulled = false; mesh.castShadow = false;
-    hg.zone.group.getObjectByName('motion').add(mesh);
-    hg.rope = { mesh, sides, r: d.rope.radius, rest: d.meshes.map((m) => ({ m, p: m.position.clone(), q: m.quaternion.clone() })) };
-    this._shapeRope(hg);
   }
   _shapeRope(hg) {
     const R = hg.rope, n = hg.n, p = hg.pos, P = R.mesh.geometry.attributes.position.array, N = R.mesh.geometry.attributes.normal.array;
@@ -316,7 +329,7 @@ export class Motion {
       let ux = -tz, uz = tx, uy = 0; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
       const vx = ty * uz - tz * uy, vy = tz * ux - tx * uz, vz = tx * uy - ty * ux;
       for (let s = 0; s < R.sides; s++) {
-        const a = (s / R.sides) * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a), o = (i * R.sides + s) * 3;
+        const a = (s / R.sides) * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a), o = (R.v0 + i * R.sides + s) * 3;
         const nx = ux * c + vx * sn, ny = uy * c + vy * sn, nz = uz * c + vz * sn;
         N[o] = nx; N[o + 1] = ny; N[o + 2] = nz;
         P[o] = p[i * 3] + nx * R.r; P[o + 1] = p[i * 3 + 1] + ny * R.r; P[o + 2] = p[i * 3 + 2] + nz * R.r;
@@ -333,28 +346,19 @@ export class Motion {
     }
   }
 
-  // Every cloth material's shader is built while loading, not when a cloth first comes into view.
+  // Every moving thing's shader is built while loading, not when it first comes into view (a cloth,
+  // a chandelier's crystal drawn on its own instead of instanced, a rope): each zone's group of
+  // moving things is compiled as it is.
   _precompile() {
     const g = this.game;
     if (this._compiled || !g.renderer || !g.camera || !g.scene) return;
     this._compiled = true;
-    const seen = new Set(), tmp = new THREE.Scene();
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
-    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]), 3));
-    geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(6), 2));
-    geo.setAttribute('hsRest', new THREE.BufferAttribute(new Float32Array(12), 4));
-    geo.setAttribute('hsRestN', new THREE.BufferAttribute(new Float32Array(9), 3));
-    for (const c of this.cloths) {
-      const key = c.material.customProgramCacheKey() + c.material.type + (c.material.map ? 'm' : '');
-      if (seen.has(key)) continue; seen.add(key);
-      const m = new THREE.Mesh(geo, c.material); m.castShadow = c.castShadow; tmp.add(m);
-    }
-    for (const h of this.hangs) if (h.rope && !seen.has(h.rope.mesh.material.uuid)) { seen.add(h.rope.mesh.material.uuid); tmp.add(new THREE.Mesh(geo, h.rope.mesh.material)); }
-    if (!tmp.children.length) return;
+    const groups = new Set();
+    for (const x of [...this.cloths, ...this.hangs]) { const m = x.zone.group.getObjectByName('motion'); if (m) groups.add(m); }
+    if (!groups.size) return;
     const r = g.renderer, prev = r.getRenderTarget(), post = g.post;
     const rt = post && post._rt ? post._rt(4, 4, { depth: true }) : null;
-    try { if (rt) r.setRenderTarget(rt); r.compile(tmp, g.camera, g.scene); } catch (e) { /* only a speed-up */ }
+    try { if (rt) r.setRenderTarget(rt); for (const m of groups) r.compile(m, g.camera, g.scene); } catch (e) { /* only a speed-up */ }
     r.setRenderTarget(prev);
     if (rt) rt.dispose();
   }

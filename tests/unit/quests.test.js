@@ -5,6 +5,7 @@ import { GameState } from '../../src/game/state.js';
 import { Quests, check, hintLevel, progressOf } from '../../src/game/quests.js';
 import * as greatHall from '../../src/game/quests/greatHall.js';
 import * as kursaal from '../../src/game/quests/kursaal.js';
+import { KURSAAL } from '../../src/game/kursaal.js';
 
 // A quest book over a fresh state, with 8 tokens per zone and a hand-moved clock.
 function book(data = null, defs = greatHall) {
@@ -179,16 +180,17 @@ test('the kursaal quests wait until the player has been there, then use the brie
   assert.ok(events.some((e) => e.type === 'start' && e.quest === 'kursaal.curtain' && /New in the journal/.test(e.line)));
   assert.equal(q.current('kursaal').id, 'kursaal.curtain', 'in the Kursaal, its own quest comes first');
   const order = [];
-  for (const f of ['kursaal.fuse', 'kursaal.workLights', 'kursaal.winch', 'kursaal.fireCurtain', 'kursaal.organKey']) {
+  const F = KURSAAL.flags;
+  for (const f of [F.fuseFitted, F.lightsOn, F.winchWound, F.curtainUp, F.organPlayed]) {
     order.push(q.view('kursaal.curtain').current.id);
     state.setFlag(f); q.update();
   }
   assert.deepEqual(order, ['fuse', 'workLights', 'winch', 'curtain', 'organ']);
   assert.equal(q.view('kursaal.curtain').state, 'done');
-  state.setFlag('kursaal.scorePage1'); q.update();
+  state.setFlag(KURSAAL.pages[0]); q.update();
   assert.deepEqual(q.view('kursaal.score').current.progress, { n: 1, total: 2 });
   assert.equal(q.found('score').length, 1);
-  state.setFlag('kursaal.scorePage2'); q.update();
+  state.setFlag(KURSAAL.pages[1]); q.update();
   assert.equal(q.view('kursaal.score').state, 'done');
 });
 

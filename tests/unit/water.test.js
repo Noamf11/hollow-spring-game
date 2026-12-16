@@ -143,3 +143,20 @@ test('murk turns the water green smoothly', () => {
   // through 1 m of half murky water (light goes down and back up, about 2 m) the floor still shows
   assert.ok(Math.exp(-(half.a[1] + 0.55 * 0.3) * 2) > 0.2);
 });
+
+// The flooded stalls of the Kursaal: one sheet of water over a raked floor that levels out at
+// both ends, with the orchestra pit 2 m deeper than the floor around it.
+test('query: a raked floor slopes only between from and to, and a pit is deeper', () => {
+  const STALLS = { id: 'stalls', x0: -12, z0: -113, x1: 12, z1: -87, floorY: -2.2, level: -0.25, caustics: 0.6,
+    slope: { axis: 'z', y0: -2.2, y1: -0.4, from: -109, to: -87.6 }, pits: [{ x0: -7, z0: -113, x1: 7, z1: -109, floorY: -4.2 }] };
+  const b = makeBody(STALLS);
+  assert.ok(near(floorAt(b, 0, -87.2), -0.4));                      // behind the last row: level
+  assert.ok(Math.abs(floorAt(b, 3, -98.3) - -1.3) < 1e-9);          // half way down the rake
+  assert.ok(near(floorAt(b, 10, -111), -2.2));                      // beside the pit: the front of the stalls
+  assert.equal(floorAt(b, 0, -111), -4.2);                          // in the pit
+  const q = queryBodies([b], 0, -3, -112);
+  assert.equal(q.floorY, -4.2); assert.ok(Math.abs(q.depth - 2.75) < 1e-9);
+  // an old definition without from / to still slopes over the whole pool
+  const old = makeBody(POOL);
+  assert.equal(floorAt(old, 0, -13), -2.4); assert.equal(floorAt(old, 0, 13), -1.2);
+});

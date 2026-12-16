@@ -104,7 +104,8 @@ const ev = (fn, a) => page.evaluate(fn, a);
 const shot = async (name) => { if (!shotDir) return; fs.mkdirSync(shotDir, { recursive: true }); const u = await ev(() => window.__game.shot()); fs.writeFileSync(path.join(shotDir, `move-${name}.png`), Buffer.from(u.split(',')[1], 'base64')); };
 
 try {
-  await ev(() => window.__game.play());
+  // A new game starts in the Kursaal: this course is in the great hall, so go there first.
+  await ev(() => { window.__game.go('greatHall'); window.__game.play(); });
 
   // 1. walk 20 m north from the start (it is a straight line: over the coping and down the
   //    steps into the pool, which is dry or wet depending on the water system)

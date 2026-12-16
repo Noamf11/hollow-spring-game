@@ -1,13 +1,12 @@
 // The town square and street's people and echoes (the format: src/game/dialogue/index.js; the
 // story: docs/story.md). Pure data.
 //
-// The town is not built yet (P2). Every position here is TO PLACE: metres from the town zone's
-// origin, taken as the middle of the square at the foot of the bandstand (the same origin as the
-// places in src/game/quests/town.js). The town builder moves each one onto its landmark:
-//   Lucienne   at the door of Pianos Bressolier, west side of the square, facing the square
+// Positions are world coordinates (metres), placed by the town's builder (docs/town.md "Who you
+// meet here"; src/world/zones/town.layout.js):
+//   Lucienne   at the door of Pianos Bressolier, in the colonnade (west side), facing the square
 //   Théo       leaning in the door of Pâtisserie Lamourette, east side of the square
-//   Inès       on the bandstand's floor (1.2 m up), with her violin
-//   Odette     in front of the Garage du Parc, down the street to the west, by the old petrol pump
+//   Inès       on the bandstand's floor (y 0.3), by her music stand, facing the steps
+//   Odette     in front of the Garage du Parc on Rue du Parc, by the old petrol pump
 //   echo 'town.echo.dusk'   round the bandstand;  echo 'town.echo.hatch'   at the buvette's counter
 //
 // Missions here: town.pages (Lucienne; pages from Théo, Inès and her back room), town.buvette (Odette).
@@ -19,7 +18,7 @@ const untilFinale = { not: { done: 'underworks.engine' } };   // then they are a
 
 export const npcs = [
   {
-    id: LU, name: 'Lucienne', kind: 'townsfolk', zone: Z, pos: [-14, 0, -4], yaw: -Math.PI / 2, pose: 'stand',
+    id: LU, name: 'Lucienne', kind: 'townsfolk', zone: Z, pos: [-34.4, -0.9, -41.8], yaw: -Math.PI / 2, pose: 'stand',
     look: LOOKS.lucienne,
     show: { all: [{ done: 'town.square' }, untilFinale] },
     talk: [
@@ -31,7 +30,7 @@ export const npcs = [
     ],
   },
   {
-    id: TH, name: 'Théo', kind: 'townsfolk', zone: Z, pos: [14, 0, 3], yaw: Math.PI / 2, pose: 'lean',
+    id: TH, name: 'Théo', kind: 'townsfolk', zone: Z, pos: [33.6, -0.9, -38.5], yaw: Math.PI / 2, pose: 'lean',
     look: LOOKS.theo,
     show: untilFinale,
     talk: [
@@ -42,7 +41,7 @@ export const npcs = [
     ],
   },
   {
-    id: IN, name: 'Inès', kind: 'townsfolk', zone: Z, pos: [0.6, 1.2, 0.4], yaw: Math.PI, pose: 'stand',
+    id: IN, name: 'Inès', kind: 'townsfolk', zone: Z, pos: [0.6, 0.3, -40.6], yaw: Math.PI, pose: 'stand',
     look: LOOKS.ines,
     show: untilFinale,
     talk: [
@@ -53,7 +52,7 @@ export const npcs = [
     ],
   },
   {
-    id: OD, name: 'Odette', kind: 'townsfolk', zone: Z, pos: [-30, 0, 10], yaw: 0, pose: 'work',
+    id: OD, name: 'Odette', kind: 'townsfolk', zone: Z, pos: [-46.5, -0.9, -35.0], yaw: 0, pose: 'work',
     look: LOOKS.odette,
     show: { not: { done: 'town.buvette' } },          // then she follows you down (underworks.js)
     talk: [
@@ -200,11 +199,11 @@ export const echoes = [
   {
     // after the Kursaal's two pages: 1912 townsfolk pause on the square as the Sigh drifts out
     id: 'town.echo.dusk', zone: Z, title: 'Dusk on the square, 1912',
-    at: [0, 0, 0], radius: 10, when: { done: 'kursaal.score' },
+    at: [0, -0.9, -41], radius: 10, when: { done: 'kursaal.score' },
     figures: [
-      figure('mother', [4.0, 0, 3.0], 0.4, 'stand', { name: 'A mother' }),
-      figure('boy', [4.6, 0, 3.4], 0.4, 'stand', { name: 'Her son' }),
-      figure('waiter', [-5.0, 0, 4.0], 0, 'stand', { name: 'A waiter' }),
+      figure('mother', [4.0, -0.9, -38.0], 0.4, 'stand', { name: 'A mother' }),
+      figure('boy', [4.6, -0.9, -37.6], 0.4, 'stand', { name: 'Her son' }),
+      figure('waiter', [-5.0, -0.9, -37.0], 0, 'stand', { name: 'A waiter' }),
     ],
     lines: [
       { who: 'boy', text: 'Maman, why does the organ play every evening?', t: 0 },
@@ -217,10 +216,10 @@ export const echoes = [
   {
     // the buvette's tap runs: Adèle and the foreman seal the hatch, and leave the grating loose
     id: 'town.echo.hatch', zone: Z, title: 'The sealed hatch, 1912',
-    at: [9, 0, -12.6], radius: 4.5, when: 'town.buvetteTap',
+    at: [13, -0.6, -46.6], radius: 4.5, when: 'town.buvetteTap',
     figures: [
-      figure('adele', [8.2, 0, -13.4], -Math.PI / 2, 'work'),
-      figure('foreman', [10.0, 0, -13.0], Math.PI / 2, 'stand'),
+      figure('adele', [12.2, -0.6, -47.4], -Math.PI / 2, 'work'),
+      figure('foreman', [14.0, -0.6, -47.0], Math.PI / 2, 'stand'),
     ],
     lines: [
       { who: 'foreman', text: 'That’s the last bolt, Mademoiselle. The founder wants every plan in his safe.', t: 0 },

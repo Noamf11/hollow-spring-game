@@ -161,6 +161,8 @@ export class Post {
     this.mOverlay = mat(`uniform sampler2D tMap; uniform float uMix; void main() { gl_FragColor = vec4(texture2D(tMap, vUv).rgb, uMix); }`,
       { tMap: { value: null }, uMix: { value: 0 } }, { transparent: true, blending: THREE.NormalBlending });
 
+    // A 4 x 4 box blur (16 taps between texels: weights 1, 2, 2, 2, 1 over five texels, which is
+    // one of each place in a 4-wide pattern). The light shafts rely on that (see mVol).
     this.mBlur = mat(/* glsl */ `uniform sampler2D tMap; uniform vec2 uPx;
       void main() { vec4 s = vec4(0.0);
         for (int y = -1; y <= 2; y++) for (int x = -1; x <= 2; x++) s += texture2D(tMap, vUv + (vec2(float(x), float(y)) - 0.5) * uPx);
@@ -179,12 +181,21 @@ export class Post {
         return vec3(1.0);
         #endif
       }
+      // Where along its step each pixel looks. A few steps over tens of metres are far apart, and
+      // the sun often comes in as thin blades (through gaps in boards, broken panes): with a random
+      // start per pixel, one pixel in ten hits a blade and glows while its neighbours miss it, and
+      // the blur turns those lone hits into bright blots and checks hanging in the air. Instead the
+      // 16 pixels of every 4 x 4 block start at the 16 sixteenths of a step (a Bayer pattern), and
+      // the blur after this pass weighs exactly one of each: every blurred pixel has looked at the
+      // air sixteen times as finely as its own steps, so a blade reads as a soft, even beam.
+      const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
       void main() {
         float d = texture2D(tDepth, vUv).x;
         vec3 wp = (uCamWorld * vec4(viewPos(vUv, d), 1.0)).xyz;
         vec3 ray = wp - uCamPos; float len = min(length(ray), uMaxDist); vec3 dir = normalize(ray);
         float stepLen = len / float(VOL_STEPS);
-        float dither = ign(gl_FragCoord.xy + uFrame * 5.6);
+        int cell = int(mod(gl_FragCoord.x, 4.0)) + 4 * int(mod(gl_FragCoord.y, 4.0));
+        float dither = fract((BAYER[cell] + 0.5) / 16.0 + uFrame * 0.618034);
         float cosT = dot(dir, uSunDir), g = uG;
         float phase = (1.0 - g * g) / (12.566 * pow(1.0 + g * g - 2.0 * g * cosT, 1.5)) + 0.03;
         vec3 sun = vec3(0.0); float spot = 0.0;

@@ -334,3 +334,50 @@ test('the music loops with a cross-fade, and layers switch the bells and drone',
   m.setLayer(3, 401); assert.ok(m.drone);
   m.setLayer(1, 402); assert.equal(m.drone, null);
 });
+
+// ---- the Kursaal: rooms inside a zone, and loops that follow the game -------------------------
+function kursaalGame() {
+  const stalls = { id: 'stalls', x0: -12, z0: -113, x1: 12, z1: -87.02, level: -0.25, floorY: -2.2 };
+  const game = fakeGame({ world: { current: { name: 'kursaal', waters: [stalls] } } });
+  game.camera.position = { x: 0, y: 1.62, z: -79 };       // in the foyer
+  game.play.holding = null;
+  return game;
+}
+
+test('the Kursaal: each room its own echo, worked out once and swapped as the listener walks', async () => {
+  const game = kursaalGame(), { a, ctx, eng } = startAudio(game);
+  assert.equal(a.room && a.room.id, 'foyer');
+  assert.equal(eng.acoustics.volume, 3100, 'the foyer\'s echo');
+  await new Promise((r) => setTimeout(r, 250));            // the other rooms are worked out in the quiet moments after
+  const foyerBuf = eng.rooms[eng.roomIndex].conv.buffer;
+  game.camera.position = { x: -7.75, y: 0.2, z: -100 };   // swimming in the stalls
+  ctx.advance(1); a.update(0.1);
+  assert.equal(a.room, null);
+  assert.equal(eng.acoustics.volume, 17500, 'the auditorium\'s echo');
+  assert.ok(Math.abs(eng.acoustics.rtMid - 2.4) < 0.25);
+  game.camera.position = { x: -12, y: 2.2, z: -115 };     // in the stage manager's box
+  ctx.advance(1.5); a.update(0.1);
+  assert.equal(a.room.id, 'smBox');
+  game.camera.position = { x: 0, y: 1.62, z: -79 };
+  ctx.advance(2); a.update(0.1);
+  assert.equal(eng.rooms[eng.roomIndex].conv.buffer, foyerBuf, 'back in the foyer: the same echo, not worked out again');
+  // only one echo is fed at a time
+  assert.equal(eng.rooms.filter((r) => r.fed).length, 1);
+});
+
+test('the Kursaal: the radio always hisses, the organ pipe breathes once the curtain is up, the winch motor runs while held', () => {
+  const game = kursaalGame(), { a, ctx } = startAudio(game);
+  ctx.advance(0.5); a.update(0.1);
+  assert.ok(a.loops.has('radio') && !a.loops.has('organPipe') && !a.loops.has('winch'));
+  const radio = a.loops.get('radio').v;
+  assert.equal(radio.panner.distanceModel, 'exponential', 'heard only close to the box');
+  game.flags['kursaal.curtainUp'] = true; ctx.advance(1); a.update(0.1);
+  assert.ok(a.loops.has('organPipe'));
+  game.play.holding = { id: 'kursaal.winch' }; ctx.advance(1.5); a.update(0.1);
+  const winch = a.loops.get('winch');
+  assert.ok(winch);
+  game.play.holding = null; ctx.advance(2); a.update(0.1);
+  assert.ok(!a.loops.has('winch') && winch.v.stopping, 'let go: the motor runs down');
+  ctx.advance(5);
+  assert.ok(winch.v.released);
+});

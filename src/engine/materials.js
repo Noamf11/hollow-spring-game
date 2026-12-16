@@ -1,5 +1,5 @@
 // Materials: how each surface reacts to light. All of them are standard physically based
-// materials from three.js, plus three small additions of our own that are spliced into
+// materials from three.js, plus a few small additions of our own that are spliced into
 // their shader code (see patchStandard below):
 //   1. caustics: the dancing light patterns water throws onto pool floors, walls and ceilings
 //      (they reshape the light that already arrives, direct and bounced, and add none of their
@@ -8,6 +8,9 @@
 //   3. a switch that lets the light-probe grid, not the reflection image, supply bounce light
 //   4. baked light: surfaces with a place in the zone's lightmap pages take the light arriving
 //      on them from the pictures that Blender ray-traced (see lightmaps.js)
+//   5. wear that needs no geometry (off until a zone turns it on, see src/world/kit/wear.js):
+//      dust on every face that looks up, the marks old floods left on everything they reached,
+//      and a film of algae where the water meets walls
 import * as THREE from 'three';
 import { SWAY_GLSL } from '../physics/cloth.js';
 import { RGBM_GLSL } from './rgbm.js';
@@ -38,6 +41,11 @@ export const GU = {
   uLmW: { value: v3s(12) },
   uLmBase: { value: [0, 0, 0, 0] },
   uLmOn: { value: 0 },
+  // Wear (see WEAR below and src/world/kit/wear.js). All zero: no wear, and the shader skips it.
+  uWear: { value: new THREE.Vector4(0, 0, 0, 0) },        // dust, algae at the water line, unused, unused
+  uDustTint: { value: new THREE.Color(0.62, 0.58, 0.52) },  // the colour of settled dust (linear)
+  uTideA: { value: v4s(4) },          // per old flood line: minX, minZ, maxX, maxZ of where it is
+  uTideB: { value: v4s(4) },          //   its height, how far below it the stain reaches, strength (0 = none), salt
 };
 
 // GLSL shared with the window glass, the colored sunlight on every surface (hsSunTint below)
@@ -145,6 +153,88 @@ vec3 hsBakedLight() {
   vec3 e = vec3( 0.0 );
   for ( int l = 0; l < 3; l ++ ) e += hsRgbmDecode( texture( tHsLm, vec3( uv, slot + float( l ) ) ) ) * uLmW[ zi * 3 + l ];
   return e;
+}
+uniform sampler2D tHsNoise;
+uniform vec4 uWear;
+uniform vec3 uDustTint;
+uniform vec4 uTideA[4];
+uniform vec4 uTideB[4];
+uniform float uHsWearK;`;
+
+// Wear painted by the shader itself, in world space, so it costs no geometry and no draw call:
+//   dust   every face that looks up gathers a grey-beige film that hides the shine and the fine
+//          bumps of what is under it (thicker in drifts, read from slow noise)
+//   tide   an old flood line: a crisp dark mark where the water stood longest, the stain fading
+//          down below it with fainter marks where it paused on the way down, a crust of salt just
+//          above it and damp that soaked higher into porous stuff (plaster, stone, wood; not metal
+//          or glaze); silt settled on whatever faced up under it
+//   algae  a slimy green-brown film just under and just above the water line of a pool
+// uHsWearK is the material's own share (userData.wear, default 1): glass and lamp globes take less.
+// It goes after the normal map is read: it changes the colour, the roughness and the normal
+// before any light is computed.
+const WEAR = /* glsl */ `
+if (uHsWearK > 0.0 && uWear.x + uWear.y + uTideB[0].z + uTideB[1].z + uTideB[2].z + uTideB[3].z > 0.0) {
+  vec3 hsNW = normalize(inverseTransformDirection(nonPerturbedNormal, viewMatrix));
+  vec3 hsP = vHsWorld;
+  // how porous: matt stuff drinks water, polished stone, glaze and metal do not
+  float hsPor = clamp(roughnessFactor * 1.25 - 0.1, 0.0, 1.0) * (1.0 - metalnessFactor);
+  // noise read on the plane the face looks along, so walls and floors both get it unstretched
+  vec2 hsQ = abs(hsNW.y) > 0.7 ? hsP.xz : (abs(hsNW.x) > abs(hsNW.z) ? hsP.zy : hsP.xy);
+  vec4 hsF = texture2D(tHsNoise, hsQ * 0.83);
+  vec4 hsC = texture2D(tHsNoise, hsQ * 0.11 + vec2(0.37, 0.61));
+  float hsUp = smoothstep(0.4, 0.92, hsNW.y);
+  vec3 hsSilt = vec3(0.27, 0.235, 0.17);
+  float hsDry = 1.0;
+  for (int i = 0; i < 4; i++) {
+    vec4 A = uTideA[i], B = uTideB[i];
+    if (B.z <= 0.0) continue;
+    vec2 o2 = max(max(A.xy - hsP.xz, hsP.xz - A.zw), 0.0);
+    float k = B.z * uHsWearK * (1.0 - smoothstep(0.0, 0.4, length(o2)));
+    if (k <= 0.0) continue;
+    // the line wanders by a centimetre or two: the water was never perfectly still
+    float h = hsP.y - B.x - (hsF.r - 0.5) * 0.04 - (hsF.b - 0.5) * 0.012;
+    float aa = max(fwidth(h), 0.0015);
+    float below = 1.0 - smoothstep(-aa, aa, h);
+    float depth = clamp(-h / max(B.y, 0.05), 0.0, 1.0);
+    float mark = 1.0 - smoothstep(0.004, 0.014 + aa, abs(h + 0.006));
+    float marks = 0.0;
+    for (int j = 1; j <= 3; j++) {
+      float hj = h + B.y * (0.21 * float(j) + 0.05 * hsC.g) + (hsF.g - 0.5) * 0.025 * float(j);
+      marks = max(marks, (1.0 - smoothstep(0.002, 0.008 + aa, abs(hj))) * (0.5 - 0.11 * float(j)));
+    }
+    // the salt crust: in patches, feathering out upwards, only a little paler than the wall
+    float salt = B.w * smoothstep(-aa, aa, h) * (1.0 - smoothstep(0.0, 0.02 + 0.06 * hsF.g, h)) * smoothstep(0.5, 0.75, hsF.b * 0.7 + hsF.a * 0.5);
+    float wick = (1.0 - smoothstep(0.0, 0.12 + 0.45 * hsC.g * hsC.g, h)) * step(0.0, h) * hsPor;
+    vec3 stained = diffuseColor.rgb * mix(vec3(0.62, 0.6, 0.53), vec3(0.84, 0.82, 0.76), depth) * (0.85 + 0.3 * hsF.g);
+    diffuseColor.rgb = mix(diffuseColor.rgb, stained, below * k * (0.45 + 0.55 * hsPor));
+    diffuseColor.rgb = mix(diffuseColor.rgb, hsSilt * (0.55 + 0.5 * hsF.b), clamp(mark * 0.9 + marks, 0.0, 1.0) * k);
+    diffuseColor.rgb *= 1.0 - wick * k * 0.3;
+    diffuseColor.rgb = mix(diffuseColor.rgb, max(diffuseColor.rgb * 1.12, vec3(0.6, 0.58, 0.53)), salt * k * 0.7);
+    roughnessFactor = mix(roughnessFactor, 1.0, max(salt, below * hsUp * 0.6) * k);
+    // silt on whatever faces up under the line: a muddy film, thicker in hollows
+    float silt = below * hsUp * k * (0.45 + 0.55 * smoothstep(0.3, 0.7, hsC.r));
+    diffuseColor.rgb = mix(diffuseColor.rgb, hsSilt * (0.75 + 0.5 * hsF.g), silt * 0.8);
+    normal = normalize(mix(normal, nonPerturbedNormal, silt * 0.6));
+    hsDry = min(hsDry, 1.0 - below * 0.6);
+  }
+  if (uWear.y > 0.0) for (int i = 0; i < 4; i++) {
+    vec4 A = uPoolA[i]; vec4 B = uPoolB[i];
+    if (B.x <= B.y) continue;                 // an unused or empty pool
+    vec2 o2 = max(max(A.xy - hsP.xz, hsP.xz - A.zw), 0.0);
+    if (length(o2) > 0.25) continue;
+    float h = hsP.y - B.x;
+    float film = (1.0 - smoothstep(0.0, 0.05 + 0.12 * hsF.g, h)) * smoothstep(-0.7 - 0.4 * hsF.r, -0.06, h);
+    float slime = film * uWear.y * uHsWearK * smoothstep(0.25, 0.6, hsF.g * 0.8 + hsC.r * 0.4) * (0.5 + 0.5 * hsPor);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.11, 0.05) * (0.7 + 0.7 * hsF.b), slime * 0.85);
+    roughnessFactor = mix(roughnessFactor, 0.3, slime * (1.0 - step(0.0, h)) * 0.8);
+    hsDry = min(hsDry, 1.0 - step(h, 0.0));
+  }
+  // dust: never under water or on the silt, thick in drifts, thin where something was moved
+  float hsDust = clamp(uWear.x * uHsWearK * hsUp * hsDry * (0.5 + 0.75 * hsC.r) * (0.7 + 0.6 * hsF.g), 0.0, 0.9);
+  diffuseColor.rgb = mix(diffuseColor.rgb, uDustTint * (0.88 + 0.24 * hsF.b), hsDust);
+  roughnessFactor = mix(roughnessFactor, 0.97, hsDust);
+  metalnessFactor *= 1.0 - hsDust * 0.85;
+  normal = normalize(mix(normal, nonPerturbedNormal, hsDust * 0.75));
 }`;
 
 const CAUSTICS = /* glsl */ `
@@ -189,9 +279,24 @@ const CAUSTICS = /* glsl */ `
   reflectedLight.indirectDiffuse *= hsInd;
 }`;
 
+// The shader wear of the zone the player is in (world.js calls this when the zone changes; the
+// zone's settings come from src/world/kit/wear.js). null: no wear.
+export function setWear(w) {
+  const tides = (w && w.tides) || [];
+  GU.uWear.value.set(w ? w.dust || 0 : 0, w ? w.algae || 0 : 0, 0, 0);
+  if (w && w.dustTint) GU.uDustTint.value.setRGB(w.dustTint[0], w.dustTint[1], w.dustTint[2]);
+  else GU.uDustTint.value.setRGB(0.62, 0.58, 0.52);
+  for (let i = 0; i < 4; i++) {
+    const t = tides[i];
+    if (!t) { GU.uTideA.value[i].set(0, 0, 0, 0); GU.uTideB.value[i].set(0, 0, 0, 0); continue; }
+    GU.uTideA.value[i].set(t.box[0], t.box[1], t.box[2], t.box[3]);
+    GU.uTideB.value[i].set(t.y, t.reach, t.strength, t.salt);
+  }
+}
+
 let LIGHTS_BEGIN = null, LIGHTS_MAPS = null, ENV_PARS = null;
 // The material cache key: change it whenever the shader additions change.
-const KEY = 'hs-std-3';
+const KEY = 'hs-std-4';   // change it whenever the spliced shader code changes
 
 // Splices our additions into a standard material's shader.
 export function patchStandard(mat) {
@@ -217,6 +322,8 @@ export function patchStandard(mat) {
   }
   mat.onBeforeCompile = (shader) => {
     for (const k in GU) shader.uniforms[k] = GU[k];
+    // read when drawing, so a zone can change a material's share of wear after it is built
+    shader.uniforms.uHsWearK = { get value() { return mat.userData.wear ?? 1; } };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vHsWorld;\nattribute vec3 hsLm;\nvarying vec3 vHsLm;')
       .replace('#include <project_vertex>', `#include <project_vertex>
@@ -231,6 +338,7 @@ export function patchStandard(mat) {
       .replace('#include <lights_fragment_begin>', LIGHTS_BEGIN)
       .replace('#include <lights_fragment_maps>', LIGHTS_MAPS)
       .replace('#include <envmap_physical_pars_fragment>', ENV_PARS)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + WEAR)
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + CAUSTICS);
   };
   mat.customProgramCacheKey = () => KEY;
@@ -282,7 +390,7 @@ export function withMacro(mat, amount = 1, { wet = false } = {}) {
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHsWet = hsWet;');
     }
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D tHsNoise; uniform float uMacro; float hsMacro = 0.0; float hsWetK = 0.0;' + (wet ? '\n#define HS_WET\nvarying float vHsWet;' : ''))
+      .replace('#include <common>', '#include <common>\nuniform float uMacro; float hsMacro = 0.0; float hsWetK = 0.0;' + (wet ? '\n#define HS_WET\nvarying float vHsWet;' : ''))
       .replace('#include <map_fragment>', '#include <map_fragment>\n' + MACRO)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * (1.0 - hsMacro * 0.9), 0.03, 1.0);\nroughnessFactor = mix(roughnessFactor, 0.05, 0.92 * hsWetK);');
   };
@@ -401,6 +509,7 @@ export function createMaterials(tex) {
   // light still passes through, tinted by it, not a coat of paint. (The drawn glass casts no
   // shadow at all; traced as plain see-through-where-clean, the roof would hold back half the day.)
   M.glass.userData.rt = { transmission: 0.6, thickness: 0 };
+  M.glass.userData.wear = 0.35;   // (a pane shows dust, but its own grime map already carries most of it)
   // Glass panes someone limewashed long ago to keep the summer sun off the bathers. The sun's
   // shadow treats them as solid, so its light comes through the roof in patches and beams. But
   // limewash is not paint: it lets a share of the daylight through, scattered, so from inside a
@@ -440,6 +549,7 @@ export function createMaterials(tex) {
   M.lampOff = patchStandard(new THREE.MeshStandardMaterial({ color: 0xe9e2cf, roughness: 0.25, transparent: true, opacity: 0.92 }));
   M.lampOn = new THREE.MeshStandardMaterial({ color: 0xfff1d0, roughness: 0.3, emissive: 0xffc36a, emissiveIntensity: 9 });
   M.lampOff.name = 'lampOff'; M.lampOn.name = 'lampOn';
+  M.lampOff.userData.wear = 0.4;
 
   // Decals: thin see-through patches laid on surfaces (puddles, worn paths, moss, stains). They
   // draw after the surface below and never write depth, so they cannot hide or flicker against it.

@@ -42,6 +42,7 @@ export class ClothMesh extends THREE.Mesh {
 
 // b.cloth({ id, kind, pin, size, material, color, tie, torn, ... }): see docs/motion.md.
 //   pin: [[x, y, z], [x, y, z]] the rail (its two ends; the cloth hangs below it)
+//   rails: instead of pin, several rails hung as one cloth: [[a, b], [a, b, panels], ...]
 //   size: [width, drop] (width only needed when pin is a single point: the middle of the rail,
 //     with `along` its direction); front: [x, z] the room side, where the folds bulge first
 //   tie: { height: share of the drop from the bottom, radius } a tie-back at each outer end
@@ -50,19 +51,26 @@ export class ClothMesh extends THREE.Mesh {
 //   rod: a material name: also draw the rail as a thin rod of that material
 export function makeCloth(b, o) {
   const K = Object.assign({}, KINDS[o.kind || 'curtain'], o);
-  let a = o.pin[0], e = o.pin[1];
-  if (!e || typeof a === 'number') {
+  // rails: several openings hung as ONE cloth (one draw call), e.g. a row of boxes in a theatre:
+  // [[a, b], [a, b, panels], ...]; each rail gets the kind's panels (1: gathered to its a end)
+  const rails = o.rails || [o.pin];
+  let a = rails[0][0], e = rails[rails.length - 1][1];
+  if (!o.rails && (!e || typeof a === 'number')) {
     const c = typeof a === 'number' ? o.pin : a, al = o.along || [1, 0, 0], w = o.size[0] / 2;
     a = [c[0] - al[0] * w, c[1] - al[1] * w, c[2] - al[2] * w]; e = [c[0] + al[0] * w, c[1] + al[1] * w, c[2] + al[2] * w];
+    rails[0] = [a, e];
   }
   const drop = o.size ? o.size[1] : o.drop;
   const front = o.front || null;
-  const n = Math.max(1, K.panels), panels = [];
-  for (let i = 0; i < n; i++) {
-    const f0 = i / n, f1 = (i + 1) / n, P = (f) => [a[0] + (e[0] - a[0]) * f, a[1] + (e[1] - a[1]) * f, a[2] + (e[2] - a[2]) * f];
-    // a pair parts in the middle: each half gathers to its own outer end
-    const gather = n === 1 ? (o.gather || null) : i === 0 ? 'a' : i === n - 1 ? 'b' : null;
-    panels.push({ a: P(f0), b: P(f1), height: drop, gather, front });
+  const panels = [];
+  for (const [ra, re, rn] of rails) {
+    const n = Math.max(1, rn || K.panels);
+    for (let i = 0; i < n; i++) {
+      const f0 = i / n, f1 = (i + 1) / n, P = (f) => [ra[0] + (re[0] - ra[0]) * f, ra[1] + (re[1] - ra[1]) * f, ra[2] + (re[2] - ra[2]) * f];
+      // a pair parts in the middle: each half gathers to its own outer end
+      const gather = n === 1 ? (o.gather || null) : i === 0 ? 'a' : i === n - 1 ? 'b' : null;
+      panels.push({ a: P(f0), b: P(f1), height: drop, gather, front });
+    }
   }
   const grid = clothGrid({ panels, spacing: K.spacing, fullness: K.fullness, pins: K.pins, torn: o.torn || 0, seed: o.seed || 1, foldColumns: K.foldColumns || 4 });
   // tie-backs: a hook a little out from each outer end, holding the panel's row at that height

@@ -127,6 +127,48 @@
    "src": "polyhaven",
    "id": "clay_roof_tiles",
    "use": "town roofs"
+  },
+  {
+   "name": "sandstone_blocks",
+   "src": "polyhaven",
+   "id": "large_sandstone_blocks",
+   "use": "the baths block: steam wing and street front (cream sandstone, 1910)"
+  },
+  {
+   "name": "brick_factory",
+   "src": "polyhaven",
+   "id": "factory_brick",
+   "use": "the baths: boiler house, laundry and chimney"
+  },
+  {
+   "name": "brick_red",
+   "src": "polyhaven",
+   "id": "red_brick_03",
+   "use": "the Hôtel des Cures' red brick front (street, hotel)"
+  },
+  {
+   "name": "granite_paving",
+   "src": "polyhaven",
+   "id": "granite_tile",
+   "use": "Rue Tiède's sidewalks and curbs"
+  },
+  {
+   "name": "wood_peeling",
+   "src": "polyhaven",
+   "id": "wood_peeling_paint_weathered",
+   "use": "shopfronts, window frames and doors of Rue Tiède"
+  },
+  {
+   "name": "shutter_rusty",
+   "src": "polyhaven",
+   "id": "rusty_metal_shutter",
+   "use": "the shops' iron roll shutters on Rue Tiède"
+  },
+  {
+   "name": "corrugated_iron",
+   "src": "polyhaven",
+   "id": "worn_corrugated_iron",
+   "use": "the fire brigade's fence closing Rue Tiède"
   }
  ],
  "decals": [],

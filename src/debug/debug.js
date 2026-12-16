@@ -2,6 +2,32 @@
 // window.__game: move the camera to a bookmark, advance time by hand, take a picture.
 import * as THREE from 'three';
 import { raycast } from '../physics/capsule.js';
+import { watchGpuMemory, gpuMemory } from './gpumem.js';
+
+// In test mode, count the video memory the game asks for from the very first WebGL call (this
+// module is loaded before the renderer is made).
+if (typeof location !== 'undefined' && (new URLSearchParams(location.search).has('test') || location.hash === '#test')) watchGpuMemory();
+
+// Readable names for the textures WebGL holds: the material and slot that uses each picture,
+// and the render targets of the post effects, shadows, water and probes.
+function textureNames(game) {
+  const names = new Map(), props = game.renderer.properties;
+  const name = (tex, label) => { if (!tex || !tex.isTexture) return; const p = props.get(tex); if (p && p.__webglTexture && !names.has(p.__webglTexture)) names.set(p.__webglTexture, label); };
+  const seen = new Set();
+  game.scene.traverse((o) => {
+    for (const m of [].concat(o.material || [])) {
+      if (seen.has(m)) continue; seen.add(m);
+      for (const k in m) name(m[k], `${m.name || m.type}.${k}`);
+      if (m.uniforms) for (const k in m.uniforms) name(m.uniforms[k] && m.uniforms[k].value, `${m.name || m.type}.${k}`);
+    }
+  });
+  const rts = (owner, label) => { if (!owner) return; for (const k in owner) { const v = owner[k]; if (v && v.isRenderTarget) { name(v.texture, `${label}.${k}`); name(v.depthTexture, `${label}.${k}.depth`); } } };
+  rts(game.post && game.post.targets, 'post'); rts(game.post, 'post'); rts(game.water, 'water'); rts(game.water && game.water.mirror, 'mirror'); rts(game.envProbe, 'envProbe');
+  game.scene.traverse((o) => { if (o.isLight && o.shadow && o.shadow.map) name(o.shadow.map.texture, `${o.name || o.type}.shadow`); });
+  if (game.scene.background && game.scene.background.isTexture) name(game.scene.background, 'background');
+  if (game.scene.environment) name(game.scene.environment, 'environment');
+  return names;
+}
 
 export function installDebug(game) {
   const api = {
@@ -115,6 +141,15 @@ export function installDebug(game) {
     key(code, down = true) { game.player.input.key(code, !!down); },
     // Move the mouse by (dx, dy) pixels (as if pointer lock were on). Ignored under a debug camera.
     mouse(dx = 0, dy = 0) { game.player.input.mouse(dx, dy); },
+    // Makes a zone current and puts the player at one of its spawns ('start' by default). A new
+    // game starts in the Kursaal; tests about another zone (the great hall) go there first with this.
+    go(zoneName, spawn = 'start') {
+      const z = game.world.zones.get(zoneName); if (!z) throw new Error('no zone ' + zoneName);
+      const s = z.spawns[spawn]; if (!s) throw new Error('no spawn ' + spawn + ' in ' + zoneName);
+      game.world.setCurrent(zoneName);
+      game.player.teleport(s.pos, s.yaw || 0, 0);
+      return api.player();
+    },
     // Put the player's feet at (x, y, z), looking along yaw (0 = north, PI/2 = west) and pitch.
     teleport(x, y, z, yaw = 0, pitch = 0) { game.player.teleport([x, y, z], yaw, pitch); return api.player(); },
     // The player's body right now (and the height of the floor straight below it, for tests: looked
@@ -150,7 +185,7 @@ export function installDebug(game) {
     info() {
       const r = game.renderer.info;
       const z = game.world.current;
-      return { zoneTris: z.tris, proxyTris: z.proxyTris, calls: r.render.calls, tris: r.render.triangles, programs: r.programs ? r.programs.length : 0, textures: r.memory.textures, geometries: r.memory.geometries, time: game.time };
+      return { zoneTris: z.tris, proxyTris: z.proxyTris, calls: r.render.calls, tris: r.render.triangles, programs: r.programs ? r.programs.length : 0, textures: r.memory.textures, geometries: r.memory.geometries, time: game.time, gpu: gpuMemory(textureNames(game)) };
     },
   };
   window.__game = api;

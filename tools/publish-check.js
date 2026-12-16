@@ -7,7 +7,8 @@
 // 3. Loads the game there in a headless browser and fails if any file is missing (HTTP 404), if
 //    the page asks any other website for anything (the hosted page is not allowed to), or if
 //    the console shows an error.
-// The host's limits: at most 256 files per publish, 32 MiB per file, 64 MiB in all.
+// The host's limits per publish: 256 files, 32 MiB per file, 64 MiB in all. A bigger page goes in
+// parts (shots/publish-files-1.json, -2.json ...): the first replaces, the later ones add.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -42,13 +43,26 @@ for (const f of files) {
 const SERVED = /\.(html?|css|c?js|jsx|mjs|wasm|csv|cts|geojson|json|map|md|mts|tsx?|txt|webmanifest|xml|avif|gif|ico|jpe?g|png|svg|webp|otf|ttf|woff2?|mp3|mp4|ogg|wav|webm|pdf)$/i;
 // (A name with no extension, like LICENSE, is served as plain text.)
 for (const f of files) if (/\.[^/]*$/.test(f) && !SERVED.test(f)) problems.push(`${f}: the page host does not serve this file type`);
-if (files.length > 256) problems.push(`${files.length} files (limit 256 per publish)`);
-if (total > 64 * 1024 * 1024) problems.push(`${(total / 1048576).toFixed(1)} MiB in all (limit 64 MiB)`);
+// More than one publish's worth (256 files or 64 MiB) is sent in parts: the first publish replaces
+// the page's files, the later ones add the rest. The parts are written below, in order.
+const parts = [[]];
+let partBytes = 0;
+for (const f of files) {
+  const size = fs.statSync(path.join(root, f)).size;
+  if (parts.at(-1).length >= 256 || partBytes + size > 60 * 1024 * 1024) { parts.push([]); partBytes = 0; }
+  parts.at(-1).push(f); partBytes += size;
+}
 console.log(`${files.length} files, ${(total / 1048576).toFixed(2)} MiB`);
 
 fs.mkdirSync(path.join(root, 'shots'), { recursive: true });
 fs.writeFileSync(path.join(root, 'shots/publish-files.json'),
   JSON.stringify(files.map((f) => ({ as: f, path: path.join(root, f) })), null, 1));
+for (const f of fs.readdirSync(path.join(root, 'shots'))) if (/^publish-files-\d+\.json$/.test(f)) fs.rmSync(path.join(root, 'shots', f));
+if (parts.length > 1) {
+  parts.forEach((p, i) => fs.writeFileSync(path.join(root, `shots/publish-files-${i + 1}.json`),
+    JSON.stringify(p.map((f) => ({ as: f, path: path.join(root, f) })), null, 1)));
+  console.log(`Too many for one publish: send it in ${parts.length} parts, shots/publish-files-1.json first (mode replace), then the rest (mode patch).`);
+}
 
 // A clean copy holding only the published files.
 const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-publish-'));
@@ -89,6 +103,20 @@ if (st.ready) {
   const rt = await page.evaluate(() => window.__game.raytrace({ samples: 1, scale: 0.25 }).catch((e) => ({ ok: false, error: String(e) })));
   console.log(`ray tracer: ${rt && rt.ok ? `traced ${rt.tris} triangles in ${((Date.now() - t1) / 1000).toFixed(1)} s` : 'FAILED ' + JSON.stringify(rt)}`);
   if (!rt || !rt.ok) problems.push('the ray tracer did not run: ' + JSON.stringify(rt));
+}
+// The CC0 models are fetched only when a room places them: load a few here, so their packed
+// files are checked on the hosted copy too.
+if (st.ready && fs.existsSync(path.join(root, 'assets/models/index.json'))) {
+  const r = await page.evaluate(async () => {
+    try {
+      const m = await import('/src/world/kit/models.js');
+      const names = Object.keys(await m.modelIndex()).filter((k) => k !== '_about').slice(0, 3);
+      const got = await m.loadModels(names);
+      return { ok: names.every((n) => got[n]), names };
+    } catch (e) { return { ok: false, error: String(e) }; }
+  });
+  console.log(`models: ${r.ok ? 'loaded ' + r.names.join(', ') : 'FAILED ' + r.error}`);
+  if (!r.ok) problems.push('the models did not load: ' + JSON.stringify(r));
 }
 problems.push(...logs.map((l) => l.slice(0, 400)));
 

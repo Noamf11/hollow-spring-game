@@ -3,6 +3,7 @@
 // --lm 0 leaves out the baked light (live bounce light instead), for before/after pictures.
 // --rt N also saves a path-traced picture of each bookmark (N samples per pixel, `<name>-rt.png`)
 // next to the normal one; --rtscale sets its size as a share of the picture (default 1).
+// Each bookmark also prints the video memory the game holds; --memtop 1 lists the largest items.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -32,7 +33,8 @@ page.on('pageerror', (e) => logs.push('[pageerror] ' + (e.stack || e.message)));
 const t0 = Date.now();
 await page.goto(`http://127.0.0.1:${port}/?test=1&q=${q}&w=${W}&h=${H}${arg('gib', null) !== null ? '&gib=' + arg('gib') : ''}${arg('gi', null) !== null ? '&gi=' + arg('gi') : ''}${arg('lm', null) !== null ? '&lm=' + arg('lm') : ''}${arg('extra', null) ? '&' + arg('extra') : ''}`);
 try {
-  await page.waitForFunction(() => window.__game && (window.__game.ready || window.__game.failed), null, { timeout: 180000 });
+  // (--timeout: seconds; the Kursaal's bounce light alone takes about 4 minutes on 4 cores without a graphics card)
+  await page.waitForFunction(() => window.__game && (window.__game.ready || window.__game.failed), null, { timeout: Number(arg('timeout', 600)) * 1000 });
 } catch (e) { console.log('TIMEOUT waiting for the game to start'); }
 const st = await page.evaluate(() => ({ ready: window.__game?.ready, failed: window.__game?.failed, errors: window.__game?.errors }));
 console.log(`loaded in ${((Date.now() - t0) / 1000).toFixed(1)} s`, JSON.stringify(st).slice(0, 3000));
@@ -48,6 +50,9 @@ if (st.ready) {
     fs.writeFileSync(file, Buffer.from(url.split(',')[1], 'base64'));
     const info = await page.evaluate(() => window.__game.info()), st2 = await page.evaluate(() => window.__game.stats());
     console.log(`${path.basename(file)}  ${((Date.now() - t1) / 1000).toFixed(1)} s  calls ${info.calls} tris ${info.tris} (zone ${info.zoneTris}, probe copy ${info.proxyTris})  dark ${st2.dark}%  bright ${st2.bright}%  mean ${st2.mean}  warm hi/lo ${st2.warmHi}/${st2.warmLo}  spread ${st2.spread} stops`);
+    // video memory the game holds (src/debug/gpumem.js): the budget is 1.5 GB at q=medium
+    const g = info.gpu;
+    if (g) console.log(`  video memory ${g.total} MB: textures ${g.textures} MB (${g.textureCount}), render targets ${g.targets} MB (${g.targetCount}), buffers ${g.buffers} MB (${g.bufferCount})${arg('memtop', null) ? '\n    ' + g.top.join('\n    ') : ''}`);
     if (rt > 0) {
       // same bookmark, same frame: only the picture underneath the film grade changes
       const t2 = Date.now();

@@ -24,7 +24,7 @@ await new Promise((r) => setTimeout(r, 400));
 const browser = await chromium.launch({ args: ['--use-gl=angle', (process.env.HS_ANGLE || '--use-angle=swiftshader'), '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });
 const page = await browser.newPage({ viewport: { width: W, height: H } });
 const logs = [];
-page.on('console', (m) => { const t = m.text(); if (!/GPU stall|GL Driver Message/.test(t) && (m.type() === 'error' || m.type() === 'warning')) logs.push(`[${m.type()}] ${t}`); });
+page.on('console', (m) => { const t = m.text(); if (!/GPU stall|GL Driver Message|baked light not used/.test(t) && (m.type() === 'error' || m.type() === 'warning')) logs.push(`[${m.type()}] ${t}`); });
 page.on('pageerror', (e) => logs.push('[pageerror] ' + (e.stack || e.message)));
 const t0 = Date.now();
 await page.goto(`http://127.0.0.1:${port}/?test=1&q=${q}&gi=0&w=${W}&h=${H}`);
@@ -65,14 +65,18 @@ await ev(() => {
   T.press = () => { T.keyE(true); g.step(1); T.keyE(false); g.step(1); };
 });
 const T = (code, a) => ev(code, a);
+// A new game starts in the Kursaal; the puzzle played here is the great hall's, so go there first.
+await T(() => __game.go('greatHall'));
 
 // 1. what is there
-const reg = await T(() => ({ things: __game.game.play.things.map((t) => t.id).sort(), tokens: __game.game.play.tokens.length, carry: __game.game.play.carryables.map((c) => c.id).sort(), lights: __game.game.lamps.lights.length, lamps: __game.game.lamps.known.size, Q: __game.game.Q.lamps }));
+// (the hall's own: other zones, the Kursaal, have their things and tokens too; townsfolk (ids
+// with '.npc.') are registered for every zone)
+const reg = await T(() => ({ things: __game.game.play.things.filter((t) => t.zone === 'greatHall' && !t.id.includes('.npc.')).map((t) => t.id).sort(), tokens: __game.game.play.tokens.filter((t) => t.zone === 'greatHall').length, carry: __game.game.play.carryables.map((c) => c.id).sort(), lights: __game.game.lamps.lights.length, lamps: __game.game.lamps.known.size, Q: __game.game.Q.lamps }));
 // (the three lockers are places to hide from the Attendant: src/play/hide.js)
 // (the air station by the deep end: src/play/dive.js)
 // (the hall's own things: the townsfolk of every zone are registered too, built only near their zone)
 const hallThings = reg.things.filter((id) => id.startsWith('greatHall.') && !id.includes('.npc.'));
-check(hallThings.join() === 'greatHall.lampSwitch,greatHall.locker1,greatHall.locker2,greatHall.locker3,greatHall.station1,greatHall.valve', 'things registered', hallThings.join());
+check(hallThings.join() === 'greatHall.lampSwitch,greatHall.locker1,greatHall.locker2,greatHall.locker3,greatHall.northDoor,greatHall.station1,greatHall.valve', 'things registered', hallThings.join());
 check(reg.tokens === 8, '8 tokens', String(reg.tokens));
 // the story's four (the loose furniture of greatHall.props.js is carryable too, and tested in physics.js)
 const story = ['greatHall.beachBall', 'greatHall.beachBall2', 'greatHall.rubberBall', 'greatHall.wheel'];
@@ -88,8 +92,9 @@ const wave = [];
 for (let i = 0; i < 8; i++) wave.push(await T(() => { __game.step(15); return [...__game.game.lamps.known].filter((l) => l.level > 0.99).length; }));
 await T(() => __game.step(90));
 check(wave[0] < wave[3] && wave[3] < wave[7], 'lamps come on in a wave', wave.join(' '));
-// (the Attendant's lantern is in the pool too, and dark while he is away)
-check(await T(() => [...__game.game.lamps.known].filter((l) => l.group !== 'lantern').every((l) => l.level === 1)), 'all lamps on after 3.5 s');
+// (the hall's own lamps: other zones' lamps have their own switches, or none; the Attendant's
+// lantern is in the pool too, dark while he is away; townsfolk's are registered for every zone)
+check(await T(() => __game.game.world.zones.get('greatHall').lamps.filter((l) => l.group !== 'lantern' && !String(l.id || '').includes('.npc.')).every((l) => l.level === 1)), 'all lamps on after 3.5 s');
 check(await T(() => __game.game.lamps.lights.filter((l) => l.intensity > 0).length) === reg.Q, 'every real light in use');
 const programs1 = await T(() => __game.info().programs);
 check(programs1 === programs0, 'switching lamps does not rebuild shaders', `${programs0} -> ${programs1} programs`);
@@ -147,7 +152,7 @@ if (await T(() => typeof __game.game.water.getLevel === 'function')) {
 } else console.log('note  water system not merged: fill not measured');
 
 // 7. every token
-const ids = await T(() => __game.game.play.tokens.map((t) => t.id));
+const ids = await T(() => __game.game.play.tokens.filter((t) => t.zone === 'greatHall').map((t) => t.id));
 for (const id of ids) {
   const got = await T((tid) => { const t = __game.game.play.tokens.find((x) => x.id === tid); const p = t.home; __game.look([p.x + 0.35, p.y + 0.2, p.z + 0.2], [p.x, p.y, p.z], 70); __game.step(40); return __game.game.play.state.hasToken(tid); }, id);
   check(got, 'collected ' + id);

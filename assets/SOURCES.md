@@ -108,3 +108,138 @@ Notes for whoever uses these:
 | `assets/surfaces/stucco/albedo.webp` | Poly Haven: White Stucco (https://polyhaven.com/a/white_stucco) | CC0 1.0 | ceilings, upper walls | 14 Dec 2026 |
 | `assets/surfaces/stucco/normal.webp` | Poly Haven: White Stucco (https://polyhaven.com/a/white_stucco) | CC0 1.0 | ceilings, upper walls | 14 Dec 2026 |
 | `assets/surfaces/stucco/arm.webp` | Poly Haven: White Stucco (https://polyhaven.com/a/white_stucco) | CC0 1.0 | ceilings, upper walls | 14 Dec 2026 |
+
+## Printed matter (made by code: tools/print)
+
+Every sheet (posters, programme, tickets, notices, cue sheet, music, score, newspaper, signs, labels,
+photographs, the letter-board letters) is drawn and aged by our own code in a headless browser at
+build time and packed into these atlases: `node tools/print/build.js`. The words, names, music and
+pictures on them are invented for this game. The fonts below are only used to draw them; no font
+file is published (they stay in `.cache/fonts`, fetched by `tools/print/fonts.js`).
+
+| File | Source | Licence | Used for | Date |
+|---|---|---|---|---|
+| `assets/print/index.json` | made by code: tools/print (sheets in tools/print/sheets, ageing in tools/print/lib/age.js) | our own work | where each sheet is on the atlas pages, and its printed size | 14 Dec 2026 |
+| `assets/print/print0.webp` | made by code: tools/print (sheets in tools/print/sheets, ageing in tools/print/lib/age.js) | our own work | atlas page 0: colour of the sheets, torn edges in alpha | 14 Dec 2026 |
+| `assets/print/print0_n.webp` | made by code: tools/print (sheets in tools/print/sheets, ageing in tools/print/lib/age.js) | our own work | atlas page 0: normal map (folds, creases, emboss), roughness in alpha | 14 Dec 2026 |
+| `assets/print/print1.webp` | made by code: tools/print (sheets in tools/print/sheets, ageing in tools/print/lib/age.js) | our own work | atlas page 1: colour of the sheets, torn edges in alpha | 14 Dec 2026 |
+| `assets/print/print1_n.webp` | made by code: tools/print (sheets in tools/print/sheets, ageing in tools/print/lib/age.js) | our own work | atlas page 1: normal map (folds, creases, emboss), roughness in alpha | 14 Dec 2026 |
+| `assets/print/print2.webp` | made by code: tools/print (sheets in tools/print/sheets, ageing in tools/print/lib/age.js) | our own work | atlas page 2: colour of the sheets, torn edges in alpha | 14 Dec 2026 |
+| `assets/print/print2_n.webp` | made by code: tools/print (sheets in tools/print/sheets, ageing in tools/print/lib/age.js) | our own work | atlas page 2: normal map (folds, creases, emboss), roughness in alpha | 14 Dec 2026 |
+| `assets/print/print3.webp` | made by code: tools/print (sheets in tools/print/sheets, ageing in tools/print/lib/age.js) | our own work | atlas page 3: colour of the sheets, torn edges in alpha | 14 Dec 2026 |
+| `assets/print/print3_n.webp` | made by code: tools/print (sheets in tools/print/sheets, ageing in tools/print/lib/age.js) | our own work | atlas page 3: normal map (folds, creases, emboss), roughness in alpha | 14 Dec 2026 |
+
+Fonts used to draw the sheets (Google Fonts repository, github.com/google/fonts, folder `ofl/<name>`;
+SIL Open Font License 1.1; not shipped, only the printed result is): Abril Fatface, Alfa Slab One, Archivo, Bebas Neue, Bodoni Moda, Caveat, Cinzel, Cormorant Garamond, Courier Prime, Cutive Mono, EB Garamond, Federant, Fraunces, Holtwood One SC, Josefin Sans, Kalam, Libre Franklin, Limelight, Macondo, Marcellus, Monoton, Nothing You Could Do, Noto Music, Old Standard TT, Oswald, PT Serif, Playfair Display, Poiret One, Reenie Beanie, Righteous, Saira Stencil One, Source Serif 4, Staatliches, Stardos Stencil, UnifrakturMaguntia, Yeseva One.
+The contact sheet of the build tool labels its pictures with the system font DejaVu Sans (not shipped either).
+
+## CC0 models (tools/cc0/models.py)
+
+Converted by glTF Transform: textures to WebP (512 or 1024 px), geometry simplified to a triangle budget and quantized, origin moved to the middle of the footprint on the floor. Unchanged otherwise.
+
+| File | Source | Licence | Used for | Date |
+|---|---|---|---|---|
+| `assets/models/alarm_clock_01.glb.json` | Poly Haven: Alarm Clock 01 (https://polyhaven.com/a/alarm_clock_01) | CC0 1.0 | dressing rooms | 14 Dec 2026 |
+| `assets/models/antique_ceramic_vase_01.glb.json` | Poly Haven: Antique Ceramic Vase 01 (https://polyhaven.com/a/antique_ceramic_vase_01) | CC0 1.0 | the foyer, the manager's office | 14 Dec 2026 |
+| `assets/models/armchair_01.glb.json` | Poly Haven: Arm Chair 01 (https://polyhaven.com/a/ArmChair_01) | CC0 1.0 | foyer, boxes, the bar lounge | 14 Dec 2026 |
+| `assets/models/binder_notebook.glb.json` | Poly Haven: Binder Notebook (https://polyhaven.com/a/binder_notebook) | CC0 1.0 | the stage manager's desk (the cue book) | 14 Dec 2026 |
+| `assets/models/book_encyclopedia_set_01.glb.json` | Poly Haven: Book Encyclopedia Set 01 (https://polyhaven.com/a/book_encyclopedia_set_01) | CC0 1.0 | the music library, the manager's office | 14 Dec 2026 |
+| `assets/models/brass_candleholders.glb.json` | Poly Haven: Brass Candleholders (https://polyhaven.com/a/brass_candleholders) | CC0 1.0 | foyer console, the bar, boxes | 14 Dec 2026 |
+| `assets/models/brass_goblets.glb.json` | Poly Haven: Brass Goblets (https://polyhaven.com/a/brass_goblets) | CC0 1.0 | the bar | 14 Dec 2026 |
+| `assets/models/brass_vase_01.glb.json` | Poly Haven: Brass Vase 01 (https://polyhaven.com/a/brass_vase_01) | CC0 1.0 | boxes, the bar | 14 Dec 2026 |
+| `assets/models/brass_vase_03.glb.json` | Poly Haven: Brass Vase 03 (https://polyhaven.com/a/brass_vase_03) | CC0 1.0 | the foyer console | 14 Dec 2026 |
+| `assets/models/cardboard_box_01.glb.json` | Poly Haven: Cardboard Box 01 (https://polyhaven.com/a/cardboard_box_01) | CC0 1.0 | the cloakroom, the box office | 14 Dec 2026 |
+| `assets/models/cashregister_01.glb.json` | Poly Haven: Cash Register 01 (https://polyhaven.com/a/CashRegister_01) | CC0 1.0 | the 1958 ticket kiosk (cash drawer open) | 14 Dec 2026 |
+| `assets/models/cassette_player.glb.json` | Poly Haven: Cassette Player (https://polyhaven.com/a/cassette_player) | CC0 1.0 | the stage manager's box (the 1970s radio) | 14 Dec 2026 |
+| `assets/models/ceramic_vase_01.glb.json` | Poly Haven: Ceramic Vase 01 (https://polyhaven.com/a/ceramic_vase_01) | CC0 1.0 | foyer consoles, boxes | 14 Dec 2026 |
+| `assets/models/ceramic_vase_02.glb.json` | Poly Haven: Ceramic Vase 02 (https://polyhaven.com/a/ceramic_vase_02) | CC0 1.0 | foyer, the stair landing | 14 Dec 2026 |
+| `assets/models/chandelier_01.glb.json` | Poly Haven: Chandelier 01 (https://polyhaven.com/a/Chandelier_01) | CC0 1.0 | foyer (the brief's three), dress-circle bar | 14 Dec 2026 |
+| `assets/models/chandelier_02.glb.json` | Poly Haven: Chandelier 02 (https://polyhaven.com/a/Chandelier_02) | CC0 1.0 | corridors, boxes | 14 Dec 2026 |
+| `assets/models/chandelier_03.glb.json` | Poly Haven: Chandelier 03 (https://polyhaven.com/a/Chandelier_03) | CC0 1.0 | the foyer's fallen chandelier | 14 Dec 2026 |
+| `assets/models/classicconsole_01.glb.json` | Poly Haven: Classic Console 01 (https://polyhaven.com/a/ClassicConsole_01) | CC0 1.0 | foyer console under the mirror wall | 14 Dec 2026 |
+| `assets/models/desk_lamp_arm_01.glb.json` | Poly Haven: Desk Lamp Arm 01 (https://polyhaven.com/a/desk_lamp_arm_01) | CC0 1.0 | the stage manager's desk | 14 Dec 2026 |
+| `assets/models/dining_chair_02.glb.json` | Poly Haven: Dining Chair 02 (https://polyhaven.com/a/dining_chair_02) | CC0 1.0 | the bar, the dress-circle bar | 14 Dec 2026 |
+| `assets/models/dustpan.glb.json` | Poly Haven: Dustpan (https://polyhaven.com/a/dustpan) | CC0 1.0 | backstage | 14 Dec 2026 |
+| `assets/models/fancy_picture_frame_01.glb.json` | Poly Haven: Fancy Picture Frame 01 (https://polyhaven.com/a/fancy_picture_frame_01) | CC0 1.0 | foyer walls, the manager's office | 14 Dec 2026 |
+| `assets/models/fancy_picture_frame_02.glb.json` | Poly Haven: Fancy Picture Frame 02 (https://polyhaven.com/a/fancy_picture_frame_02) | CC0 1.0 | the dress-circle corridor | 14 Dec 2026 |
+| `assets/models/folding_wooden_stool.glb.json` | Poly Haven: Folding Wooden Stool (https://polyhaven.com/a/folding_wooden_stool) | CC0 1.0 | wings, the pit | 14 Dec 2026 |
+| `assets/models/greenchair_01.glb.json` | Poly Haven: Green Chair 01 (https://polyhaven.com/a/GreenChair_01) | CC0 1.0 | boxes, the manager's office | 14 Dec 2026 |
+| `assets/models/hanging_industrial_lamp.glb.json` | Poly Haven: Hanging Industrial Lamp (https://polyhaven.com/a/hanging_industrial_lamp) | CC0 1.0 | stage work lights, fly tower | 14 Dec 2026 |
+| `assets/models/hanging_picture_frame_02.glb.json` | Poly Haven: Hanging Picture Frame 02 (https://polyhaven.com/a/hanging_picture_frame_02) | CC0 1.0 | corridors, the green room | 14 Dec 2026 |
+| `assets/models/hanging_picture_frame_03.glb.json` | Poly Haven: Hanging Picture Frame 03 (https://polyhaven.com/a/hanging_picture_frame_03) | CC0 1.0 | boxes, the manager's office | 14 Dec 2026 |
+| `assets/models/industrial_wall_sconce.glb.json` | Poly Haven: Industrial Wall Sconce (https://polyhaven.com/a/industrial_wall_sconce) | CC0 1.0 | backstage, fly galleries | 14 Dec 2026 |
+| `assets/models/jug_01.glb.json` | Poly Haven: Jug 01 (https://polyhaven.com/a/jug_01) | CC0 1.0 | the bar, the green room | 14 Dec 2026 |
+| `assets/models/lantern_01.glb.json` | Poly Haven: Lantern 01 (https://polyhaven.com/a/Lantern_01) | CC0 1.0 | the pit, the cellar | 14 Dec 2026 |
+| `assets/models/lantern_chandelier_01.glb.json` | Poly Haven: Lantern Chandelier 01 (https://polyhaven.com/a/lantern_chandelier_01) | CC0 1.0 | vestibule, portico | 14 Dec 2026 |
+| `assets/models/lifebuoy.glb.json` | Poly Haven: Lifebuoy (https://polyhaven.com/a/lifebuoy) | CC0 1.0 | by the pit rail (the brief) | 14 Dec 2026 |
+| `assets/models/lightbulb_01.glb.json` | Poly Haven: Lightbulb 01 (https://polyhaven.com/a/lightbulb_01) | CC0 1.0 | dressing-room mirrors, spares | 14 Dec 2026 |
+| `assets/models/mantel_clock_01.glb.json` | Poly Haven: Mantel Clock 01 (https://polyhaven.com/a/mantel_clock_01) | CC0 1.0 | the manager's office, the cloakroom | 14 Dec 2026 |
+| `assets/models/megaphone_01.glb.json` | Poly Haven: Megaphone 01 (https://polyhaven.com/a/Megaphone_01) | CC0 1.0 | the stage manager's box | 14 Dec 2026 |
+| `assets/models/metal_jug.glb.json` | Poly Haven: Metal Jug (https://polyhaven.com/a/metal_jug) | CC0 1.0 | workshop, under the stage | 14 Dec 2026 |
+| `assets/models/metal_office_desk.glb.json` | Poly Haven: Metal Office Desk (https://polyhaven.com/a/metal_office_desk) | CC0 1.0 | the stage manager's box, the 1958 office | 14 Dec 2026 |
+| `assets/models/metal_stool_01.glb.json` | Poly Haven: Metal Stool 01 (https://polyhaven.com/a/metal_stool_01) | CC0 1.0 | the 1958 kiosk, the bar | 14 Dec 2026 |
+| `assets/models/metal_trash_can.glb.json` | Poly Haven: Metal Trash Can (https://polyhaven.com/a/metal_trash_can) | CC0 1.0 | the stage door, the yard | 14 Dec 2026 |
+| `assets/models/modified_thermos.glb.json` | Poly Haven: Modified Thermos (https://polyhaven.com/a/modified_thermos) | CC0 1.0 | the stage manager's box | 14 Dec 2026 |
+| `assets/models/ornate_mirror_01.glb.json` | Poly Haven: Ornate Mirror 01 (https://polyhaven.com/a/ornate_mirror_01) | CC0 1.0 | dressing rooms, the cloakroom | 14 Dec 2026 |
+| `assets/models/painted_wooden_chair_01.glb.json` | Poly Haven: Painted Wooden Chair 01 (https://polyhaven.com/a/painted_wooden_chair_01) | CC0 1.0 | backstage, dressing rooms | 14 Dec 2026 |
+| `assets/models/painted_wooden_chair_02.glb.json` | Poly Haven: Painted Wooden Chair 02 (https://polyhaven.com/a/painted_wooden_chair_02) | CC0 1.0 | orchestra chairs, the stage manager's box | 14 Dec 2026 |
+| `assets/models/painted_wooden_sofa.glb.json` | Poly Haven: Painted Wooden Sofa (https://polyhaven.com/a/painted_wooden_sofa) | CC0 1.0 | backstage bench | 14 Dec 2026 |
+| `assets/models/painted_wooden_stool.glb.json` | Poly Haven: Painted Wooden Stool (https://polyhaven.com/a/painted_wooden_stool) | CC0 1.0 | dressing rooms | 14 Dec 2026 |
+| `assets/models/plastic_thermos.glb.json` | Poly Haven: Plastic Thermos (https://polyhaven.com/a/plastic_thermos) | CC0 1.0 | the fly gallery, the pit | 14 Dec 2026 |
+| `assets/models/pocket_watch.glb.json` | Poly Haven: Pocket Watch (https://polyhaven.com/a/pocket_watch) | CC0 1.0 | a token spot: the conductor's podium | 14 Dec 2026 |
+| `assets/models/portable_cassette_player.glb.json` | Poly Haven: Portable Cassette Player (https://polyhaven.com/a/portable_cassette_player) | CC0 1.0 | dressing rooms | 14 Dec 2026 |
+| `assets/models/postcard_set_01.glb.json` | Poly Haven: Postcard Set 01 (https://polyhaven.com/a/postcard_set_01) | CC0 1.0 | the kiosk's postcard rack | 14 Dec 2026 |
+| `assets/models/round_spectacles.glb.json` | Poly Haven: Round Spectacles (https://polyhaven.com/a/round_spectacles) | CC0 1.0 | on the open score, the cue sheet | 14 Dec 2026 |
+| `assets/models/round_wooden_table_01.glb.json` | Poly Haven: Round Wooden Table 01 (https://polyhaven.com/a/round_wooden_table_01) | CC0 1.0 | foyer café tables, the bar | 14 Dec 2026 |
+| `assets/models/round_wooden_table_02.glb.json` | Poly Haven: Round Wooden Table 02 (https://polyhaven.com/a/round_wooden_table_02) | CC0 1.0 | the dress-circle bar | 14 Dec 2026 |
+| `assets/models/rubber_boots.glb.json` | Poly Haven: Rubber Boots (https://polyhaven.com/a/rubber_boots) | CC0 1.0 | under the stage, by the pumps | 14 Dec 2026 |
+| `assets/models/side_table_tall_01.glb.json` | Poly Haven: Side Table Tall 01 (https://polyhaven.com/a/side_table_tall_01) | CC0 1.0 | plant stand in the foyer, boxes | 14 Dec 2026 |
+| `assets/models/small_wooden_table_01.glb.json` | Poly Haven: Small Wooden Table 01 (https://polyhaven.com/a/small_wooden_table_01) | CC0 1.0 | dressing rooms, the cloakroom | 14 Dec 2026 |
+| `assets/models/sofa_01.glb.json` | Poly Haven: Sofa 01 (https://polyhaven.com/a/Sofa_01) | CC0 1.0 | foyer, the dress-circle corridor | 14 Dec 2026 |
+| `assets/models/sofa_02.glb.json` | Poly Haven: Sofa 02 (https://polyhaven.com/a/sofa_02) | CC0 1.0 | the bar lounge | 14 Dec 2026 |
+| `assets/models/standing_chalkboard_01.glb.json` | Poly Haven: Standing Chalkboard 01 (https://polyhaven.com/a/standing_chalkboard_01) | CC0 1.0 | the bar's menu board, the stage door | 14 Dec 2026 |
+| `assets/models/standing_picture_frame_01.glb.json` | Poly Haven: Standing Picture Frame 01 (https://polyhaven.com/a/standing_picture_frame_01) | CC0 1.0 | dressing-room tables | 14 Dec 2026 |
+| `assets/models/tea_set_01.glb.json` | Poly Haven: Tea Set 01 (https://polyhaven.com/a/tea_set_01) | CC0 1.0 | the bar, dressing rooms | 14 Dec 2026 |
+| `assets/models/vintage_cabinet_01.glb.json` | Poly Haven: Vintage Cabinet 01 (https://polyhaven.com/a/vintage_cabinet_01) | CC0 1.0 | back of the bar | 14 Dec 2026 |
+| `assets/models/vintage_grandfather_clock_01.glb.json` | Poly Haven: Vintage Grandfather Clock 01 (https://polyhaven.com/a/vintage_grandfather_clock_01) | CC0 1.0 | the foyer landing | 14 Dec 2026 |
+| `assets/models/vintage_oil_lamp.glb.json` | Poly Haven: Vintage Oil Lamp (https://polyhaven.com/a/vintage_oil_lamp) | CC0 1.0 | cloakroom counter, dressing rooms | 14 Dec 2026 |
+| `assets/models/vintage_radio_transceiver.glb.json` | Poly Haven: Vintage Radio Transceiver (https://polyhaven.com/a/vintage_radio_transceiver) | CC0 1.0 | the porter's lodge (a field radio someone left behind) | 14 Dec 2026 |
+| `assets/models/vintage_suitcase.glb.json` | Poly Haven: Vintage Suitcase (https://polyhaven.com/a/vintage_suitcase) | CC0 1.0 | cloakroom, a musician's case left behind | 14 Dec 2026 |
+| `assets/models/wall_clock.glb.json` | Poly Haven: Wall Clock (https://polyhaven.com/a/wall_clock) | CC0 1.0 | the stage manager's box (stopped at 21:47), backstage | 14 Dec 2026 |
+| `assets/models/watering_can_metal_01.glb.json` | Poly Haven: Watering Can Metal 01 (https://polyhaven.com/a/watering_can_metal_01) | CC0 1.0 | the foyer's dead plants | 14 Dec 2026 |
+| `assets/models/wicker_basket_01.glb.json` | Poly Haven: Wicker Basket 01 (https://polyhaven.com/a/wicker_basket_01) | CC0 1.0 | the cloakroom, the wardrobe | 14 Dec 2026 |
+| `assets/models/wine_barrel_01.glb.json` | Poly Haven: Wine Barrel 01 (https://polyhaven.com/a/wine_barrel_01) | CC0 1.0 | the cellar bar store | 14 Dec 2026 |
+| `assets/models/wine_bottles_01.glb.json` | Poly Haven: Wine Bottles 01 (https://polyhaven.com/a/wine_bottles_01) | CC0 1.0 | the bar counter and shelves | 14 Dec 2026 |
+| `assets/models/wooden_bookshelf_worn.glb.json` | Poly Haven: Wooden Bookshelf Worn (https://polyhaven.com/a/wooden_bookshelf_worn) | CC0 1.0 | backstage, the music library | 14 Dec 2026 |
+| `assets/models/wooden_broom.glb.json` | Poly Haven: Wooden Broom (https://polyhaven.com/a/wooden_broom) | CC0 1.0 | backstage, leaning on walls | 14 Dec 2026 |
+| `assets/models/wooden_bucket_01.glb.json` | Poly Haven: Wooden Bucket 01 (https://polyhaven.com/a/wooden_bucket_01) | CC0 1.0 | under the leaks, the fly floor | 14 Dec 2026 |
+| `assets/models/wooden_bucket_02.glb.json` | Poly Haven: Wooden Bucket 02 (https://polyhaven.com/a/wooden_bucket_02) | CC0 1.0 | the cellar, under the stage | 14 Dec 2026 |
+| `assets/models/wooden_crate_01.glb.json` | Poly Haven: Wooden Crate 01 (https://polyhaven.com/a/wooden_crate_01) | CC0 1.0 | backstage, under the stage | 14 Dec 2026 |
+| `assets/models/wooden_crate_02.glb.json` | Poly Haven: Wooden Crate 02 (https://polyhaven.com/a/wooden_crate_02) | CC0 1.0 | backstage, the fly floor | 14 Dec 2026 |
+| `assets/models/wooden_ladder.glb.json` | Poly Haven: Wooden Ladder (https://polyhaven.com/a/wooden_ladder) | CC0 1.0 | the wings (climbing route), lamp changing | 14 Dec 2026 |
+| `assets/models/wooden_ladder_02.glb.json` | Poly Haven: Wooden Ladder 02 (https://polyhaven.com/a/wooden_ladder_02) | CC0 1.0 | the fly floor, the foyer chandelier | 14 Dec 2026 |
+| `assets/models/wooden_stool_01.glb.json` | Poly Haven: Wooden Stool 01 (https://polyhaven.com/a/wooden_stool_01) | CC0 1.0 | workshop, fly gallery | 14 Dec 2026 |
+| `assets/models/wooden_stool_02.glb.json` | Poly Haven: Wooden Stool 02 (https://polyhaven.com/a/wooden_stool_02) | CC0 1.0 | backstage | 14 Dec 2026 |
+| `assets/models/woodentable_01.glb.json` | Poly Haven: Wooden Table 01 (https://polyhaven.com/a/WoodenTable_01) | CC0 1.0 | props table in the wings | 14 Dec 2026 |
+| `assets/models/index.json` | Written by tools/cc0/models.py: what each model above is, its size, mass and physics shape | ours, like the code | src/world/kit/models.js | 14 Dec 2026 |
+| `assets/surfaces/sandstone_blocks/albedo.webp` | Poly Haven: Large Sandstone Blocks (https://polyhaven.com/a/large_sandstone_blocks) | CC0 1.0 | the baths block: steam wing and street front (cream sandstone, 1910) | 14 Dec 2026 |
+| `assets/surfaces/sandstone_blocks/normal.webp` | Poly Haven: Large Sandstone Blocks (https://polyhaven.com/a/large_sandstone_blocks) | CC0 1.0 | the baths block: steam wing and street front (cream sandstone, 1910) | 14 Dec 2026 |
+| `assets/surfaces/sandstone_blocks/arm.webp` | Poly Haven: Large Sandstone Blocks (https://polyhaven.com/a/large_sandstone_blocks) | CC0 1.0 | the baths block: steam wing and street front (cream sandstone, 1910) | 14 Dec 2026 |
+| `assets/surfaces/brick_factory/albedo.webp` | Poly Haven: Factory Brick (https://polyhaven.com/a/factory_brick) | CC0 1.0 | the baths: boiler house, laundry and chimney | 14 Dec 2026 |
+| `assets/surfaces/brick_factory/normal.webp` | Poly Haven: Factory Brick (https://polyhaven.com/a/factory_brick) | CC0 1.0 | the baths: boiler house, laundry and chimney | 14 Dec 2026 |
+| `assets/surfaces/brick_factory/arm.webp` | Poly Haven: Factory Brick (https://polyhaven.com/a/factory_brick) | CC0 1.0 | the baths: boiler house, laundry and chimney | 14 Dec 2026 |
+| `assets/surfaces/brick_red/albedo.webp` | Poly Haven: Red Brick 03 (https://polyhaven.com/a/red_brick_03) | CC0 1.0 | the Hôtel des Cures' red brick front (street, hotel) | 14 Dec 2026 |
+| `assets/surfaces/brick_red/normal.webp` | Poly Haven: Red Brick 03 (https://polyhaven.com/a/red_brick_03) | CC0 1.0 | the Hôtel des Cures' red brick front (street, hotel) | 14 Dec 2026 |
+| `assets/surfaces/brick_red/arm.webp` | Poly Haven: Red Brick 03 (https://polyhaven.com/a/red_brick_03) | CC0 1.0 | the Hôtel des Cures' red brick front (street, hotel) | 14 Dec 2026 |
+| `assets/surfaces/granite_paving/albedo.webp` | Poly Haven: Granite Tile (https://polyhaven.com/a/granite_tile) | CC0 1.0 | Rue Tiède's sidewalks and curbs | 14 Dec 2026 |
+| `assets/surfaces/granite_paving/normal.webp` | Poly Haven: Granite Tile (https://polyhaven.com/a/granite_tile) | CC0 1.0 | Rue Tiède's sidewalks and curbs | 14 Dec 2026 |
+| `assets/surfaces/granite_paving/arm.webp` | Poly Haven: Granite Tile (https://polyhaven.com/a/granite_tile) | CC0 1.0 | Rue Tiède's sidewalks and curbs | 14 Dec 2026 |
+| `assets/surfaces/wood_peeling/albedo.webp` | Poly Haven: Wood Peeling Paint Weathered (https://polyhaven.com/a/wood_peeling_paint_weathered) | CC0 1.0 | shopfronts, window frames and doors of Rue Tiède | 14 Dec 2026 |
+| `assets/surfaces/wood_peeling/normal.webp` | Poly Haven: Wood Peeling Paint Weathered (https://polyhaven.com/a/wood_peeling_paint_weathered) | CC0 1.0 | shopfronts, window frames and doors of Rue Tiède | 14 Dec 2026 |
+| `assets/surfaces/wood_peeling/arm.webp` | Poly Haven: Wood Peeling Paint Weathered (https://polyhaven.com/a/wood_peeling_paint_weathered) | CC0 1.0 | shopfronts, window frames and doors of Rue Tiède | 14 Dec 2026 |
+| `assets/surfaces/shutter_rusty/albedo.webp` | Poly Haven: Rusty Metal Shutter (https://polyhaven.com/a/rusty_metal_shutter) | CC0 1.0 | the shops' iron roll shutters on Rue Tiède | 14 Dec 2026 |
+| `assets/surfaces/shutter_rusty/normal.webp` | Poly Haven: Rusty Metal Shutter (https://polyhaven.com/a/rusty_metal_shutter) | CC0 1.0 | the shops' iron roll shutters on Rue Tiède | 14 Dec 2026 |
+| `assets/surfaces/shutter_rusty/arm.webp` | Poly Haven: Rusty Metal Shutter (https://polyhaven.com/a/rusty_metal_shutter) | CC0 1.0 | the shops' iron roll shutters on Rue Tiède | 14 Dec 2026 |
+| `assets/surfaces/corrugated_iron/albedo.webp` | Poly Haven: Worn Corrugated Iron (https://polyhaven.com/a/worn_corrugated_iron) | CC0 1.0 | the fire brigade's fence closing Rue Tiède | 14 Dec 2026 |
+| `assets/surfaces/corrugated_iron/normal.webp` | Poly Haven: Worn Corrugated Iron (https://polyhaven.com/a/worn_corrugated_iron) | CC0 1.0 | the fire brigade's fence closing Rue Tiède | 14 Dec 2026 |
+| `assets/surfaces/corrugated_iron/arm.webp` | Poly Haven: Worn Corrugated Iron (https://polyhaven.com/a/worn_corrugated_iron) | CC0 1.0 | the fire brigade's fence closing Rue Tiède | 14 Dec 2026 |

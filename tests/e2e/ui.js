@@ -171,6 +171,9 @@ async function testMode([W, H]) {
   const st = await ev(() => { const g = window.__game.game; return { started: g.started, player: g.player.enabled, screen: g.ui.screen, focusInUi: document.getElementById('ui').contains(document.activeElement) }; });
   check(st.started && st.player && st.screen === null && !st.focusInUi, `${tag}: Begin starts the game, closes the title and lets go of the keyboard`, JSON.stringify(st));
   await ev(() => window.__game.step(90));       // a moment of play
+  // A new game starts in the Kursaal, which has no tokens yet; the count is checked in the great
+  // hall (8 tokens), so go there.
+  await ev(() => { window.__game.go('greatHall'); window.__game.step(2); });
 
   // pause
   await ev(() => { window.__game.game.pause(true); window.__game.step(1); });

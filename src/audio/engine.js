@@ -51,6 +51,7 @@ export class SoundEngine {
     this.R = rng(opts.seed ?? ((Math.random() * 2 ** 31) | 0));
     this.voices = new Set();
     this.last = new Map();           // sound name -> when it last started
+    this.irs = new WeakMap();        // room description -> its worked-out echo (see _impulse)
     this.warned = new Set();
     this.underwater = false;
     const c = ctx, g = (v = 1) => { const n = c.createGain(); n.gain.value = v; return n; };
@@ -118,14 +119,24 @@ export class SoundEngine {
   // The new room's echo takes over at once; the old room's rings out what it already holds (the
   // last footsteps in the hall die away there, as they would).
   setRoom(def) {
-    const ac = roomAcoustics(def || {});
+    const { ac, buffer } = this._impulse(def || {});
     const old = this.rooms[this.roomIndex], next = this.rooms[1 - this.roomIndex], t = this.now;
-    next.conv.buffer = toBuffer(this.ctx, makeImpulse(ac, this.ctx.sampleRate, 5));
+    next.conv.buffer = buffer;
     this._feed(old, false); this._feed(next, true);
     ramp(next.ret.gain, this.underwater ? MIX.underwater.hall : 1, t, 0.01);
     this.roomIndex = 1 - this.roomIndex; this.acoustics = ac;
     return ac;
   }
+
+  // A room's echo is worked out once and kept (per description), so going back and forth
+  // between two rooms of a zone swaps echoes without working them out again. prepareRoom()
+  // does the work ahead, at a quiet moment.
+  _impulse(def) {
+    let e = this.irs.get(def);
+    if (!e) { const ac = roomAcoustics(def); e = { ac, buffer: toBuffer(this.ctx, makeImpulse(ac, this.ctx.sampleRate, 5)) }; this.irs.set(def, e); }
+    return e;
+  }
+  prepareRoom(def) { if (def && typeof def === 'object') this._impulse(def); }
 
   // Under water: muffle the world, swap the hall's echo for the pool's, quieten what is outside.
   setUnderwater(on, t = this.now) {

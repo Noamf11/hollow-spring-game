@@ -1,0 +1,236 @@
+// cells.js: draw only the parts of a big zone that can be seen from where the camera stands.
+//
+// A zone like the Kursaal is many rooms in one: from the portico you cannot see the stage, and
+// from the stage you cannot see the cloakroom. The builder already keeps each part of the zone in
+// meshes of their own (ZoneBuilder.region). Here the zone says which rooms ("cells") there are,
+// which parts each room shows, and where the doorways between rooms are ("portals"). Each frame:
+//   1. find the cell the camera is in (no cell: draw everything, as before);
+//   2. look through each doorway of that cell that is on screen, and through the doorways of the
+//      rooms behind it, each time only through the part of the screen the doorway still covers;
+//   3. a part of the zone is drawn if a room that shows it was reached, and (for a room seen
+//      through a doorway) if it lies in the part of the screen that doorway leaves open.
+// The camera's own room is drawn as usual (three.js still skips what is off screen).
+//
+// This only thins out the picture the player sees. Parts not drawn still cast the sun's shadow
+// (a wall out of sight still keeps the sun off the floor you can see), unless the room the camera
+// is in says the part cannot shadow anything in sight (cell.shadows). Reflection photos, light
+// probes and the traced view see the whole zone: they are drawn outside the player's view.
+//
+// Zone data (see ZoneBuilder.cell / portal):
+//   zone.cells   = [{ id, box: [x0, y0, z0, x1, y1, z1], regions: [...], shadows: [...] | null }]
+//                  the first cell whose box holds the camera is its room; regions: the parts it
+//                  shows; shadows: the parts whose shadows can fall where it is (null: all)
+//   zone.portals = [{ a, b, quad: [[x, y, z] x 4] }]   a doorway (any flat 4-cornered opening)
+// Parts not named by any cell are always drawn. Small things added to the zone without a part
+// (the puzzle's fuse box, the tokens, a chandelier: up to LOOSE_SIZE across) belong to the room
+// they stand in, looked up every frame, so a thing that is carried or thrown goes with it.
+import * as THREE from 'three';
+
+// Hidden from the camera but still casting shadows: moved to this layer for the main pass, which
+// the camera does not draw and the sun's shadow camera does.
+export const SHADOW_ONLY_LAYER = 5;
+const MAX_DEPTH = 6;          // doorways seen through doorways seen through...
+const LOOSE_SIZE = 8;         // m: bigger things without a part (water, the fire curtain) are always drawn
+const _v = new THREE.Vector4(), _m = new THREE.Matrix4(), _s = new THREE.Matrix4(), _sph = new THREE.Sphere(), _f = new THREE.Frustum();
+const _box = new THREE.Box3(), _c = new THREE.Vector3(), _size = new THREE.Vector3();
+
+// The part of the screen ([x0, y0, x1, y1] in -1..1) a flat polygon covers, seen through the
+// matrix vp (projection x view). Corners behind the camera are first cut off at the near plane.
+export function screenRect(quad, vp) {
+  const pts = quad.map((p) => _v.set(p[0], p[1], p[2], 1).applyMatrix4(vp).clone());
+  // clip against w > eps (in front of the camera): a doorway around the camera covers the screen
+  const eps = 1e-3, clipped = [];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], c = pts[(i + 1) % pts.length], ia = a.w > eps, ic = c.w > eps;
+    if (ia) clipped.push(a);
+    if (ia !== ic) { const t = (eps - a.w) / (c.w - a.w); clipped.push(a.clone().lerp(c, t)); }
+  }
+  if (!clipped.length) return null;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of clipped) {
+    if (p.w <= eps) return [-1, -1, 1, 1];   // (rounding: grazing the camera's own plane)
+    const x = p.x / p.w, y = p.y / p.w;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  return [x0, y0, x1, y1];
+}
+const meet = (a, b) => { const r = [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])]; return r[0] < r[2] && r[1] < r[3] ? r : null; };
+const FULL = [-1, -1, 1, 1];
+
+// The view through a part of the screen: the camera's frustum narrowed to rect.
+function frustumOf(rect, vp) {
+  const hx = (rect[2] - rect[0]) / 2, hy = (rect[3] - rect[1]) / 2, cx = (rect[0] + rect[2]) / 2, cy = (rect[1] + rect[3]) / 2;
+  // clip x' = (x - cx w) / hx: the rect becomes the whole screen
+  _s.set(1 / hx, 0, 0, -cx / hx, 0, 1 / hy, 0, -cy / hy, 0, 0, 1, 0, 0, 0, 0, 1);
+  return new THREE.Frustum().setFromProjectionMatrix(_m.multiplyMatrices(_s, vp));
+}
+
+// Whether point p stands in the opening itself (within d of its plane, inside its outline give or
+// take d): then the opening covers the whole screen, whichever way the camera looks.
+function inDoorway(quad, p, d = 0.4) {
+  const [a, b, , c] = quad.map((q) => new THREE.Vector3(...q));
+  const n = new THREE.Vector3().crossVectors(b.clone().sub(a), c.clone().sub(a)).normalize();
+  if (Math.abs(n.dot(p.clone().sub(a))) > d) return false;
+  const lo = new THREE.Vector3(Infinity, Infinity, Infinity), hi = lo.clone().negate();
+  for (const q of quad) { lo.min(new THREE.Vector3(...q)); hi.max(new THREE.Vector3(...q)); }
+  return p.x > lo.x - d && p.x < hi.x + d && p.y > lo.y - d && p.y < hi.y + d && p.z > lo.z - d && p.z < hi.z + d;
+}
+
+// Which cell holds point p (the first that does), or null.
+export function cellAt(cells, p) {
+  for (const c of cells) { const b = c.box; if (p.x >= b[0] && p.x <= b[3] && p.y >= b[1] && p.y <= b[4] && p.z >= b[2] && p.z <= b[5]) return c; }
+  return null;
+}
+
+// The rooms reached from the camera's room: cell id -> list of screen rects (FULL for its own).
+export function reach(zone, camera) {
+  const start = cellAt(zone.cells, camera.position);
+  if (!start) return null;
+  const vp = _m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).clone();
+  const seen = new Map([[start.id, [FULL]]]);
+  const queue = [{ id: start.id, rect: FULL, depth: 0, via: null }];
+  while (queue.length) {
+    const q = queue.shift();
+    if (q.depth >= MAX_DEPTH) continue;
+    for (const p of zone.portals) {
+      if (p === q.via || (p.a !== q.id && p.b !== q.id)) continue;
+      const other = p.a === q.id ? p.b : p.a;
+      const r0 = q.depth === 0 && inDoorway(p.quad, camera.position) ? FULL : screenRect(p.quad, vp), r = r0 && meet(r0, q.rect);
+      if (!r) continue;
+      const list = seen.get(other) || [];
+      // already seen through a wider opening: nothing new behind this one
+      if (list.some((o) => o[0] <= r[0] && o[1] <= r[1] && o[2] >= r[2] && o[3] >= r[3])) continue;
+      list.push(r); seen.set(other, list);
+      queue.push({ id: other, rect: r, depth: q.depth + 1, via: p });
+    }
+  }
+  return { start, seen, vp };
+}
+
+// What to do with each mesh of a zone in this frame: 'shadow' (only its shadow), 'off' (neither)
+// or 'noshadow' (drawn, but its shadow cannot fall anywhere in sight). Meshes drawn as usual, and
+// those of parts no cell names, are left out.
+export function decide(zone, camera, out = new Map()) {
+  out.clear();
+  const R = reach(zone, camera);
+  if (!R) return out;
+  const { start, seen, vp } = R;
+  const named = zone._cellRegions || (zone._cellRegions = new Set(zone.cells.flatMap((c) => c.regions)));
+  const shadows = start.shadows ? new Set(start.shadows) : null;
+  // per region: the screen rects it may show through (null = drawn as usual)
+  const rects = new Map();
+  for (const c of zone.cells) {
+    const list = seen.get(c.id);
+    if (!list) continue;
+    for (const rg of c.regions) {
+      if (c === start) { rects.set(rg, null); continue; }
+      if (rects.has(rg) && rects.get(rg) === null) continue;
+      rects.set(rg, (rects.get(rg) || []).concat(list));
+    }
+  }
+  const frusta = new Map();
+  // seen through one of these screen rects? Both the ball and the box round a mesh hold all of
+  // it, so it is only skipped when one of them lies outside every rect's view.
+  const through = (list) => {
+    for (const r of list) {
+      const key = r.join(',');
+      let f = frusta.get(key); if (!f) frusta.set(key, (f = frustumOf(r, vp)));
+      if (f.intersectsSphere(_sph) && f.intersectsBox(_box)) return true;
+    }
+    return false;
+  };
+  for (const m of zone.cullables) {
+    const rg = m.userData.region;
+    if (!named.has(rg)) continue;
+    let draw = false;
+    if (rects.has(rg)) {
+      const list = rects.get(rg);
+      if (list === null) draw = true;
+      else {
+        if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+        if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+        if (m.isInstancedMesh) { if (!m.boundingSphere) m.computeBoundingSphere(); if (!m.boundingBox) m.computeBoundingBox(); }
+        _sph.copy(m.isInstancedMesh ? m.boundingSphere : m.geometry.boundingSphere).applyMatrix4(m.matrixWorld);
+        _box.copy(m.isInstancedMesh ? m.boundingBox : m.geometry.boundingBox).applyMatrix4(m.matrixWorld);
+        draw = through(list);
+      }
+    }
+    const casts = !shadows || shadows.has(rg);
+    if (!draw) out.set(m, casts ? 'shadow' : 'off');
+    else if (!casts && m.castShadow) out.set(m, 'noshadow');
+  }
+  // small things without a part: drawn with the room they stand in (their shadows are too small
+  // to matter from another room)
+  for (const o of looseOf(zone)) {
+    if (!o.visible) continue;
+    _box.makeEmpty().expandByObject(o);
+    if (_box.isEmpty() || _box.getSize(_size).length() > LOOSE_SIZE) continue;
+    const c = cellAt(zone.cells, _box.getCenter(_c));
+    if (!c || c === start) continue;
+    const list = seen.get(c.id);
+    _box.getBoundingSphere(_sph);
+    if (!list || !through(list)) out.set(o, 'off');
+  }
+  return out;
+}
+
+// The zone's own children that belong to no part (cached until children are added or removed).
+function looseOf(zone) {
+  const kids = zone.group.children;
+  if (!zone._loose || zone._looseN !== kids.length) {
+    zone._looseN = kids.length;
+    zone._loose = kids.filter((o) => o !== zone.full && o !== zone.proxy && !has(o, (c) => c.userData.region || c.isLight));
+  }
+  return zone._loose;
+}
+// (a thing holding a light is left alone: hiding a light changes how many lights there are, and
+// three.js then rebuilds every shader)
+const has = (o, test) => { let r = false; o.traverse((c) => { if (test(c)) r = true; }); return r; };
+
+// Wraps the drawing of the player's view (Post.render) so that, for that one frame, only what
+// decide() leaves in is drawn. That covers every pass of the view: the water's mirror, the scene,
+// the water, the dust, and the sun's shadow map (drawn in whichever of them comes first). Light
+// probes and reflection photos are drawn outside it and still see the whole zone.
+export class Cells {
+  constructor(game) {
+    this.game = game; this.zones = []; this.enabled = true; this._out = new Map(); this._done = [];
+    if (!game.post) return;
+    const post = game.post, render = post.render.bind(post);
+    post.render = (scene, camera, opts) => {
+      this._apply(camera);
+      try { render(scene, camera, opts); } finally { this._restore(); }
+    };
+    if (game.env) game.env.sun.shadow.camera.layers.enable(SHADOW_ONLY_LAYER);
+  }
+
+  addZone(zone) {
+    if (!zone.cells || !zone.cells.length) return;
+    zone.cullables = [];
+    const keep = (o) => { if (o.isMesh && o.userData.region) zone.cullables.push(o); };
+    zone.full.traverse(keep);
+    for (const e of zone.group.children) if (e !== zone.full && e !== zone.proxy) e.traverse(keep);
+    this.zones.push(zone);
+  }
+
+  _apply(camera) {
+    if (!this.enabled) return;
+    camera.updateMatrixWorld();
+    for (const z of this.zones) {
+      if (!z.group.visible) continue;
+      decide(z, camera, this._out);
+      for (const [m, how] of this._out) {
+        this._done.push(m, m.layers.mask, m.visible, m.castShadow);
+        if (how === 'noshadow') m.castShadow = false;
+        // (a piece that casts no shadow anyway is simply hidden)
+        else if (how === 'off' || !m.castShadow || !m.layers.isEnabled(0)) m.visible = false;
+        else m.layers.set(SHADOW_ONLY_LAYER);
+      }
+    }
+  }
+
+  _restore() {
+    const d = this._done;
+    for (let i = 0; i < d.length; i += 4) { d[i].layers.mask = d[i + 1]; d[i].visible = d[i + 2]; d[i].castShadow = d[i + 3]; }
+    d.length = 0;
+  }
+}

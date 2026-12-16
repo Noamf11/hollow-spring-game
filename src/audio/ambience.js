@@ -6,7 +6,8 @@
 //   - the pool's water lapping at its rim
 //   - the iron-and-glass vault ticking as the evening cools it, in little clusters
 //   - swifts racing past outside now and then
-//   - once in a long while, a pigeon taking off somewhere up in the vault
+//   - once in a long while, a pigeon taking off somewhere up in the vault (or in any of the
+//     zone's `pigeon.places`), and, where `pigeon.coo` says, pigeons cooing in the dark
 //
 // Scheduling looks a little ahead: schedule(until) starts every sound due before `until` at its
 // exact time. The game calls it each frame a quarter of a second ahead; the browser test calls it
@@ -58,6 +59,7 @@ export class Ambience {
       vault: d.vault ? t + (this.first.vault ?? between(d.vault.every) * 0.6) : Infinity,
       swifts: d.swifts ? t + (this.first.swifts ?? between(d.swifts.every) * 0.6) : Infinity,
       pigeon: d.pigeon ? t + (this.first.pigeon ?? between(d.pigeon.every) * 0.5) : Infinity,
+      coo: d.pigeon && d.pigeon.coo ? t + (this.first.coo ?? between(d.pigeon.coo) * 0.4) : Infinity,
     };
   }
 
@@ -109,14 +111,18 @@ export class Ambience {
       }
     }
     while (C.lap < until) {
-      const r = this.env.rect && this.env.rect(d.lapping.water);
-      if (r) {
-        // a point on the rim, just inside the water
-        const side = Math.floor(R() * 4), u = R();
-        const x = side === 0 ? r.x0 + 0.15 : side === 1 ? r.x1 - 0.15 : lerp(r.x0, r.x1, u);
-        const z = side === 2 ? r.z0 + 0.15 : side === 3 ? r.z1 - 0.15 : lerp(r.z0, r.z1, u);
+      const r = this.env.rect && this.env.rect(d.lapping.water), A = d.lapping.along;
+      if (r || A) {
+        let x, z;
+        if (A) { const u = R(); x = lerp(A[0][0], A[1][0], u); z = lerp(A[0][1], A[1][1], u); }   // along one edge (the stage front)
+        else {
+          // a point on the rim, just inside the water
+          const side = Math.floor(R() * 4), u = R();
+          x = side === 0 ? r.x0 + 0.15 : side === 1 ? r.x1 - 0.15 : lerp(r.x0, r.x1, u);
+          z = side === 2 ? r.z0 + 0.15 : side === 3 ? r.z1 - 0.15 : lerp(r.z0, r.z1, u);
+        }
         const y = this.env.surfaceY(d.lapping.water, x, z);
-        if (y !== null && y !== undefined) eng.play('lap', { pos: [x, y, z], at: C.lap, volume: 0.7 + R() * 0.5 });
+        if (y !== null && y !== undefined) eng.play(d.lapping.sound || 'lap', { pos: [x, y, z], at: C.lap, volume: 0.7 + R() * 0.5 });
       }
       C.lap += between(d.lapping.every);
     }
@@ -132,6 +138,18 @@ export class Ambience {
     }
     while (C.swifts < until) { this._swifts(C.swifts); C.swifts += between(d.swifts.every); }
     while (C.pigeon < until) { this._pigeon(C.pigeon); C.pigeon += between(d.pigeon.every); }
+    while (C.coo < until) {
+      // one bird coos two or three times, then falls quiet
+      const p = this._pigeonSpot(), pitch = 0.9 + R() * 0.2;
+      for (let i = 0, n = 1 + Math.floor(R() * 3), at = C.coo; i < n; i++, at += 1.4 + R() * 0.8) this.eng.play('coo', { pos: p, at, pitch, volume: 0.6 + R() * 0.4 });
+      C.coo += between(d.pigeon.coo);
+    }
+  }
+
+  // Somewhere the pigeons are: one of the zone's places for them, or the one box it gives.
+  _pigeonSpot() {
+    const P = this.d.pigeon, R = this.R, B = P.places ? P.places[Math.floor(R() * P.places.length)] : P;
+    return [lerp(B.x[0], B.x[1], R()), lerp(B.y[0], B.y[1], R()), lerp(B.z[0], B.z[1], R())];
   }
 
   _drip(x, z, t) {
@@ -161,8 +179,7 @@ export class Ambience {
 
   // A pigeon takes off somewhere up in the vault and flies a few metres along it.
   _pigeon(t) {
-    const P = this.d.pigeon, R = this.R;
-    const a = [lerp(P.x[0], P.x[1], R()), lerp(P.y[0], P.y[1], R()), lerp(P.z[0], P.z[1], R())];
+    const R = this.R, a = this._pigeonSpot();
     const dz = (R() < 0.5 ? -1 : 1) * (6 + R() * 6), b = [a[0] + (R() - 0.5) * 6, a[1] + (R() - 0.5), a[2] + dz];
     const flaps = 7 + Math.floor(R() * 7);
     const v = this.eng.play('pigeon', { pos: a, at: t, flaps });

@@ -176,12 +176,21 @@ export class GI {
     this.pending.delete(name);
   }
 
+  // One pass over the whole grid, a few hundred probes at a time, waiting for the graphics driver
+  // to finish each lot before asking for the next. Asked for in one go, the many small cube
+  // pictures of a big zone (the Kursaal: 2592 probes, 6 pictures each) pile up in the driver
+  // before any of them is drawn: a software renderer peaked at 6.9 GB that way, 6.0 GB in lots.
+  _bakeInLots(e, pass, lot = 256) {
+    const gl = this.game.renderer.getContext();
+    for (let s = 0; s < e.total; s += lot) { this._bake(e, { start: s, count: Math.min(lot, e.total - s), pass }); gl.finish(); }
+  }
+
   // Bake a whole zone at once (used while loading, behind the loading screen).
   bakeNow(name, bounces = this.bounces) {
     const e = this.grids.get(name); if (!e || e.fixed || !this.enabled) return;
     if (!this.dummiesBaked) { for (const d of this.dummies) this._withBakeState(() => d.bake(this.game.renderer, this.game.scene, { cubemapSize: 8, far: 1 })); this.dummiesBaked = true; }
-    if (!e.baked) { this._bake(e, { bounces }); e.baked = true; }
-    else for (let p = 0; p <= bounces; p++) this._bake(e, { pass: p });
+    for (let p = 0; p <= bounces; p++) this._bakeInLots(e, p);
+    e.baked = true;
     if (this.job && this.job.name === name) this.job = null;
     this.pending.delete(name);
   }

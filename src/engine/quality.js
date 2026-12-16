@@ -2,7 +2,10 @@
 //   scale    fraction of the screen resolution that is actually rendered
 //   shadow   size of the sun's shadow map in pixels
 //   ao       samples for the corner-darkening effect (0 = off)
-//   vol      steps for the light shafts (0 = off); volTint colors them through stained glass
+//   vol      steps for the light shafts (0 = off); volTint colors them through stained glass.
+//            Thin shafts (a gap between boards, a lost pane) are missed between steps that are
+//            too far apart and come out as blots and dashes; about 30 is the least that reads
+//            as a smooth beam across a big hall
 //   bloom    number of blur levels for glow
 //   reflect  resolution factor of the pool's mirror reflection (0 = use the room image instead)
 //   tex      size of the painted textures
@@ -12,11 +15,12 @@
 //            per frame, and only as many as fit in giMs milliseconds of the frame
 //   hdrSky   the sky is an HDR photograph (skydome.js) instead of a formula
 //   lm       size of the baked-light pages (1 = as baked; 0.5 = half: a quarter of the memory)
+//   detail   small repeated pieces (balusters, seats) in full (1) or with fewer facets (0)
 export const PRESETS = {
-  low:    { scale: 0.6,  maxDpr: 1,   shadow: 1024, ao: 0,  vol: 0,  volTint: false, bloom: 4, fxaa: false, reflect: 0,    tex: 256,  aniso: 2,  lamps: 4,  dust: 1000, gi: 0.6, giPerFrame: 3, giMs: 1.5, hdrSky: false, lm: 0.5 },
-  medium: { scale: 0.85, maxDpr: 1,   shadow: 2048, ao: 6,  vol: 10, volTint: false, bloom: 5, fxaa: true,  reflect: 0,    tex: 512,  aniso: 4,  lamps: 8,  dust: 2500, gi: 1.0, giPerFrame: 4, giMs: 2, hdrSky: true, lm: 1 },
-  high:   { scale: 1.0,  maxDpr: 1.25, shadow: 4096, ao: 10, vol: 16, volTint: true,  bloom: 5, fxaa: true,  reflect: 0.5,  tex: 512,  aniso: 8,  lamps: 10, dust: 4000, gi: 1.0, giPerFrame: 6, giMs: 3, hdrSky: true, lm: 1 },
-  ultra:  { scale: 1.0,  maxDpr: 2,   shadow: 4096, ao: 14, vol: 24, volTint: true,  bloom: 6, fxaa: true,  reflect: 0.75, tex: 1024, aniso: 16, lamps: 12, dust: 6000, gi: 1.25, giPerFrame: 8, giMs: 4, hdrSky: true, lm: 1 },
+  low:    { scale: 0.6,  maxDpr: 1,   shadow: 1024, ao: 0,  vol: 0,  volTint: false, bloom: 4, fxaa: false, reflect: 0,    tex: 256,  aniso: 2,  lamps: 4,  dust: 1000, gi: 0.6, giPerFrame: 3, giMs: 1.5, hdrSky: false, lm: 0.5, detail: 0 },
+  medium: { scale: 0.85, maxDpr: 1,   shadow: 2048, ao: 6,  vol: 10, volTint: false, bloom: 5, fxaa: true,  reflect: 0,    tex: 512,  aniso: 4,  lamps: 8,  dust: 2500, gi: 1.0, giPerFrame: 4, giMs: 2, hdrSky: true, lm: 1, detail: 0 },
+  high:   { scale: 1.0,  maxDpr: 1.25, shadow: 4096, ao: 10, vol: 16, volTint: true,  bloom: 5, fxaa: true,  reflect: 0.5,  tex: 512,  aniso: 8,  lamps: 10, dust: 4000, gi: 1.0, giPerFrame: 6, giMs: 3, hdrSky: true, lm: 1, detail: 1 },
+  ultra:  { scale: 1.0,  maxDpr: 2,   shadow: 4096, ao: 14, vol: 24, volTint: true,  bloom: 6, fxaa: true,  reflect: 0.75, tex: 1024, aniso: 16, lamps: 12, dust: 6000, gi: 1.25, giPerFrame: 8, giMs: 4, hdrSky: true, lm: 1, detail: 1 },
 };
 export const ORDER = ['low', 'medium', 'high', 'ultra'];
 

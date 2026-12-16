@@ -39,7 +39,7 @@ export class Systems {
     const play = game.play, state = play.state;
     this.quests = new Quests(state, {
       // counted the way play.js counts them: by the zone each token was registered in
-      tokens: (zone) => ({ n: play.tokens.filter((t) => t.zone === zone && state.hasToken(t.id)).length, total: play.totals.get(zone) || 0 }),
+      tokens: (set) => ({ n: play.tokens.filter((t) => (t.set || t.zone) === set && state.hasToken(t.id)).length, total: play.totals.get(set) || 0 }),
       visited: (id) => state.hasVisited(id),
     }, (e) => this._questEvent(e));
     this.helper = game.helper = new Helper(game, { zone: 'greatHall', pos: [0, 0, 0] });

@@ -494,16 +494,37 @@ export const TUNING = {
     levels: {
       normal: { pace: 1, attack: 0.3, maxFalse: 4, quiet: 1,
         stalk: 1.5, behind: 3.4, lungeRange: 5.2, windup: 0.6, lungeSpeed: 8.5, lungeTurn: 2.2,
-        freezeWindup: true, holdMax: 5, loseSight: 5, flickerEvery: [3.5, 6] },
+        freezeWindup: true, holdMax: 5, loseSight: 5, flickerEvery: [3.5, 6], anomaly: 1 },
       hard: { pace: 1.6, attack: 0.45, maxFalse: 2, quiet: 0.7,
         stalk: 2.1, behind: 4.4, lungeRange: 6.2, windup: 0.38, lungeSpeed: 10.5, lungeTurn: 3,
-        freezeWindup: false, holdMax: 8, loseSight: 8, flickerEvery: [2.2, 4] },
+        freezeWindup: false, holdMax: 8, loseSight: 8, flickerEvery: [2.2, 4], anomaly: 1.3 },
     },
     // The death: seized (the view is yanked to the mask), shaken, darkness tears across, black,
     // then dive.respawn() at the last air station, and the picture comes back.
     kill: { seize: 0.32, shake: 1.7, black: 1.5, wake: 1.8, shakeAmount: 0.09, grace: 6 },
     // The lesser anomalies
     anomaly: { life: [5, 9], near: [5, 10], spectatorTurn: 1.6, handReach: 0.9, puppetDrop: 3.2 },
+
+    // Who an attack sends (weights): the Understudy most often, so it stays the one you dread;
+    // the hunting anomalies (rules: src/game/anomalies.js, figures: src/actors/anomalies.js) break
+    // the pattern, so you never quite know which rule will save you.
+    attackKinds: { understudy: 0.55, mannequin: 0.15, stagehand: 0.15, risen: 0.15 },
+    // The hunting anomalies. Each shows itself and makes its sound (`tell` seconds) before it
+    // may move at all: the warning comes first, always.
+    anomalies: {
+      life: 50,               // seconds: an attack by one of them ends after this, whatever happens
+      goneDist: 24,           // you got this far away: it is gone
+      seize: 1.05,            // this close to your eyes, its lunge has you
+      // a performer that moves only while you are not looking; a wooden creak each time it starts.
+      // It shows itself inside your view, just past the lamp's beam (appearAngle, radians off the
+      // view's centre): you have to have seen it once for its rule to be fair.
+      mannequin: { tell: 2.4, speed: 2.4, reach: 1.25, creakEvery: 0.8, appear: [7, 10], appearAngle: [0.36, 0.6] },
+      // a stagehand crawling overhead, ticking; over you it stops, ticks, and drops. The lamp
+      // drives it back up into the dark.
+      stagehand: { tell: 2.2, speed: 2.8, above: 2.4, drop: 1.4, tickEvery: 0.32, windup: 1.0, lungeSpeed: 6.5, lungeTurn: 2.4, lungeTime: 1.0, recoil: 2.4, recoilSpeed: 3.2, appear: [9, 12] },
+      // the audience turns as one (a murmur through the rows), then one stands and follows
+      risen: { tell: 2.8, slow: 0.6, speed: 2.2, lungeRange: 3.4, windup: 0.85, lungeSpeed: 6.2, lungeTurn: 2.2, lungeTime: 1.1, rows: 13, minDist: 3.5 },
+    },
   },
   // [/hunt]
 

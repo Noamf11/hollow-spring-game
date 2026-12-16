@@ -95,13 +95,18 @@ test('score pages are found through the flag with their id (as the journal reads
   assert.ok(back.flag('kursaal.score1') && !back.flag('kursaal.score2'), 'saved and loaded');
 });
 
-// The quests (src/game/quests/kursaal.js): the story's mission chain waits for 'kursaal.curtain'
-// and 'kursaal.score'. Every step must wait for something this zone really sets.
+// The quests (src/game/quests/kursaal.js): the story's missions are 'kursaal.finds' and
+// 'kursaal.breach' (src/game/story/chain.js); the stage and the score are side quests. Every step
+// must wait for something really set: this zone's play file, its air station, its finds, or the
+// way down into the Deep (src/world/zones/deep.story.js).
 test('the quests wait for flags the play file sets, and keep the ids the story expects', async () => {
   const { quests, notes, PLACES } = await import('../../src/game/quests/kursaal.js');
+  const { KURSAAL: FINDS, sentIds } = await import('../../src/game/finds.js');
+  const { station } = await import('../../src/game/story/flags.js');
   const ids = quests.map((q) => q.id);
-  assert.ok(ids.includes('kursaal.curtain') && ids.includes('kursaal.score'), ids.join());
-  const known = new Set([...Object.values(F), ...KURSAAL.pages]);
+  for (const id of ['kursaal.finds', 'kursaal.breach', 'kursaal.curtain', 'kursaal.score']) assert.ok(ids.includes(id), ids.join());
+  assert.equal(KURSAAL.station.id + '.set', station(3), 'the Kursaal holds air station 3');
+  const known = new Set([...Object.values(F), ...KURSAAL.pages, station(3), ...FINDS, ...sentIds(FINDS), 'deep.entered']);
   const flagsOf = (c) => (typeof c === 'string' ? [c] : c && c.count ? c.count : c && c.flag ? [c.flag] : []);
   for (const q of quests) {
     assert.equal(q.zone, 'kursaal');

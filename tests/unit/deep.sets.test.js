@@ -67,12 +67,42 @@ test('the stages under the music: each built district has lamps near its music p
   }
 });
 
-test('the frozen people: every kind a closed little body, coloured, standing on its origin', () => {
+test('the frozen people: every kind a body of the human kit, coloured, standing on its origin, coarse and fine', () => {
   for (const k of FIGURE_KINDS) {
-    const g = figureGeo(k);
-    assert.ok(g.attributes.color && g.attributes.uv && g.attributes.position.count / 3 < 700, `${k}: ${g.attributes.position.count / 3} triangles`);
+    const g = figureGeo(k), near = figureGeo(k, 'near');
+    // the coarse copy is drawn hundreds of times, the fine one only for the few nearest
+    assert.ok(g.attributes.color && g.attributes.uv && g.attributes.position.count / 3 < 800, `${k}: ${g.attributes.position.count / 3} triangles`);
+    assert.ok(near.attributes.position.count / 3 < 4000, `${k} near: ${near.attributes.position.count / 3} triangles`);
+    for (const a of ['hsPivot', 'hsPart']) assert.ok(g.attributes[a] && near.attributes[a], `${k}: ${a} for the figure shader`);
     g.computeBoundingBox();
     const b = g.boundingBox;
     assert.ok(b.min.y > -0.05 && b.max.y < 2.2 && b.max.y > 1.0, `${k} is person-sized (${b.min.y.toFixed(2)}..${b.max.y.toFixed(2)})`);
   }
+});
+
+test('the crowd: every figure gets its own cloth colour, some heads watch, the nearest are drawn finely', () => {
+  const { zone } = build('deep.opera');
+  const c = zone.crowd;
+  assert.ok(c && c.recs.length > 300, 'the opera has its audience');
+  assert.ok(c.watchers.length > 10 && c.watchers.length < c.recs.length * 0.3, `${c.watchers.length} watchers`);
+  for (const r of c.recs.slice(0, 50)) assert.ok(r.mesh.geometry.attributes.hsInst, 'per-figure numbers');
+  // stand in the stalls, looking at the stage: a few are swapped for their fine copy, and hidden coarse
+  const cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 100);
+  const r0 = c.recs[Math.floor(c.recs.length / 2)];
+  cam.position.set(r0.x, r0.y + 1.6, r0.z + 2.5); cam.lookAt(r0.x, r0.y + 0.8, r0.z); cam.updateMatrixWorld(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+  for (const u of zone.updaters) u(0.1, 1, { camera: cam });
+  assert.ok(c.near > 0 && c.near <= 64, `${c.near} drawn finely`);
+  const pooled = [...c.pools.values()].reduce((n, p) => n + p.mesh.count, 0);
+  assert.equal(pooled, c.near);
+  const m = new THREE.Matrix4(); r0.mesh.getMatrixAt(r0.i, m);
+  if (r0.near) assert.ok(Math.abs(m.determinant()) < 1e-9, 'its coarse copy is hidden');
+  // a watcher behind you turns its head toward you; one in view does not move
+  const w = c.watchers.find((r) => r.cell.group.visible !== false);
+  cam.position.set(w.head.x + 2.5, w.head.y, w.head.z + 1.5); cam.lookAt(w.head.x + 10, w.head.y, w.head.z + 6); cam.updateMatrixWorld(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+  for (let i = 0; i < 20; i++) for (const u of zone.updaters) u(0.1, 1, { camera: cam });
+  assert.ok(Math.abs(w.yaw) > 0.05, `the unseen watcher turned (${w.yaw.toFixed(2)})`);
+  const y0 = w.yaw;
+  cam.lookAt(w.head.x, w.head.y, w.head.z); cam.updateMatrixWorld(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+  for (let i = 0; i < 10; i++) for (const u of zone.updaters) u(0.1, 1, { camera: cam });
+  assert.equal(w.yaw, y0, 'seen, it holds still');
 });

@@ -23,6 +23,8 @@ import { addKursaalMaterials } from './world/zones/kursaal.mats.js';
 import { loadDressing } from './world/zones/kursaal.dress.js';
 import { Deep } from './world/zones/deep.js';   // [deep] the drowned city under the Kursaal, streamed
 import { DEEP_MODELS } from './world/zones/deep.dress.js';
+import { DeepStory } from './world/zones/deep.story.js';   // [story] the breach, the Deep's stations and story flags
+import { Salvage } from './world/zones/finds.play.js';     // [story] the finds you take and the baskets that send them up
 import { buildTown, wireTown } from './world/zones/town.js';       // [town] the square (docs/town.md)
 import { townMaterials } from './world/zones/town.mats.js';
 import { playTown } from './world/zones/town.play.js';
@@ -281,6 +283,8 @@ export class Game {
     this.play.addZone(town, playTown);     // [town]
     this.play.addZone(baths, playBaths); this.play.addZone(bathsEntrance, playBathsEntrance);   // [baths]
     this.play.addZone(street, playStreet); this.play.addZone(hotel, playHotel);   // [P2 street]
+    this.deepStory = new DeepStory(this);   // [story] after the zones: the Deep's stations, the Book, the way through the breach
+    this.salvage = new Salvage(this);       // [story] the finds lying in every place, and the salvage baskets
     // chairs, crates and floats placed by hand come to rest before the light is photographed
     this.physics.settle(1.5); this.play.syncAll();
 
@@ -345,7 +349,8 @@ export class Game {
     this.envProbe.capture(zone);
   }
 
-  // The places the title's "Choose a place" offers, in the order of the story; only those built.
+  // The places the title's "Choose a place" offers (?places=1, for testing), in the order of the
+  // story; only those built.
   places() {
     const all = [
       { zone: 'town', label: 'The square' },
@@ -366,11 +371,12 @@ export class Game {
 
   // Put the player at a place's start: the zone's start spawn, else its 'arrival' (or first)
   // bookmark. A district of the Deep is built first and its neighbours settled, as if swum to.
-  goTo(name) {
+  // spawn: one of the zone's spawns by name, or { pos, yaw } (the story's checkpoint: src/play/story.js).
+  goTo(name, spawn = 'start') {
     let z = this.world.zones.get(name);
     if (!z && this.deep && this.deep.streamer.entries.has(name)) { this.deep.load(name); z = this.world.zones.get(name); }
     if (!z) return false;
-    const s = z.spawns && z.spawns.start;
+    const s = spawn && typeof spawn === 'object' ? spawn : (z.spawns && (z.spawns[spawn] || z.spawns.start));
     const m = z.marks && (z.marks.arrival || Object.values(z.marks)[0]);
     let pos, yaw = 0;
     if (s) { pos = s.pos; yaw = s.yaw || 0; } else if (m) {
@@ -417,6 +423,8 @@ export class Game {
       this.lamps.update(dt);
       this.env.update(dt, this.camera.position, this.time);
       if (this.deep) this.deep.update(dt);   // [deep] after env: down there it puts the daylight out
+      if (this.deepStory) this.deepStory.update(dt);   // [story] the way down and up, and the Deep's story flags
+      if (this.salvage) this.salvage.update(dt);
       if (!this.gi.enabled) this.skyFill();
       this.lightmaps.update();          // how strong the baked sun, sky and lamp light is right now
       this.gi.update();
@@ -498,8 +506,8 @@ async function boot() {
     await game.init((p, label) => { fill.style.width = Math.round(p * 100) + '%'; if (label) text.textContent = label; });
     game.applySettings({});
     game.update(1 / 60);
-    // Start in the drowned city: add #deep (or ?start=deep) to the address. Until the story's
-    // breach in the Kursaal pit leads down there, this is the way in.
+    // Start in the drowned city: add #deep (or ?start=deep) to the address. A shortcut for
+    // testing: in the story the way in is the breach in the Kursaal's orchestra pit.
     if (!TEST && (location.hash === '#deep' || params.get('start') === 'deep')) {
       try { game.goTo('deep.opera'); game.ui.place = 'deep.opera'; } catch (e) { console.warn('deep start failed', e); }
     }

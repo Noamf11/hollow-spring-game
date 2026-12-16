@@ -13,9 +13,10 @@
 //   cues.muffle(on)              under water: everything dull
 //   cues.has(name)               is this one of ours?
 // Names: attendantStep, lanternCreak, hideBreath, lockerOpen, lockerClose; loop: attendantDrone.
-// [dive] airAlarm, gasp; [hunt] whisper, joints, stinger, scream (the creatures under the water).
+// [dive] airAlarm, gasp; [hunt] whisper, joints, stinger, scream (the creatures under the water);
+// limbCreak, knuckles, murmur (the hunting anomalies' warnings: src/actors/anomalies.js).
 
-export const CUE_NAMES = ['attendantStep', 'lanternCreak', 'hideBreath', 'lockerOpen', 'lockerClose', 'airAlarm', 'gasp', 'whisper', 'joints', 'stinger', 'scream'];
+export const CUE_NAMES = ['attendantStep', 'lanternCreak', 'hideBreath', 'lockerOpen', 'lockerClose', 'airAlarm', 'gasp', 'whisper', 'joints', 'stinger', 'scream', 'limbCreak', 'knuckles', 'murmur'];
 export const LOOP_NAMES = ['attendantDrone'];
 
 export class Cues {
@@ -193,6 +194,50 @@ const SYNTH = {
       const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f0 * 1.06, t + 1.2);
       const g = c.createGain(); env(g, t, peak * level, 0.02, 1.3);
       o.connect(g); g.connect(v); o.start(t); o.stop(t + 1.5);
+    }
+  },
+  // [hunt] A performer's wooden joints taking its weight again: a slow, dry groan that rises,
+  // with a knock at the end (the mannequin: it creaks each time it starts to move).
+  limbCreak(C, t, level, pan) {
+    const c = C.ctx, v = C._voice(pan);
+    const o = c.createOscillator(); o.type = 'sawtooth';
+    const f0 = 95 + Math.random() * 30;
+    o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f0 * 1.45, t + 0.55);
+    // a slow ratchet makes it grind like wood, not sing
+    const lfo = c.createOscillator(), lg = c.createGain(); lfo.type = 'square'; lfo.frequency.value = 23; lg.gain.value = f0 * 0.18; lfo.connect(lg); lg.connect(o.frequency);
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 520; bp.Q.value = 3.5;
+    const g = c.createGain(); env(g, t, 0.22 * level, 0.12, 0.5);
+    o.connect(bp); bp.connect(g); g.connect(v);
+    const n = C._noiseSrc(), kf = c.createBiquadFilter(); kf.type = 'bandpass'; kf.frequency.value = 900; kf.Q.value = 5;
+    const kg = c.createGain(); env(kg, t + 0.6, 0.35 * level, 0.003, 0.06);
+    n.connect(kf); kf.connect(kg); kg.connect(v);
+    o.start(t); lfo.start(t); o.stop(t + 0.75); lfo.stop(t + 0.75); n.start(t, Math.random() * 0.5); n.stop(t + 0.75);
+  },
+  // [hunt] Knuckles on boards overhead, quick and uneven (the stagehand crawling above you).
+  knuckles(C, t, level, pan) {
+    const c = C.ctx, v = C._voice(pan);
+    for (let i = 0; i < 3; i++) {
+      const a = t + i * (0.045 + Math.random() * 0.05), n = C._noiseSrc(), bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1500 + Math.random() * 900; bp.Q.value = 9;
+      const g = c.createGain(); env(g, a, 0.32 * level, 0.001, 0.03);
+      n.connect(bp); bp.connect(g); g.connect(v); n.start(a, Math.random() * 0.8); n.stop(a + 0.06);
+    }
+  },
+  // [hunt] A whole audience drawing breath at once, then a low murmur through the rows (the
+  // drowned audience turning to you as one).
+  murmur(C, t, level, pan) {
+    const c = C.ctx, v = C._voice(pan);
+    const n = C._noiseSrc(), f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 2.2;
+    f.frequency.setValueAtTime(260, t); f.frequency.linearRampToValueAtTime(520, t + 0.5); f.frequency.linearRampToValueAtTime(330, t + 2.2);
+    const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.2 * level, t + 0.45);
+    for (let i = 0; i < 8; i++) g.gain.linearRampToValueAtTime((0.08 + 0.1 * Math.random()) * level, t + 0.6 + i * 0.2);
+    g.gain.linearRampToValueAtTime(0, t + 2.6);
+    n.connect(f); f.connect(g); g.connect(v); n.start(t, Math.random() * 0.5); n.stop(t + 2.7);
+    // under it, many low voices a little out of tune with each other
+    for (const f0 of [98, 104, 117, 131]) {
+      const o = c.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f0 * 0.94, t + 2.4);
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 400;
+      const og = c.createGain(); env(og, t + 0.2, 0.025 * level, 0.5, 1.9);
+      o.connect(lp); lp.connect(og); og.connect(v); o.start(t); o.stop(t + 2.7);
     }
   },
   // [hunt] A scream through the water: a held note bending down and breaking, muffled.

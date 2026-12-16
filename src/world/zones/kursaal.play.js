@@ -263,6 +263,26 @@ export function playKursaal(play, zone, game) {
     play.token({ id: KURSAAL.pages[i], zone: Z, kind: 'page', spin: false, radius: 0.16, pos: [x, y, z], mesh: page, glint });
   });
 
+  // ------------------------------------------------------------------ the dive: air station 3, the breach
+  // [dive] Air station 3, just inside the west stalls door where the water begins: hold E to set it
+  // up (the Kursaal mission's first step). You wake a step east of it, in the water, facing it.
+  const S3 = KURSAAL.station;
+  if (game.dive) game.dive.station({ id: S3.id, zone: Z, pos: S3.pos, yaw: S3.yaw });
+  // The breach (docs/dive.md): the pit floor has given way in a ragged hole. The boards stay solid
+  // underfoot (the hall's light is baked over them, and a new hole would need a new bake): what you
+  // see is the hole, black and edged with broken boards and silt, and diving down into it takes
+  // you through (src/world/zones/deep.story.js). Seeing it from the bottom of the pit, close
+  // enough for the lamp, is the step 'see' of the mission 'kursaal.breach'.
+  const BR = KURSAAL.breach, [bx, by, bz] = BR.pos;
+  const hole = breachMeshes(BR.hole); hole.position.set(bx, by, bz); add(hole);
+  zone.updaters.push(() => {
+    if (flag(F.breachFound) || !game.player || !game.player.underwater) return;
+    const c = game.camera.position;
+    if (Math.hypot(c.x - bx, c.z - bz) > BR.see || c.y > by + 2.4) return;
+    set(F.breachFound);
+    if (game.ui) game.ui.subtitle('The pit floor has given way. The water goes down through the hole, further than your lamp reaches. It is warmer here.', 6);
+  });
+
   // ------------------------------------------------------------------ the saved state, applied
   if (flag(F.lightsOn)) game.lamps.set(Z, KURSAAL.lampGroup, true, { instant: true });
   if (flag(F.curtainUp)) reachTop(true);
@@ -365,4 +385,34 @@ function scoreTexture() {
   for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(130,90,40,${0.05 + R() * 0.15})`; g.beginPath(); g.arc(R() * W, R() * H, 1 + R() * 3, 0, Math.PI * 2); g.fill(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
+}
+
+// The breach's look: a ragged black hole in the pit floor (an ellipse of rx by rz with a broken
+// edge), a rim of silt round it, and the ends of snapped floor boards hanging over it. Its centre
+// is the group's origin, on the floor. Basic materials: the hole is darkness, nothing lights it.
+function breachMeshes({ rx, rz }) {
+  const R = rng(1979), g = new THREE.Group();
+  const ragged = (sx, sz, jit) => {
+    const s = new THREE.Shape(), n = 28;
+    for (let i = 0; i <= n; i++) {
+      const a = (i / n) * Math.PI * 2, k = i === n ? 1 : 1 - jit + R() * jit * 2;
+      const x = Math.cos(a) * sx * k, z = Math.sin(a) * sz * k;
+      if (i === 0) s.moveTo(x, z); else s.lineTo(x, z);
+    }
+    return new THREE.ShapeGeometry(s).rotateX(Math.PI / 2);
+  };
+  const silt = new THREE.Mesh(ragged(rx + 0.45, rz + 0.4, 0.14), new THREE.MeshBasicMaterial({ color: 0x1a1712, transparent: true, opacity: 0.75, depthWrite: false }));
+  const dark = new THREE.Mesh(ragged(rx, rz, 0.12), new THREE.MeshBasicMaterial({ color: 0x010203 }));
+  silt.position.y = 0.012; dark.position.y = 0.02;
+  g.add(silt, dark);
+  const wood = new THREE.MeshBasicMaterial({ color: 0x2a1d12 });
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + R() * 0.5, len = 0.35 + R() * 0.4;
+    const board = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.025, len), wood);
+    board.position.set(Math.cos(a) * (rx - len * 0.3), 0.03 - R() * 0.05, Math.sin(a) * (rz - len * 0.3));
+    board.rotation.set(-0.2 - R() * 0.35, -a + Math.PI / 2, 0);
+    g.add(board);
+  }
+  g.name = 'kursaal.breach';
+  return g;
 }

@@ -1,21 +1,24 @@
-// The story as data (docs/story.md): the cast and its lines (src/game/dialogue/), the chain of
-// missions (src/game/story/chain.js) and the flags the zones promise (src/game/story/flags.js).
+// The dive story as data (docs/dive.md): the cast and its lines (src/game/dialogue/), the chain of
+// missions (src/game/story/chain.js), the finds, the radio and the flags the zones promise.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CAST } from '../../src/game/dialogue/index.js';
 import { CHAIN, linkFiles, linkQuest } from '../../src/game/story/chain.js';
-import { ZONES, ZONE_FLAGS } from '../../src/game/story/flags.js';
+import { ZONES, ZONE_FLAGS, STATIONS, station } from '../../src/game/story/flags.js';
+import { KURSAAL } from '../../src/game/kursaal.js';
 import { check, Quests } from '../../src/game/quests.js';
 import { GameState } from '../../src/game/state.js';
 import * as greatHall from '../../src/game/quests/greatHall.js';
 import * as kursaal from '../../src/game/quests/kursaal.js';
 import * as town from '../../src/game/quests/town.js';
-import * as underworks from '../../src/game/quests/underworks.js';
-import * as finale from '../../src/game/quests/finale.js';
+import * as deep from '../../src/game/quests/deep.js';
+import { FINDS, list, money, sentFlag, LAST } from '../../src/game/finds.js';
+import { RADIO, Radio } from '../../src/game/radio.js';
+import { objective, Nudge, Arrivals, areaOf } from '../../src/game/story/guide.js';
 
-const ALL_FILES = [greatHall, kursaal, town, underworks, finale];
+const ALL_FILES = [greatHall, kursaal, town, deep];
 // The files the story owns (the Kursaal's quests belong to its builder and have their own tests).
-const STORY_FILES = [greatHall, town, underworks, finale];
+const STORY_FILES = [greatHall, kursaal, town, deep];
 const QUESTS = new Map(ALL_FILES.flatMap((f) => f.quests).map((q) => [q.id, q]));
 const NODES = new Map(CAST.nodes.map((n) => [n.id, n]));
 const NPCS = new Map(CAST.npcs.map((n) => [n.id, n]));
@@ -58,6 +61,7 @@ function conditions() {
   }
   for (const n of CAST.nodes) for (const c of n.choices || []) out.push([n.id + ' choice', c.need]);
   for (const e of CAST.echoes) out.push([e.id + ' when', e.when]);
+  for (const l of RADIO) out.push(['radio ' + l.id, l.when]);
   return out.filter(([, c]) => c !== undefined);
 }
 
@@ -69,6 +73,7 @@ function storySets() {
     for (const c of n.choices || []) for (const k of Object.keys(c.set || {})) set.add(k);
     set.add('seen:' + n.id);
   }
+  for (const l of RADIO) set.add('radio.' + l.id);
   for (const e of CAST.echoes) { set.add(e.id); for (const k of Object.keys(e.set || {})) set.add(k); }
   return set;
 }
@@ -149,8 +154,8 @@ test('no line is longer than 40 words (and most are much shorter)', () => {
   assert.ok(mean <= 20, 'lines are short on average: ' + mean.toFixed(1));
 });
 
-test('the chain is one line through 12 to 15 missions that all exist', () => {
-  assert.ok(CHAIN.length >= 12 && CHAIN.length <= 15, CHAIN.length + ' missions');
+test('the chain is one line through 7 missions that all exist', () => {
+  assert.ok(CHAIN.length === 7, CHAIN.length + ' missions');
   assert.equal(new Set(CHAIN).size, CHAIN.length, 'no mission twice');
   for (const id of CHAIN) assert.ok(QUESTS.has(id), id + ' is in a quest file');
   // each one starts exactly when the one before is complete (and its own start, if any, holds)
@@ -205,31 +210,128 @@ test('every flag a condition waits for is set by the story or promised by a zone
   // a note the story hands out (Blandine's letter, Inès's page) is a note some quest file knows
   for (const k of sets) if (!k.startsWith('seen:') && /\.(note\.|score\d)/.test(k)) assert.ok(notes.has(k), k + ' is a note in a quest file');
   // and the flags the story sets itself are the story's, or such a note
-  for (const k of sets) if (!k.startsWith('seen:') && !CAST.echoes.some((e) => e.id === k)) assert.ok(k.startsWith('story.') || notes.has(k), 'unexpected flag set by a line: ' + k);
+  for (const k of sets) if (!k.startsWith('seen:') && !CAST.echoes.some((e) => e.id === k)) assert.ok(k.startsWith('story.') || k.startsWith('radio.') || notes.has(k), 'unexpected flag set by a line: ' + k);
 });
 
-test('playing the story through: each mission hands straight to the next', () => {
-  // A quest book over all the linked files; the flags each mission waits for are set one by one,
-  // in story order, and the next mission must start as soon as the last one is complete.
-  const state = new GameState(), visited = new Set(), events = [];
+// The six air stations are the ids the zones register with game.dive.station() (setting one up
+// sets '<id>.set'): the square, the Great Hall, the Kursaal, and three in the Deep's layout.
+test('the air stations are numbered in story order, by the ids the zones give them', () => {
+  assert.equal(STATIONS.length, 6);
+  assert.deepEqual(STATIONS.slice(0, 3), ['town.station1', 'greatHall.station1', 'kursaal.station1']);
+  assert.deepEqual(STATIONS.slice(3), ['deep.station.arrival', 'deep.station.stage', 'deep.station.descent']);
+  assert.equal(station(1), 'town.station1.set');
+  for (let n = 1; n <= 6; n++) assert.ok(ZONE_FLAGS.has(station(n)), station(n) + ' is promised by a zone');
+});
+
+test('the radio: lines are short, in order, and play one at a time as the story goes', () => {
+  assert.equal(new Set(RADIO.map((l) => l.id)).size, RADIO.length, 'radio ids are unique');
+  for (const l of RADIO) assert.ok(words(l.text) <= 40, `${l.id}: ${words(l.text)} words`);
+  const state = new GameState(), r = new Radio(state, { flag: (n) => state.flag(n), done: () => false, tokens: () => ({ n: 0, total: 0 }), visited: () => false });
+  assert.equal(r.update(), null, 'silent at the start');
+  state.setFlag(station(1), true);
+  assert.equal(r.update().id, 'check');
+  assert.equal(r.update(), null, 'a line plays once');
+});
+
+test('finds: values, flags and the company list add up', () => {
+  assert.equal(new Set(FINDS.map((f) => f.id)).size, FINDS.length);
+  for (const f of FINDS) { assert.match(f.id, /^find\.[a-zA-Z]+\.[a-zA-Z]+$/); assert.ok(f.value > 0 && f.weight > 0 && f.name && isPos(f.lies.pos), f.id); }
+  assert.equal(FINDS.filter((f) => f.last).length, 1, 'one last find');
+  assert.equal(LAST, 'find.deep.prompterBook');
+  const flags = {}, ctx = { flag: (n) => flags[n] };
+  const total = FINDS.reduce((a, f) => a + f.value, 0);
+  assert.deepEqual(money(ctx), { earned: 0, missing: total, total });
+  flags[FINDS[0].id] = true;
+  assert.equal(list(ctx)[0].state, 'found');
+  flags[sentFlag(FINDS[0].id)] = true;
+  assert.equal(list(ctx)[0].state, 'sent');
+  assert.equal(money(ctx).earned, FINDS[0].value);
+});
+
+// The whole story, start to escape: each step sets the flags a player would, the way a zone's play
+// file or a dialogue line does, and the next mission must start as soon as the last is complete.
+test('playing the story through: the van, the hall, the Kursaal, the breach, the Deep, the escape', () => {
+  const state = new GameState(), visited = new Set(), events = [], radio = [];
   const q = new Quests(state, { tokens: () => ({ n: 0, total: 8 }), visited: (id) => visited.has(id), time: () => 0 }, (e) => events.push(e));
   for (const f of linkFiles(ALL_FILES)) q.add(f);
+  const r = new Radio(state, q.ctx, (l) => radio.push(l.id));
+  const set = (...fl) => { fl.forEach((f) => state.setFlag(f, true)); q.update(); q.update(); while (r.update()); };
+  const sendAll = (ids) => ids.forEach((id) => set(id, sentFlag(id)));
   const active = () => CHAIN.filter((id) => q.view(id).state === 'active');
-  assert.deepEqual(active(), [CHAIN[0]], 'only the first mission is open at the start');
-  for (let i = 0; i < CHAIN.length; i++) {
-    const quest = QUESTS.get(CHAIN[i]);
-    for (const l of [...leaves(quest.start), ...quest.steps.flatMap((s) => leaves(s.when))]) {
-      if (l.kind === 'flag') state.setFlag(l.id, true);
-      if (l.kind === 'visited') visited.add(l.id);
-    }
-    // the game looks at the quests twice a second; a mission defined earlier in the files than the
-    // one before it starts at the next look, half a second later
-    // where a mission ends you already stand where the next one may ask you to have been (Gaston
-    // sits on the Kursaal's portico, inside the Kursaal zone, so the Kursaal's own start holds)
-    if (i + 1 < CHAIN.length) for (const l of leaves(QUESTS.get(CHAIN[i + 1]).start)) if (l.kind === 'visited') visited.add(l.id);
-    q.update(); q.update();
-    assert.equal(q.view(CHAIN[i]).state, 'done', CHAIN[i] + ' is done');
-    if (i + 1 < CHAIN.length) assert.deepEqual(active(), [CHAIN[i + 1]], `after ${CHAIN[i]}, ${CHAIN[i + 1]} is the one mission open`);
-  }
+  const next = (id) => { assert.equal(q.view(id).state, 'done', id + ' is done'); const i = CHAIN.indexOf(id); if (i + 1 < CHAIN.length) assert.deepEqual(active(), [CHAIN[i + 1]], `after ${id}, ${CHAIN[i + 1]} is the one mission open`); };
+  assert.deepEqual(active(), ['town.van'], 'only the van is open at the start');
+  // 1 the van in the square: the contact (his talk is data, tested above), the kit, air station 1
+  const talk = CAST.npcs.find((n) => n.id === 'town.npc.contact');
+  const first = talk.talk.find((t) => t.when === undefined || check(t.when, q.ctx));
+  assert.equal(first.node, 'town.contact.hello', 'the contact greets you first');
+  set('story.contact.met'); set('story.kit.taken'); assert.equal(q.view('town.van').state, 'active');
+  set(station(1)); next('town.van');
+  // 2 the hall's lamps, then 3 its finds
+  set(station(2), 'greatHall.lampsOn'); next('greatHall.lamps');
+  visited.add('greatHall');
+  const hall = FINDS.filter((f) => f.zone === 'greatHall').map((f) => f.id);
+  hall.forEach((id) => set(id)); assert.equal(q.view('greatHall.finds').state, 'active', 'found is not yet sent');
+  sendAll(hall); visited.add('kursaal'); q.update(); next('greatHall.finds');
+  // 4 the Kursaal
+  set(station(3));
+  const kur = FINDS.filter((f) => f.zone === 'kursaal').map((f) => f.id);
+  kur.forEach((id) => set(id)); sendAll(kur); next('kursaal.finds');
+  // 5 the breach
+  set(KURSAAL.flags.breachFound); assert.equal(q.view('kursaal.breach').state, 'active');
+  set('deep.entered'); next('kursaal.breach');
+  // 6 the Deep: four of six
+  const dist = FINDS.filter((f) => f.zone.startsWith('deep.') && !f.last).map((f) => f.id);
+  set(station(4)); dist.slice(0, 3).forEach((id) => set(id)); assert.equal(q.view('deep.finds').state, 'active', 'three are not enough');
+  set(dist[3]); sendAll(dist.slice(0, 4)); next('deep.finds');
+  // 7 the Book wakes the city; the escape; the van
+  set(station(5), station(6), LAST, 'deep.cityAwake', sentFlag(LAST));
+  assert.equal(q.view('deep.escape').state, 'active');
+  set('deep.escaped');
+  const truth = talk.talk.find((t) => t.when === undefined || check(t.when, q.ctx));
+  assert.equal(truth.node, 'town.contact.truth', 'at the van the company’s reason comes out');
+  set('story.ending'); assert.equal(q.view('deep.escape').state, 'done');
   assert.ok(events.some((e) => e.type === 'complete' && e.quest === CHAIN[CHAIN.length - 1]), 'the story ends');
+  assert.equal(money(q.ctx).earned, hall.concat(kur, dist.slice(0, 4), [LAST]).reduce((a, id) => a + FINDS.find((f) => f.id === id).value, 0));
+  assert.deepEqual(radio, RADIO.map((l) => l.id).filter((id) => radio.includes(id)), 'radio lines keep their order');
+  for (const id of ['check', 'hallDone', 'kursaalDone', 'breach', 'awake', 'escaped']) assert.ok(radio.includes(id), 'radio line ' + id);
+});
+
+// What the screen says to do (src/game/story/guide.js, shown by src/play/story.js): always the open
+// mission's step, handed on as each mission ends; the radio repeats the advice after a minute
+// without progress; each area is named as you come into it.
+test('the guide: the objective follows the chain, the radio nudges, areas are named', () => {
+  const state = new GameState(), visited = new Set();
+  const q = new Quests(state, { tokens: () => ({ n: 0, total: 8 }), visited: (id) => visited.has(id), time: () => 0 });
+  for (const f of linkFiles(ALL_FILES)) q.add(f);
+  const set = (...fl) => { fl.forEach((f) => state.setFlag(f, true)); q.update(); q.update(); };
+  let o = objective(q);
+  assert.equal(o.mission, 'town.van');
+  assert.match(o.title + ' ' + o.text, /van/, 'a new game names the van');
+  assert.ok(o.target && o.target.zone === 'town' && isPos(o.target.pos), 'and marks a place');
+  set('story.contact.met', 'story.kit.taken'); assert.equal(objective(q).step, 'station');
+  set(station(1)); o = objective(q);
+  assert.equal(o.mission, 'greatHall.lamps', 'the van done, the hall is next');
+  assert.equal(o.target.zone, 'town', 'pointed at the north door from the square');
+  visited.add('greatHall'); set(); assert.equal(objective(q).step, 'switch');
+  set('greatHall.lampsOn'); assert.equal(objective(q).mission, 'greatHall.finds');
+  // the radio: nothing for a minute, then the step's advice, not again until a clearer hint
+  const n = new Nudge({ after: 60, gap: 45 });
+  o = objective(q);
+  assert.equal(n.update(59, o), null);
+  const line = n.update(2, o);
+  assert.ok(typeof line === 'string' && line.length > 10, line);
+  assert.equal(n.update(100, o), null, 'once per hint');
+  assert.equal(n.update(70, { ...o, hint: { level: 1, text: 'Look up.' } }), 'Look up.', 'a clearer hint is said');
+  assert.equal(n.update(30, { ...o, step: 'next' }), null, 'a new step waits its minute again');
+  // areas
+  const a = new Arrivals({ cool: 25 });
+  const t = (dt, z) => { const r = a.update(dt, z); return r && [r.title, r.first]; };
+  assert.deepEqual(t(0.1, 'town'), ['The square', true]);
+  assert.equal(t(5, 'town'), null);
+  assert.deepEqual(t(5, 'kursaal'), ['The Kursaal', true]);
+  assert.equal(t(5, 'town'), null, 'stepping back over the curb says nothing');
+  assert.deepEqual(t(5, 'deep.shaft'), ['The breach', true]);
+  assert.deepEqual(t(5, 'deep.opera'), ['The drowned city', true]);
+  assert.equal(areaOf('deep.opera').sub, 'The Opera Palace');
+  assert.deepEqual(t(60, 'kursaal'), ['The Kursaal', false], 'later, named again without the dip');
 });

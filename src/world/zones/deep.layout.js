@@ -178,7 +178,7 @@ export const DEEP = {
   // The first stage: the 1912 opening night's own stage, at the foot of the north cliffs, the
   // deepest place in the city. The last find lies on it (its id and value: STORY). Taking it wakes
   // the whole city; the way out is back up the Descent, through the Crossing and the Opera Street.
-  lastFind: { id: 'find.deep.firstNight', zone: 'deep.cliffs', x: 0, y: -87.2, z: -404, stage: box(-9, 9, -89, -86.6, -410, -396) },
+  lastFind: { id: 'find.deep.prompterBook', zone: 'deep.cliffs', x: 0, y: -87.2, z: -404, stage: box(-9, 9, -89, -86.6, -410, -396) },
 
   // ---------------------------------------------------------------- water and streaming
   // The water of the Deep: dark, cold, a little silty. You see 20-35 m; the darkness hides the

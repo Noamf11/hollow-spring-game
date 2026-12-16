@@ -53,7 +53,8 @@ await new Promise((r) => setTimeout(r, 400));
 const browser = await chromium.launch({ channel: 'chromium', args: ['--use-gl=angle', (process.env.HS_ANGLE || '--use-angle=swiftshader'), '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });
 const logs = [];
 const watch = (page) => {
-  page.on('console', (m) => { const t = m.text(); if (!/GPU stall|GL Driver Message/.test(t) && (m.type() === 'error' || m.type() === 'warning')) logs.push(`[${m.type()}] ${t}`); });
+  // (the Great Hall's bake is older than its geometry on master: the live bounce light stands in, as in play.js)
+  page.on('console', (m) => { const t = m.text(); if (!/GPU stall|GL Driver Message|baked light not used/.test(t) && (m.type() === 'error' || m.type() === 'warning')) logs.push(`[${m.type()}] ${t}`); });
   page.on('pageerror', (e) => logs.push('[pageerror] ' + (e.stack || e.message)));
 };
 const waitReady = (page) => page.waitForFunction(() => window.__game && (window.__game.ready || window.__game.failed), null, { timeout: 180000 });
@@ -116,6 +117,9 @@ async function testMode([W, H]) {
   await ev(() => { window.__game.game.ui.showTitle(); window.__game.step(1); });
   check(await ev(() => window.__game.game.ui.screen) === 'title', `${tag}: title shows`);
   check(await page.textContent('.hs-begin') === 'Begin', `${tag}: a fresh game says Begin`);
+  // the story leads the player: no "Choose a place" on the title (only with ?places=1, for tests)
+  const menu = await ev(() => [...document.querySelectorAll('.hs-title .hs-btn')].map((b) => b.textContent).join());
+  check(menu === 'Begin,Settings,Controls', `${tag}: the title offers Begin, Settings and Controls`, menu);
   // in test mode the title camera stands still unless the test moves it on
   const cam0 = await ev(() => window.__game.game.camera.position.toArray());
   await ev(() => window.__game.step(30));
@@ -170,9 +174,10 @@ async function testMode([W, H]) {
   await page.click('.hs-begin');
   const st = await ev(() => { const g = window.__game.game; return { started: g.started, player: g.player.enabled, screen: g.ui.screen, focusInUi: document.getElementById('ui').contains(document.activeElement) }; });
   check(st.started && st.player && st.screen === null && !st.focusInUi, `${tag}: Begin starts the game, closes the title and lets go of the keyboard`, JSON.stringify(st));
+  const at = await ev(() => ({ zone: window.__game.game.world.current.name, hud: window.__game.game.ui.hud.objectiveText }));
+  check(at.zone === 'town' && /van/i.test(at.hud || ''), `${tag}: a new game starts at the van, the objective says so`, JSON.stringify(at));
   await ev(() => window.__game.step(90));       // a moment of play
-  // A new game starts in the Kursaal, which has no tokens yet; the count is checked in the great
-  // hall (8 tokens), so go there.
+  // The tokens are counted in the great hall (8 tokens), so go there.
   await ev(() => { window.__game.go('greatHall'); window.__game.step(2); });
 
   // pause

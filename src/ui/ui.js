@@ -48,6 +48,8 @@ const mayFocus = () => {
   return !ua || ua.isActive;
 };
 
+// "Choose a place" on the title is for testing only (?places=1): players follow the story.
+const PLACES_MENU = (() => { try { return new URLSearchParams(location.search).get('places') === '1'; } catch (e) { return false; } })();
 const HAND_DIP = 0.6, HAND_OPEN = 1.7;   // Begin: the picture sinks to dark, then opens on your own eyes
 
 export class UI {
@@ -114,6 +116,11 @@ export class UI {
   // starts the sound, which browsers only allow inside a click.
   begin() {
     this._sound();
+    // The story decides where you are: a new game starts at the van, a game loaded from the save
+    // resumes at its last air station (game.story), and Continue after the pause menu's "Return to
+    // title" carries on where you stood. A place chosen on the title (or #deep) wins.
+    const s = this.game.story;
+    if (!this.place && s && !this._played) this.place = this._hasProgress() ? s.checkpoint() : s.start();
     this._lockWatch = 1.5;
     this._beginClick = true;
     try { this.game.start(); } finally { this._beginClick = false; }
@@ -123,11 +130,21 @@ export class UI {
     const g = this.game;
     if (this.stack[0] === 'title') this.setStack([]);
     if (!this.titleOn) return;
+    this._played = true;
     if (this._beginClick && !g.test) {
       // a short dip to dark hides the cut from the drifting camera to the player's eyes
       this._hand = { t: 0, swapped: false, from: this.veil };
       if (g.player) g.player.enabled = false;
-    } else this._endTitle();
+    } else { this._goPlace(); this._endTitle(); }
+  }
+
+  // Put the player at the place Begin chose: a zone's name, or { zone, spawn } (a spawn's name or
+  // { pos, yaw }).
+  _goPlace() {
+    const p = this.place, g = this.game;
+    this.place = null;
+    if (!p || !g.goTo) return;
+    if (typeof p === 'string') g.goTo(p); else g.goTo(p.zone, p.spawn);
   }
 
   _endTitle() {
@@ -230,7 +247,7 @@ export class UI {
     if (h.t < HAND_DIP) return h.from + (1 - h.from) * smoothstep(0, HAND_DIP, h.t);
     if (!h.swapped) {
       h.swapped = true;
-      if (this.place && g.goTo) { g.goTo(this.place); this.place = null; }   // a place chosen on the title
+      this._goPlace();     // where the story (or a place chosen on the title) puts you
       if (g.player) g.player.enabled = true;
       if (g.camera && g.settings) { g.camera.fov = g.settings.fov; g.camera.updateProjectionMatrix(); }
       if (g.post) g.post.snapAdapt = true;
@@ -310,15 +327,16 @@ export class UI {
       h('div', { class: 'hs-title-inner' },
         h('div', { class: 'hs-orn', 'aria-hidden': 'true' }),
         h('h1', { class: 'hs-name', 'data-box': '' }, 'Hollow Spring'),
-        h('p', { class: 'hs-sub', 'data-box': '' }, 'The baths closed long ago. The light still comes in.'),
+        h('p', { class: 'hs-sub', 'data-box': '' }, 'The town is calm above the water. Below it, the music never stopped.'),
         this._menu([this.beginBtn,
           this._btn('Settings', () => { this._sound(); this.open('settings'); }),
           this._btn('Controls', () => { this._sound(); this.open('controls'); }),
-          this._btn('Choose a place', () => { this._sound(); this.open('places'); })])));
+          // (for testing only, with ?places=1 in the address: the story leads the player everywhere)
+          PLACES_MENU ? this._btn('Choose a place', () => { this._sound(); this.open('places'); }) : null].filter(Boolean))));
   }
 
-  // "Choose a place": start anywhere that is built (game.places() lists them). The list is made
-  // when the panel opens, because places appear as zones are added (the Deep's districts too).
+  // "Choose a place" (?places=1 only): start anywhere that is built (game.places() lists them). The
+  // list is made when the panel opens, because places appear as zones are added (the Deep's districts too).
   _buildPlaces() {
     this.placesList = h('div', { class: 'hs-clist hs-places' });
     return h('section', { class: 'hs-panel hs-controls', role: 'dialog', 'aria-label': 'Choose a place' },

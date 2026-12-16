@@ -1,16 +1,16 @@
 {
  "about": "Where the build of Hollow Spring stands. One file: the progress page (progress/index.html) and the terminal command (npm run progress) both read it. Update it whenever a task starts or finishes. Hours are building time, a guess: low and high. status is done, doing or todo.",
- "updated": "2026-12-16T12:00:00Z",
+ "updated": "2026-12-16T10:38:00Z",
  "started": "2026-12-14T08:47:00Z",
  "picture": {
   "file": "hall.webp",
   "caption": "The Great Thermal Hall in a test picture, with the new water"
  },
  "nextLink": {
-  "what": "real people instead of blocks, a readable drowned city, and one storyline that starts at the company van",
+  "what": "a full play-through on the Mac, baked light for the Kursaal, and polish from pictures",
   "hours": [
-   1,
-   3
+   2,
+   4
   ]
  },
  "milestones": [
@@ -242,15 +242,19 @@
     },
     {
      "t": "Rewrite for the dive: the company, the contract, the finds, the escape",
-     "s": "doing"
+     "s": "done"
     },
     {
      "t": "Finds to retrieve, with values, and the salvage basket",
-     "s": "doing"
+     "s": "done"
     },
     {
      "t": "One guided storyline: Begin at the company van, the goal always on screen, radio hints; no place menu",
-     "s": "doing"
+     "s": "done"
+    },
+    {
+     "t": "The whole chain played through by hand on a real graphics card, start to end",
+     "s": "todo"
     }
    ]
   },
@@ -331,7 +335,7 @@
     },
     {
      "t": "Lesser anomalies and the scare director (paced jump scares)",
-     "s": "doing"
+     "s": "done"
     },
     {
      "t": "Death sequence and back to the last air station",
@@ -384,7 +388,7 @@
     },
     {
      "t": "Real people instead of blocks: audiences, townsfolk, the Attendant",
-     "s": "doing"
+     "s": "done"
     },
     {
      "t": "A readable drowned city: lit landmarks, fog that thins, longer flashlight, debris",
@@ -392,11 +396,15 @@
     },
     {
      "t": "The Great Hall's baked light redone for its new doors",
-     "s": "doing"
+     "s": "done"
     },
     {
      "t": "Look pass on the square and the Kursaal, from pictures",
      "s": "todo"
+    },
+    {
+     "t": "Real cars made from photographs: the company van, a hatchback, a sheeted car",
+     "s": "done"
     }
    ]
   },
@@ -473,19 +481,19 @@
  "playLink": {
   "url": "https://noamf11.github.io/hollow-spring-game/",
   "what": "the game so far",
-  "note": "The Great Hall, the town square with its shops, street and hotel, the Kursaal concert hall, and the first districts of the drowned city. Reload with Cmd+Shift+R to get the newest version"
+  "note": "One storyline now: Begin starts at the company van, the goal is always on screen. Take the finds, send them up in the salvage basket, go down. Reload with Cmd+Shift+R to get the newest version"
  },
  "usage": {
-  "measured": "2026-12-16T09:02Z",
-  "output": 10527564,
-  "input": 151973,
-  "cacheRead": 1733594268,
-  "cacheWrite": 43412234,
-  "replies": 8254,
-  "total": 1787686039,
+  "measured": "2026-12-16T10:13Z",
+  "output": 10871853,
+  "input": 152779,
+  "cacheRead": 1844991386,
+  "cacheWrite": 45553778,
+  "replies": 8653,
+  "total": 1901569796,
   "usd": [
-   775,
-   905
+   815,
+   951
   ]
  }
 }

@@ -23,8 +23,16 @@ export const KURSAAL = {
   things: { fuseBox: id('fuseBox'), mainSwitch: id('mainSwitch'), winch: id('winch'), organ: id('organ') },
   fuse: id('fuse'),
   // saved progress (GameState flags). winchWound is a number 0..1: how far the curtain has been
-  // wound up (the pawl keeps it, and so does the save).
-  flags: { fuseFitted: id('fuseFitted'), lightsOn: id('lightsOn'), winchWound: id('winchWound'), curtainUp: id('curtainUp'), organPlayed: id('organPlayed') },
+  // wound up (the pawl keeps it, and so does the save). breachFound: the diver's lamp has seen the
+  // hole in the orchestra pit's floor (the dive story, docs/dive.md: the way down to the Deep).
+  flags: { fuseFitted: id('fuseFitted'), lightsOn: id('lightsOn'), winchWound: id('winchWound'), curtainUp: id('curtainUp'), organPlayed: id('organPlayed'), breachFound: id('breachFound') },
+  // the dive's air station here (src/play/dive.js; setting it up sets `<id>.set`): on the level
+  // strip just inside the west stalls door, where the water begins. pos is its foot; yaw the way
+  // it faces (you wake a step east of it, in the side aisle, facing it).
+  station: { id: id('station1'), pos: [-10.2, -0.44, -88.1], yaw: Math.PI / 2 },
+  // The breach in the pit floor (the same hole deep.layout.js names DEEP.shaft.breach): seen once
+  // the eyes are this close to its middle, under water in the pit.
+  breach: { pos: [0, -4.2, -111], see: 3.2, hole: { rx: 1.35, rz: 1.0 } },   // the hole drawn in the pit floor; within `see` m you have seen it
   tokens: [1, 2, 3, 4, 5, 6, 7, 8].map((i) => id('t' + i)),
   pages: [1, 2].map((i) => id('score' + i)),
   lampGroup: 'workLights',        // the lamps the main switch powers (kursaal.hall.stage.js)

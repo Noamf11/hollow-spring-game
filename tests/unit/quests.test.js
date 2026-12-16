@@ -6,6 +6,7 @@ import { Quests, check, hintLevel, progressOf } from '../../src/game/quests.js';
 import * as greatHall from '../../src/game/quests/greatHall.js';
 import * as kursaal from '../../src/game/quests/kursaal.js';
 import { KURSAAL } from '../../src/game/kursaal.js';
+import { linkFiles } from '../../src/game/story/chain.js';
 
 // A quest book over a fresh state, with 8 tokens per zone and a hand-moved clock.
 function book(data = null, defs = greatHall) {
@@ -58,7 +59,7 @@ test('the great hall: the water quest goes step by step, with events and cues', 
   assert.equal(v.state, 'active');
   assert.equal(v.current.id, 'wheel');
   assert.deepEqual(v.target, greatHall.PLACES.valve);
-  assert.equal(q.current('greatHall').id, 'greatHall.arrival', 'the story opens with Lucienne (lowest order)');
+  assert.equal(q.current('greatHall').id, 'greatHall.water', 'the water quest is shown first');
 
   state.setFlag('greatHall.wheelFitted'); q.update();
   assert.deepEqual(events.map((e) => [e.type, e.step, e.cue]), [['step', 'wheel', 'questStep']]);
@@ -72,7 +73,7 @@ test('the great hall: the water quest goes step by step, with events and cues', 
   assert.deepEqual(events.slice(1).map((e) => e.type), ['step', 'step', 'complete']);
   assert.equal(events[3].cue, 'questDone');
   assert.equal(q.view('greatHall.water').state, 'done');
-  assert.ok(q.list().filter((x) => x.state === 'active').every((x) => x.id !== 'greatHall.water'), 'a done quest is no longer active');
+  assert.equal(q.current('greatHall').id, 'greatHall.lamps', 'the next active quest takes its place');
 });
 
 test('a step done stays done when its flag goes back (lamps switched off again)', () => {
@@ -147,7 +148,7 @@ test('tokens: the step counts them and completes with the last one', () => {
 test('notes: found when their flag is set, announced once, listed by kind', () => {
   const { state, q, events } = book();
   assert.deepEqual(q.found('note'), []);
-  assert.equal(q.total('note'), 2, 'the pump log and Blandine\'s letter');
+  assert.equal(q.total('note'), 1);
   state.setFlag('greatHall.note.pumpLog'); q.update(); q.update();
   const n = events.filter((e) => e.type === 'note');
   assert.equal(n.length, 1);
@@ -172,8 +173,11 @@ test('the kursaal quests wait until the player has been there, then use the brie
   const state = new GameState();
   const events = [];
   const q = new Quests(state, { tokens: () => ({ n: 0, total: 8 }), visited: (id) => visited.has(id), time: () => 0 }, (e) => events.push(e));
-  q.add(greatHall).add(kursaal);
+  // linked as the game links them (src/play/systems.js): the Kursaal's missions wait for the
+  // hall's, its side quests for a visit
+  for (const f of linkFiles([greatHall, kursaal])) q.add(f);
   assert.equal(q.view('kursaal.curtain').state, 'hidden');
+  assert.equal(q.view('kursaal.finds').state, 'hidden', 'the mission waits for the Great Hall');
   assert.ok(!q.list().some((v) => v.zone === 'kursaal'), 'not in the journal yet');
   visited.add('kursaal'); q.update();
   assert.equal(q.view('kursaal.curtain').state, 'active');

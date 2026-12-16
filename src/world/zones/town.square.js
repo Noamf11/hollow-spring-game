@@ -828,6 +828,9 @@ function setup(b) {
   b.lightmap.density = Math.min(b.lightmap.density || 8, 4);    // a big outdoor zone: 4 px/m until it is baked
   b.spawns.start = { pos: [0, T.perron.y + 0.05, -24.0], yaw: 0 };                // on the perron, facing the Kursaal
   b.spawns.kursaalSteps = { pos: [0, 0.05, -61.2], yaw: Math.PI };
+  // A new game starts here (the story's first mission): on the street in front of the perron, Dutoit
+  // and the van's open back doors ahead to the west.
+  b.spawns.van = { pos: [-2.6, T.y.street + 0.05, -29.6], yaw: Math.atan2(5.0, -2.1) };
   // bookmarks (docs/town.md "Bookmarks"): pos, look
   const M = b.marks, E = 1.62;
   M.kursaalSteps = { pos: [1.5, 0 + E, -61.3], look: [4, -0.4, -36] };

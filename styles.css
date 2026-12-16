@@ -247,6 +247,27 @@ kbd, .hs-cap { display: inline-flex; align-items: center; justify-content: cente
   color: rgba(243, 234, 215, 0.9); font: 400 18px/1 var(--serif); font-variant-caps: all-small-caps; letter-spacing: 0.2em; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.6); }
 .hs-status { position: absolute; right: 26px; bottom: 22px; opacity: 0; color: rgba(243, 234, 215, 0.62); font: 400 14px/1 var(--serif);
   font-variant-caps: all-small-caps; letter-spacing: 0.16em; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7), 0 0 14px rgba(0, 0, 0, 0.6); pointer-events: none; }
+/* The story's guidance (src/play/story.js): the objective, its marker, an area's name. */
+.hs-objective { position: absolute; left: 26px; top: 20px; max-width: min(30em, 40vw); display: flex; flex-direction: column; gap: 5px; opacity: 0;
+  padding: 10px 40px 12px 14px; margin: -10px 0 0 -14px; background: radial-gradient(farthest-side at 20% 50%, rgba(var(--shade), 0.42), rgba(var(--shade), 0)); pointer-events: none; }
+.hs-obj-title { color: var(--brass); font: 400 14.5px/1 var(--serif); font-variant-caps: all-small-caps; letter-spacing: 0.18em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7), 0 0 14px rgba(0, 0, 0, 0.6); }
+.hs-obj-text { color: var(--ink-hi); font: 400 17px/1.3 var(--serif); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7), 0 0 16px rgba(0, 0, 0, 0.6); white-space: pre-wrap; }
+.hs-objective.new .hs-obj-title { color: var(--brass-hi); }
+.hs-mark { position: absolute; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; pointer-events: none; }
+.hs-mark-gem { position: absolute; left: -5px; top: -5px; width: 8px; height: 8px; border: 1.4px solid var(--brass-hi); transform: rotate(45deg);
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.55), inset 0 0 4px rgba(240, 190, 100, 0.5); }
+.hs-mark.edge .hs-mark-gem { border-color: var(--brass); border-left-color: transparent; border-bottom-color: transparent;
+  transform: rotate(var(--turn, 0rad)) rotate(-45deg); }
+.hs-mark-dist { position: absolute; left: 0; top: 12px; transform: translateX(-50%); white-space: nowrap; color: rgba(243, 234, 215, 0.8);
+  font: 500 11.5px/1 var(--sans); letter-spacing: 0.06em; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8), 0 0 10px rgba(0, 0, 0, 0.6); }
+.hs-mark.edge .hs-mark-dist { display: none; }
+.hs-place { position: absolute; left: 50%; top: 34vh; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 22px 90px; opacity: 0;
+  transform: translateX(-50%); white-space: nowrap; background: radial-gradient(closest-side, rgba(var(--shade), 0.4), rgba(var(--shade), 0)); pointer-events: none; }
+.hs-place-title { color: #f8efdc; font: 400 clamp(30px, 3.6vw, 48px)/1 var(--serif); font-variant-caps: small-caps; letter-spacing: 0.08em;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.6), 0 0 30px rgba(0, 0, 0, 0.55); }
+.hs-place-sub { color: rgba(243, 234, 215, 0.78); font: italic 400 clamp(15px, 1.3vw, 18px)/1.2 var(--serif); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7), 0 0 16px rgba(0, 0, 0, 0.6); }
+.hs-dip { position: absolute; inset: 0; opacity: 0; background: #050708; pointer-events: none; }
 .hs-mouse { position: relative; width: 12px; height: 18px; border: 1.4px solid rgba(243, 234, 215, 0.8); border-radius: 7px; }
 .hs-mouse::after { content: ''; position: absolute; left: 50%; top: 3px; width: 1.4px; height: 4px; margin-left: -0.7px; border-radius: 1px; background: var(--brass-hi); }
 

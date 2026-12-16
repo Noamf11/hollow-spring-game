@@ -31,7 +31,8 @@ const context = await browser.newContext({ viewport: { width: W, height: H } });
 await context.addInitScript(() => { try { if (!sessionStorage.getItem('kursaalPlay')) { localStorage.clear(); sessionStorage.setItem('kursaalPlay', '1'); } } catch (e) { /* no storage */ } });
 const page = await context.newPage();
 const logs = [];
-page.on('console', (m) => { const t = m.text(); if (!/GPU stall|GL Driver Message/.test(t) && (m.type() === 'error' || m.type() === 'warning')) logs.push(`[${m.type()}] ${t}`); });
+// (the Great Hall's bake is older than its geometry on master: the live bounce light stands in, as in play.js)
+page.on('console', (m) => { const t = m.text(); if (!/GPU stall|GL Driver Message|baked light not used/.test(t) && (m.type() === 'error' || m.type() === 'warning')) logs.push(`[${m.type()}] ${t}`); });
 page.on('pageerror', (e) => logs.push('[pageerror] ' + (e.stack || e.message)));
 const url = `http://127.0.0.1:${port}/?test=1&save=1&q=${q}&gi=0&w=${W}&h=${H}`;
 const t0 = Date.now();
@@ -117,7 +118,7 @@ try {
       pages: P.tokens.filter((t) => t.zone === 'kursaal' && t.kind === 'page').length, fuse: !!P.carryables.find((c) => c.id === 'kursaal.fuse'),
       fresh: !P.state.flag('kursaal.fuseFitted') && P.state.tokenCount('kursaal.') === 0 };
   });
-  check('the zone\'s things, tokens and pages are there', reg.things.join() === 'kursaal.fuseBox,kursaal.mainSwitch,kursaal.organ,kursaal.winch' && reg.tokens === 8 && reg.pages === 2 && reg.fuse, JSON.stringify(reg));
+  check('the zone\'s things, tokens and pages are there', reg.things.join() === 'kursaal.fuseBox,kursaal.mainSwitch,kursaal.organ,kursaal.station1,kursaal.winch' && reg.tokens === 8 && reg.pages === 2 && reg.fuse, JSON.stringify(reg));
   check('a fresh game (no old save)', reg.fresh);
 
   // 1. from the foyer into the stalls, swim to the rostra, climb onto the stage at stage right

@@ -13,8 +13,9 @@
 //   buildup     the four warnings, in order: a whisper from nowhere, the music skipping, your
 //               bubbles stalling, the lamp flickering once
 //   falseAlarm  ...then a glimpse of the Understudy, a lesser anomaly, or nothing at all
-//   attack      ...or the real thing: the Understudy comes (the creature's rules take over until it
-//               reports back with end('kill' | 'escape'))
+//   attack      ...or the real thing: the Understudy comes, or one of the hunting anomalies
+//               (src/game/anomalies.js; which one: pickAttacker, TUNING.hunt.attackKinds). Its
+//               rules take over until it reports back with end('kill' | 'escape')
 //   release     the tension drains away
 //   quiet       nothing at all; longest after a death, shortest after a false alarm
 // Spooky 'off' (level null): always calm, never a warning, never a creature.
@@ -51,11 +52,22 @@ export function depthPace(depth, T = TUNING.hunt) {
 
 const pickIn = (rnd, [a, b]) => a + (b - a) * rnd();
 
+// Who an attack sends: a key of `W` (TUNING.hunt.attackKinds: weights), for r in [0, 1).
+export function pickAttacker(r, W = TUNING.hunt.attackKinds) {
+  const keys = Object.keys(W || {}), sum = keys.reduce((s, k) => s + W[k], 0);
+  if (!keys.length || sum <= 0) return 'understudy';
+  let x = clamp(r, 0, 0.999999) * sum;
+  for (const k of keys) { if (x < W[k]) return k; x -= W[k]; }
+  return keys[keys.length - 1];
+}
+
 // ================================================================================ the director
 export class ScareDirector {
   constructor({ T = TUNING.hunt, seed = 1912 } = {}) {
     this.T = T;
     this.rnd = rng(seed);
+    // which attacker comes has its own dice, so adding a kind does not change when attacks come
+    this.pickRnd = rng(seed + 101);
     this.time = 0;                  // seconds the hunt has run (only while active)
     this.state = 'calm'; this.stateT = 0; this.goal = 0;
     this.level = null;
@@ -81,7 +93,8 @@ export class ScareDirector {
   // }
   // Returns the events of this frame: { type: 'state', from, to } | { type: 'cue', cue } |
   // { type: 'anomaly' } | { type: 'falseAlarm', kind: 'glimpse' | 'anomaly' | 'nothing' } |
-  // { type: 'attack' } | { type: 'abort' } (the level went off or the hunt stopped mid-scare).
+  // { type: 'attack', kind } (kind: 'understudy' or an ANOMALY_KINDS one) |
+  // { type: 'abort' } (the level went off or the hunt stopped mid-scare).
   update(dt, ctx = {}) {
     const T = this.T, L = ctx.level || null;
     this.events = [];
@@ -146,10 +159,11 @@ export class ScareDirector {
     this._endAttack(outcome === 'kill' ? 'kill' : 'escape');
   }
 
-  // Jump to a state now (tests, the console): 'buildup' gives the warnings, 'attack' sends it.
-  force(state) {
+  // Jump to a state now (tests, the console): 'buildup' gives the warnings, 'attack' sends one
+  // (`kind`: who; picked as in play when not given).
+  force(state, kind = null) {
     if (!DIRECTOR_STATES.includes(state)) throw new Error('no director state ' + state);
-    if (state === 'attack') { this._set('attack'); this.events.push({ type: 'attack' }); this.counts.attack++; this.lastAttack = this.time; return this.events; }
+    if (state === 'attack') { this._set('attack'); this.events.push({ type: 'attack', kind: kind || this._attacker() }); this.counts.attack++; this.lastAttack = this.time; return this.events; }
     this._set(state);
     return this.events;
   }
@@ -167,7 +181,7 @@ export class ScareDirector {
     if (attack) {
       this.falseStreak = 0; this.lastAttack = this.time; this.counts.attack++;
       this._set('attack');
-      this.events.push({ type: 'attack' });
+      this.events.push({ type: 'attack', kind: this._attacker() });
       return;
     }
     this.falseStreak++; this.counts.falseAlarm++;
@@ -179,6 +193,8 @@ export class ScareDirector {
     this._set('falseAlarm');
     this.events.push({ type: 'falseAlarm', kind });
   }
+
+  _attacker() { return pickAttacker(this.pickRnd(), this.T.attackKinds); }
 
   _endAttack(outcome) {
     this.outcome = outcome; this.lastScare = this.time;

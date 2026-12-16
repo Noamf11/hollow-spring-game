@@ -1,14 +1,16 @@
 // The town square: what you can DO here (the architecture is in town.square.js; where everything
-// stands is in town.layout.js; the story it serves is docs/story.md and docs/town.md "What to do
-// in P2").
+// stands is in town.layout.js). The story starts here: the company's van and air station 1
+// (docs/dive.md; the mission is 'town.van' in src/game/quests/town.js).
 //
 // Ids (for prompts, tests and the quest files):
 //   things   'greatHall.northDoor' (E from inside the hall draws the bolts; it swings out onto the
-//            perron), 'town.buvetteDoor' (opens once Odette gave the key: 'story.m09.key'),
-//            'town.tap' (hold E 1.5 s), 'town.hatch', 'town.pianoBench' (score page 3, in
-//            Lucienne's back room), 'town.framedPage' (score page 4, above the range in Théo's
-//            kitchen), 'town.tram' (the driver's duty sheet), 'town.fountain', 'town.scaffold',
-//            'town.closure' (the notice on the advertising column)
+//            perron), 'town.station1' (air station 1, by the van's back doors: hold E to set it
+//            up, flag 'town.station1.set'), 'town.buvetteDoor' (locked; it opens with a brass key,
+//            'story.m09.key', that nobody in the dive story hands out), 'town.tap' (hold E 1.5 s),
+//            'town.hatch', 'town.pianoBench' (old sheet music in Lucienne's back room),
+//            'town.framedPage' (the framed page above the range in Théo's kitchen), 'town.tram'
+//            (the driver's duty sheet), 'town.fountain', 'town.scaffold', 'town.closure' (the
+//            notice on the advertising column)
 //   helper   target 'town.hatchVent' (the grating under the buvette's counter), press 'town.hatchBolt'
 //   tokens   'town.t1' (tram roof), 'town.t2' (among the fountain's coins), 'town.t3' (in spa cup
 //            no. 23), counted as the set 'town' together with t4..t8 in the other P2 zones
@@ -17,11 +19,11 @@
 //   notes    'town.note.tramSheet', 'town.note.closure' (their text: src/game/quests/town.js)
 // Every door and story flag here is shared when friends play together (share()).
 //
-// The clock (docs/town.md "When the clock moves"): golden hour when you first cross the square.
-// Once the Kursaal's curtain is up (quest 'kursaal.curtain' done) the sun starts down (time 2
-// over 480 s) and 'town.dusk' is set; once 'town.pages' is done it sets (2 to 2.6 over 300 s); at
-// 2.2 the lamp posts fade in ('town.lampsOn'). Those numbers belong to this one event: they live
-// here, not in tuning.js.
+// The clock: the city above stays calm and sunny (docs/dive.md), so it is golden hour for as long
+// as the dive goes on. Only when you come back up out of the Deep ('deep.escaped') does the sun
+// start down (time 2 over 480 s) and 'town.dusk' is set; once Dutoit has told you the truth at the
+// van ('story.ending') it sets (2 to 2.6 over 300 s); at 2.2 the lamp posts fade in
+// ('town.lampsOn'). Those numbers belong to this one event: they live here, not in tuning.js.
 import * as THREE from 'three';
 import { patchStandard } from '../../engine/materials.js';
 import { damp } from '../../util.js';
@@ -56,6 +58,12 @@ export function playTown(play, zone, game) {
     shared(n, (v, why) => { if (v) go(!(why && why.live)); });
     z.updaters.push(() => { if (!did && flag(n)) go(false); });
   };
+
+  // [dive] Air station 1: the yellow cross sprayed on the street by the van's open back doors
+  // (town.van.js). Setting it up is the van mission's last step; it faces east, so you wake (if
+  // you ever do here) on the street between it and the perron, looking at the van.
+  const S1 = T.van.station1;
+  if (game.dive) game.dive.station({ id: S1.id, zone: Z, pos: S1.pos, yaw: Math.PI / 2 });
 
   // A solid that can be taken away again (a shut door). Geometry in world coordinates.
   const removable = (zoneName, geo) => {
@@ -133,6 +141,10 @@ export function playTown(play, zone, game) {
       swing([L1, L2], 1.65, instant);
       if (!instant) sound('door', [0, y0 + 1.2, zf], 0.8);
     }, hall);
+    // [story] The company had the bolts drawn for its diver: once the van mission is done (the kit
+    // on, air station 1 set up), the door stands open and the hall is the next mission. The way
+    // round over the roofs stays for the hotel's own quest.
+    zone.updaters.push(() => { if (!flag(D.flag) && questDone('town.van')) share(D.flag); });
   }
 
   // ------------------------------------------------------------------ the buvette
@@ -284,25 +296,15 @@ export function playTown(play, zone, game) {
   shared('town.lampsOn', (v) => { if (v) lightUp(false); });
   zone.updaters.push(() => {
     const env = game.env; if (!env) return;
-    if (!flag('town.dusk') && questDone('kursaal.curtain')) share('town.dusk');
-    if (questDone('town.pages')) { if (env.targetTime < NIGHT.to) { env.clockSpeed = (NIGHT.to - DUSK.to) / NIGHT.seconds; env.targetTime = NIGHT.to; } }
+    if (!flag('town.dusk') && flag('deep.escaped')) share('town.dusk');
+    if (flag('story.ending')) { if (env.targetTime < NIGHT.to) { env.clockSpeed = (NIGHT.to - DUSK.to) / NIGHT.seconds; env.targetTime = NIGHT.to; } }
     else if (flag('town.dusk') && env.targetTime < DUSK.to) { env.clockSpeed = DUSK.to / DUSK.seconds; env.targetTime = DUSK.to; }
     if (!flag('town.lampsOn') && env.time >= LAMPS_AT) share('town.lampsOn');
     if (flag('town.lampsOn') && !lampsLit) lightUp(false);
   });
 
-  // ------------------------------------------------------------------ Marcel's dusk round
-  // From dusk until the finale he walks the square's warm water in a loop; he never goes into the
-  // buvette. (The hiding spots, the kiosk's, the café's and the tram cab's, come with the shops:
-  // game.hide.addLockers would stand a steel locker in the square.)
-  if (game.attendant) {
-    const A = T.attendant, ids = A.route.map((r) => r.id);
-    game.attendant.addRoute(zone, {
-      points: A.route.map((r) => ({ id: r.id, pos: r.pos, wait: r.wait || 0, links: [] })), loop: ids, spawn: ids[0],
-      benches: [{ id: 'town.benchSE', pos: A.benches['town.benchSE'], yaw: Math.PI / 4 }, { id: 'town.benchSW', pos: A.benches['town.benchSW'], yaw: -Math.PI / 4 }],
-      when: () => flag('town.dusk') && !flag('finale.sigh'),
-    });
-  }
+  // (No patrol walks the square: the city above stays calm, docs/dive.md. The Attendant's round
+  // and its hiding spots are kept for the creatures below; the hides still stand in the shops.)
 }
 
 // Materials for the square's play props. Most are shared with the hall's (greatHall.play.js

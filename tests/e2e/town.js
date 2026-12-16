@@ -9,7 +9,7 @@
 //      between the Kursaal's bollards and up its steps; the current zone follows the feet;
 //   4. the buvette: the door refuses without Odette's key and opens with it; the tap (hold E);
 //      the hatch refuses until the helper slides its bolt, then lifts, and the shaft is open;
-//   5. the score pages, the notes, the tokens; the clock goes to dusk after the Kursaal's curtain.
+//   5. the score pages, the notes, the tokens; the clock goes to dusk after the escape from the Deep.
 // Fails (exit code 1) on any broken step or any console error or warning (the one warning a stale
 // bake prints, and the 404 of the shops' file while it is not merged yet, are expected).
 import { spawn } from 'node:child_process';
@@ -180,16 +180,18 @@ for (const id of reg.tokens) {
 }
 check(got.every(Boolean), 'tokens t1..t3 collected', got.join(' '));
 check((await T(() => __t.toasts.filter((x) => x.startsWith('Brass token')).slice(-1)[0] || '')).includes(`${reg.tokens.length} / ${reg.total}`), 'the count is of the town’s set', await T(() => __t.toasts.filter((x) => x.startsWith('Brass token')).slice(-1)[0]));
-// dusk: once the Kursaal's curtain is up, the sun goes down and the flag is set
+// dusk: the city stays in golden hour for the whole dive; once you are back up out of the Deep
+// ('deep.escaped') the sun goes down and the flag is set
 // (the square's updaters run while the square is drawn: stand on it)
 await T(() => { __game.go('town'); __game.step(5); });
 const dusk = await T(() => {
   const G = __game.game, st = G.play.state;
-  st.setQuest('kursaal.curtain', { on: true, end: true, done: [], cur: null, since: 0, hint: 0 });
+  const before = st.flag('town.dusk');
+  st.setFlag('deep.escaped', true);
   __game.step(5);
-  return { dusk: st.flag('town.dusk'), target: G.env.targetTime };
+  return { before, dusk: st.flag('town.dusk'), target: G.env.targetTime };
 });
-check(dusk.dusk && dusk.target >= 2, 'after the curtain: town.dusk, the clock heads for dusk', JSON.stringify(dusk));
+check(!dusk.before && dusk.dusk && dusk.target >= 2, 'golden hour until the escape; then town.dusk, the clock heads for dusk', JSON.stringify(dusk));
 const lamps = await T(() => { const G = __game.game; G.env.time = 2.3; G.env.targetTime = 2.3; __game.step(300); return { on: __t.flag('town.lampsOn'), lit: G.world.zones.get('town').lamps.filter((l) => l.level > 0.5).length }; });
 check(lamps.on && lamps.lit >= 5, 'at 2.2 the lamp posts fade in: town.lampsOn', JSON.stringify(lamps));
 

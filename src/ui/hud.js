@@ -12,6 +12,12 @@
 //   hint      a small line near the top for one-off advice ('Drag with the mouse to look')
 //   status    a quiet line in the bottom corner while the ray-traced view works ('Ray tracing ·
 //             24 samples'); null hides it
+//   objective the story's open mission and what to do now, small in the top left corner; it
+//             brightens for a moment when it changes (src/play/story.js)
+//   marker    a small brass diamond over the place the objective is at, with how far it is; at
+//             the edge of the screen, pointing, when the place is out of view
+//   place     the name of an area as you come into it, large and quiet in the middle; the first
+//             time, the picture dips to dark for a moment under it
 //
 // All fading is done here, frame by frame, from the dt the game passes in (not with CSS timers),
 // so in test mode nothing moves unless the test advances time.
@@ -37,7 +43,16 @@ export class Hud {
     this.toastEl = h('div', { class: 'hs-toast', role: 'status' });
     this.hintEl = h('div', { class: 'hs-hint' });
     this.statusEl = h('div', { class: 'hs-status', 'aria-live': 'off' });
-    this.el = h('div', { class: 'hs-hud' }, this.dot, this.breath, this.promptEl, this.subEl, this.toastEl, this.hintEl, this.statusEl);
+    this.objTitle = h('span', { class: 'hs-obj-title', 'data-box': '' });
+    this.objText = h('span', { class: 'hs-obj-text', 'data-box': '' });
+    this.objEl = h('div', { class: 'hs-objective', 'aria-live': 'polite' }, this.objTitle, this.objText);
+    this.markDist = h('span', { class: 'hs-mark-dist' });
+    this.markEl = h('div', { class: 'hs-mark', 'aria-hidden': 'true' }, h('span', { class: 'hs-mark-gem' }), this.markDist);
+    this.placeTitle = h('span', { class: 'hs-place-title', 'data-box': '' });
+    this.placeSub = h('span', { class: 'hs-place-sub', 'data-box': '' });
+    this.placeEl = h('div', { class: 'hs-place' }, this.placeTitle, this.placeSub);
+    this.dipEl = h('div', { class: 'hs-dip', 'aria-hidden': 'true' });
+    this.el = h('div', { class: 'hs-hud' }, this.dipEl, this.dot, this.breath, this.markEl, this.objEl, this.placeEl, this.promptEl, this.subEl, this.toastEl, this.hintEl, this.statusEl);
 
     this.alpha = { hud: 1, dot: 0, prompt: 0, breath: 0, status: 0 };
     this._status = null;
@@ -45,6 +60,8 @@ export class Hud {
     this._toast = null; this._queue = []; this._gap = 0;
     this._sub = null; this._hint = null;
     this._nearT = 0; this._near = false;
+    this._obj = null; this._objNew = 0; this.alpha.obj = 0; this.alpha.mark = 0;
+    this._mark = null; this._place = null; this._dip = null;
   }
 
   // ---- what other systems call ----------------------------------------------------------------
@@ -104,6 +121,29 @@ export class Hud {
 
   get toastText() { return this._toast ? this._toast.parts.join('  ') : null; }
 
+  // { title, text } of the story's open mission, or null (none open)
+  objective(o) {
+    const sig = o ? o.title + '|' + o.text : null;
+    if (sig === this._obj) return;
+    this._obj = sig;
+    if (!o) return;
+    this.objTitle.textContent = o.title; this.objText.textContent = o.text;
+    this._objNew = 2.4;          // seconds it stays bright after a change
+  }
+  get objectiveText() { return this._obj ? this.objText.textContent : null; }
+
+  // { x, y (0..1 from the top left), inView, angle (0 = up, clockwise), dist } or null
+  marker(m) { this._mark = m || null; }
+
+  // An area's name (and a smaller line under it); dip: the picture dips to dark under it first
+  place(title, sub = '', dip = false) {
+    this.placeTitle.textContent = title; this.placeSub.textContent = sub || '';
+    this.placeSub.hidden = !sub;
+    this._place = { t: 0, hold: 2.8 };
+    if (dip) this._dip = { t: 0 };
+  }
+  get placeText() { return this._place ? this.placeTitle.textContent : null; }
+
   // ---- every frame ----------------------------------------------------------------------------
   // show: false while a menu is open (the HUD hides and its clocks stop, so no message is missed)
   update(dt, show) {
@@ -142,6 +182,33 @@ export class Hud {
     a.prompt = damp(a.prompt, this._promptOn ? 1 : 0, this._promptOn ? 14 : 8, dt);
     setStyle(this.promptEl, 'opacity', a.prompt.toFixed(3));
     setStyle(this.promptEl, 'transform', `translate(-50%, ${((1 - a.prompt) * 4).toFixed(1)}px)`);
+
+    // the objective: quiet, brighter for a moment after it changes
+    this._objNew = Math.max(0, this._objNew - dt);
+    a.obj = damp(a.obj, this._obj ? (this._objNew > 0 ? 1 : 0.72) : 0, 4, dt);
+    setStyle(this.objEl, 'opacity', a.obj.toFixed(3));
+    this.objEl.classList.toggle('new', this._objNew > 0);
+
+    // the marker
+    const m = this._mark;
+    a.mark = damp(a.mark, m ? (m.inView ? 0.85 : 0.6) : 0, 6, dt);
+    setStyle(this.markEl, 'opacity', a.mark.toFixed(3));
+    if (m) {
+      setStyle(this.markEl, 'left', (m.x * 100).toFixed(2) + '%');
+      setStyle(this.markEl, 'top', (m.y * 100).toFixed(2) + '%');
+      this.markEl.classList.toggle('edge', !m.inView);
+      setStyle(this.markEl, '--turn', m.inView ? '0rad' : m.angle.toFixed(3) + 'rad');
+      const d = m.dist < 10 ? m.dist.toFixed(0) : (Math.round(m.dist / 5) * 5).toFixed(0);
+      if (this.markDist.textContent !== d + ' m') this.markDist.textContent = d + ' m';
+    }
+
+    // an area's name, and the dip under it the first time
+    let pa = 0;
+    if (this._place) { const p = this._place; p.t += dt; pa = fade(p.t, p.hold, 0.9, 1.4); if (p.t >= 0.9 + p.hold + 1.4) this._place = null; }
+    setStyle(this.placeEl, 'opacity', pa.toFixed(3));
+    let da = 0;
+    if (this._dip) { const d = this._dip; d.t += dt; da = 0.55 * fade(d.t, 0.25, 0.35, 1.3); if (d.t >= 1.9) this._dip = null; }
+    setStyle(this.dipEl, 'opacity', da.toFixed(3));
 
     // center dot
     const play = this.game.play;
@@ -222,8 +289,8 @@ export class Hud {
 }
 
 // 0 -> 1 -> 0 over a fade in, a hold and a fade out
-function fade(t, hold) {
-  if (t < IN) return smoothstep(0, IN, t);
-  if (t < IN + hold) return 1;
-  return 1 - smoothstep(IN + hold, IN + hold + OUT, t);
+function fade(t, hold, fin = IN, fout = OUT) {
+  if (t < fin) return smoothstep(0, fin, t);
+  if (t < fin + hold) return 1;
+  return 1 - smoothstep(fin + hold, fin + hold + fout, t);
 }

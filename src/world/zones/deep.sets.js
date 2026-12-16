@@ -19,6 +19,8 @@ import { ZoneBuilder } from '../kit/builder.js';
 import { boxUV } from '../kit/geom.js';
 import { rng } from '../../util.js';
 import { DEEP } from './deep.layout.js';
+import { buildBody, bake } from '../../actors/human.js';
+import { crowd } from './deep.crowd.js';
 import { dressCabaret, dressMarionette, dressed } from './deep.dress.js';
 
 // ---------------------------------------------------------------- cells
@@ -94,6 +96,12 @@ export class Cells {
       const box = new THREE.Box3().setFromObject(z.group);
       zone.cells.push({ group: z.group, box, tris: z.tris, colGeo: z.colGeo });
     }
+    // the people in it: their own colours, finer copies up close, heads that turn (deep.crowd.js).
+    // Each kind's finer copy is built first, one a step: together they would stall a frame.
+    const kinds = new Set();
+    zone.group.traverse((o) => { if (o.isInstancedMesh && o.geometry.userData.figure) kinds.add(o.geometry.userData.figure); });
+    for (const k of kinds) { figureGeo(k, 'near'); yield; }
+    crowd(zone, this.mats.figure, { near: (k) => figureGeo(k, 'near'), tints: figureTints, watches: figureWatches });
     return zone;
   }
 }
@@ -118,110 +126,121 @@ function glue(parts) {
   return boxUV(g, 0.5);
 }
 
-// Colours of the drowned (linear, before the material's own white): skin gone grey-green, the
-// clothes faded toward the silt. Kept dark: the helmet lamp finds them, the water keeps them.
-const SKIN = [0.5, 0.53, 0.48], EYE = [0.015, 0.015, 0.02], HAIR = [0.06, 0.05, 0.045];
-const CLOTH = {
-  suit: [0.05, 0.05, 0.06], shirt: [0.55, 0.55, 0.5], gown: [0.32, 0.07, 0.09], gownBlue: [0.12, 0.15, 0.26],
-  ivory: [0.62, 0.58, 0.48], uniform: [0.14, 0.1, 0.18], spangle: [0.55, 0.42, 0.18], wood: [0.28, 0.16, 0.08], gilt: [0.5, 0.38, 0.14],
-};
-
+// The frozen people: each kind is one look of the human kit (src/actors/human.js), pale and
+// waterlogged (drowned skin, clouded eyes sunk in dark sockets), in one frozen pose. A kind's main
+// cloth is marked for tinting: the crowd (deep.crowd.js) gives every figure its own colour from the
+// kind's palette (TINTS) with no extra draw call, and swaps the nearest few for a finer copy.
 const BOX = new THREE.BoxGeometry(1, 1, 1), BALL = new THREE.SphereGeometry(1, 10, 7), ROD = new THREE.CylinderGeometry(1, 1, 1, 7);
-
-// The head: a skull-shaped ball, two dark eye hollows, hair or a hat. Faces -z.
-function head(P, y, { tilt = 0, turn = 0, hat = false, hair = HAIR, z = 0 } = {}) {
-  const r = 0.11;
-  P.push(part(BALL, SKIN, [0, y, z], [tilt, turn, 0], [r, r * 1.18, r * 1.05]));
-  for (const s of [-1, 1]) P.push(part(BOX, EYE, [s * 0.04 + Math.sin(turn) * -0.1, y + 0.02 - tilt * 0.08, z - 0.1 + tilt * 0.02], [tilt, turn, 0], [0.035, 0.022, 0.02]));
-  if (hat) { P.push(part(ROD, CLOTH.suit, [0, y + 0.14, z], [tilt, 0, 0], [0.105, 0.14, 0.105])); P.push(part(ROD, CLOTH.suit, [0, y + 0.075, z], [tilt, 0, 0], [0.17, 0.012, 0.17])); }
-  else P.push(part(BALL, hair, [0, y + 0.035, z + 0.02], [tilt, turn, 0], [r * 1.05, r * 1.05, r * 1.05]));
-}
-
-// Figures, in their own space: origin on the floor (seated: on the floor under the seat's front
-// edge), facing -z. Each kind is one geometry, drawn instanced wherever it sits.
-const FIGURES = {
-  // in the audience: upright, hands in the lap, eyes on the stage
-  seatedSuit(P) { seated(P, CLOTH.suit, CLOTH.shirt, { hat: false }); },
-  seatedGown(P) { seated(P, CLOTH.gown, CLOTH.gown, { tilt: 0.25, turn: 0.15 }); },
-  seatedBlue(P) { seated(P, CLOTH.gownBlue, CLOTH.ivory, { tilt: -0.1 }); },
-  // head sunk on the chest, as if asleep; the only one that does not watch
-  seatedBowed(P) { seated(P, CLOTH.suit, CLOTH.shirt, { tilt: 0.7, slump: 0.18 }); },
-  // turned round in its seat, looking back at whoever swims in behind it
-  seatedTurned(P) { seated(P, CLOTH.uniform, CLOTH.shirt, { turn: 2.4, twist: 0.5 }); },
-  // performers
-  soprano(P) {
-    standing(P, CLOTH.ivory, { arms: 'raised', skirt: CLOTH.ivory, tilt: -0.35 });
-  },
-  chorus(P) { standing(P, CLOTH.uniform, { arms: 'front', skirt: CLOTH.uniform }); },
-  dancer(P) { standing(P, CLOTH.spangle, { arms: 'out', kick: true, skirt: CLOTH.spangle, short: true }); },
-  cellist(P) {
-    seated(P, CLOTH.suit, CLOTH.shirt, { arms: 'play', tilt: 0.2 });
-    P.push(part(BALL, CLOTH.wood, [0, 0.55, -0.32], [0.25, 0, 0], [0.2, 0.36, 0.1]));
-    P.push(part(ROD, CLOTH.wood, [0, 1.0, -0.42], [0.25, 0, 0], [0.018, 0.5, 0.018]));
-  },
-  violinist(P) {
-    seated(P, CLOTH.suit, CLOTH.shirt, { arms: 'violin', turn: -0.4, tilt: -0.15 });
-    P.push(part(BALL, CLOTH.wood, [0.16, 1.2, -0.12], [0, 0.6, 0.4], [0.06, 0.03, 0.17]));
-  },
-  pianist(P) { seated(P, CLOTH.suit, CLOTH.shirt, { arms: 'play', tilt: 0.35 }); },
-  // a marionette: stiff, too thin, its limbs hanging from strings it no longer needs
-  puppet(P) { standing(P, CLOTH.gilt, { arms: 'out', skirt: CLOTH.gown, thin: true, tilt: 0.3 }); },
+const SKIN = '#b4bcb8', HAIR = ['#2a221c', '#4a3a2c', '#141110', '#6a5a48', '#8a8a86'];
+export const TINT_BASE = 0.25;                       // the main cloth's own grey; a tint is a colour / this
+const MAIN = [TINT_BASE, TINT_BASE, TINT_BASE, 1], DARK = [0.02, 0.02, 0.024];
+const WOOD = [0.28, 0.16, 0.08];
+// Palettes (linear), faded toward the silt: a century under water has laid a pale grey film over
+// every coat and gown. Without it the black evening wear sinks into the dark hall and a row of
+// people reads as a row of empty seats; with it they are pale, and drowned.
+const silt = (c) => c.map((v, i) => (v * 0.68 + [0.14, 0.145, 0.13][i] * 0.32) / TINT_BASE);
+const TINTS = {
+  tails: [[0.02, 0.02, 0.025], [0.035, 0.03, 0.03], [0.015, 0.02, 0.04], [0.05, 0.045, 0.04]].map(silt),
+  gowns: [[0.3, 0.04, 0.06], [0.18, 0.03, 0.08], [0.05, 0.08, 0.22], [0.04, 0.14, 0.08], [0.55, 0.5, 0.4], [0.03, 0.03, 0.035], [0.15, 0.06, 0.18], [0.4, 0.28, 0.1], [0.42, 0.22, 0.22]].map(silt),
+  suits: [[0.06, 0.055, 0.05], [0.09, 0.08, 0.07], [0.04, 0.05, 0.07], [0.1, 0.09, 0.06]].map(silt),
+  uniform: [[0.14, 0.1, 0.18], [0.2, 0.04, 0.05]].map(silt),
+  flapper: [[0.5, 0.4, 0.2], [0.05, 0.05, 0.06], [0.35, 0.08, 0.12], [0.45, 0.45, 0.42], [0.1, 0.2, 0.3]].map(silt),
+  ivory: [[0.62, 0.58, 0.48]].map(silt),
+  robes: [[0.14, 0.1, 0.18], [0.25, 0.06, 0.06], [0.1, 0.12, 0.2]].map(silt),
+  spangle: [[0.55, 0.42, 0.18], [0.5, 0.12, 0.16], [0.4, 0.4, 0.45]].map(silt),
+  gilt: [[0.5, 0.38, 0.14], [0.3, 0.05, 0.06]].map(silt),
 };
-
-function seated(P, coat, shirt, { tilt = 0, turn = 0, twist = 0, slump = 0, hat = false, arms = 'lap' } = {}) {
-  for (const s of [-1, 1]) {
-    P.push(part(BOX, coat, [s * 0.1, 0.5, -0.2], [0, 0, 0], [0.14, 0.14, 0.46]));      // thighs
-    P.push(part(BOX, coat, [s * 0.1, 0.24, -0.42], [0, 0, 0], [0.12, 0.48, 0.13]));    // shins
-    P.push(part(BOX, CLOTH.suit, [s * 0.1, 0.03, -0.47], [0, 0, 0], [0.11, 0.06, 0.24]));   // shoes
-  }
-  P.push(part(BOX, coat, [0, 0.86 - slump * 0.3, 0.02 + slump * 0.3], [slump, twist, 0], [0.4, 0.6, 0.24]));   // torso
-  P.push(part(BOX, shirt, [0, 0.98 - slump * 0.3, -0.105 + slump * 0.3], [slump, twist, 0], [0.12, 0.28, 0.02]));
-  const ny = 1.25 - slump * 0.35, nz = 0.02 + slump * 0.45;
-  P.push(part(ROD, SKIN, [0, ny - 0.05, nz], [0, 0, 0], [0.05, 0.12, 0.05]));
-  head(P, ny + 0.09, { tilt, turn, hat, z: nz });
-  for (const s of [-1, 1]) {
-    if (arms === 'lap') {
-      P.push(part(BOX, coat, [s * 0.25, 0.82, 0.0], [0.25, 0, 0], [0.1, 0.42, 0.12]));
-      P.push(part(BOX, coat, [s * 0.18, 0.62, -0.2], [1.45, 0, 0], [0.09, 0.32, 0.1]));
-      P.push(part(BALL, SKIN, [s * 0.13, 0.62, -0.38], [0, 0, 0], [0.05, 0.03, 0.07]));
-    } else if (arms === 'play') {
-      P.push(part(BOX, coat, [s * 0.25, 0.86, -0.08], [0.7, 0, 0], [0.1, 0.4, 0.12]));
-      P.push(part(BOX, coat, [s * 0.15, 0.78, -0.36], [1.5, s * 0.4, 0], [0.09, 0.32, 0.1]));
-    } else if (arms === 'violin') {
-      P.push(part(BOX, coat, [s * 0.25, 1.0, -0.1], [s > 0 ? 1.2 : 0.9, 0, s * 0.5], [0.1, 0.4, 0.12]));
-      P.push(part(BOX, coat, [s * 0.12, 1.16, -0.3], [1.6, s * 0.7, 0], [0.09, 0.32, 0.1]));
-    }
-  }
-}
-
-function standing(P, coat, { arms = 'down', kick = false, skirt = null, short = false, thin = false, tilt = 0 } = {}) {
-  const w = thin ? 0.6 : 1;
-  for (const s of [-1, 1]) {
-    const k = kick && s > 0;
-    P.push(part(BOX, k ? SKIN : CLOTH.suit, [s * 0.1, k ? 0.72 : 0.42, k ? -0.36 : 0], [k ? 1.25 : 0, 0, 0], [0.13 * w, 0.84, 0.15 * w]));
-  }
-  if (skirt) P.push(part(ROD, skirt, [0, short ? 0.82 : 0.5, 0], [0, 0, 0], [short ? 0.26 : 0.3, short ? 0.24 : 0.92, short ? 0.22 : 0.26]));
-  P.push(part(BOX, coat, [0, 1.13, 0], [0, 0, 0], [0.38 * w, 0.6, 0.22 * w]));
-  P.push(part(ROD, SKIN, [0, 1.48, 0], [0, 0, 0], [0.05, 0.12, 0.05]));
-  head(P, 1.62, { tilt });
-  for (const s of [-1, 1]) {
-    if (arms === 'raised') {      // flung up and out, the last note held for a century
-      P.push(part(BOX, coat, [s * 0.36, 1.52, -0.08], [0.4, 0, s * -2.3], [0.09, 0.62, 0.1]));
-      P.push(part(BALL, SKIN, [s * 0.6, 1.76, -0.18], [0, 0, 0], [0.05, 0.07, 0.04]));
-    } else if (arms === 'out') {
-      P.push(part(BOX, thin ? SKIN : coat, [s * 0.45, 1.33, 0], [0, 0, s * -1.45], [0.08, 0.62 * w + 0.2, 0.09]));
-    } else if (arms === 'front') {
-      P.push(part(BOX, coat, [s * 0.24, 1.22, -0.2], [1.1, 0, 0], [0.09, 0.5, 0.1]));
-    } else P.push(part(BOX, coat, [s * 0.26, 1.12, 0], [0, 0, 0], [0.09, 0.6, 0.1]));
-  }
-}
-
-const _figs = new Map();
-export function figureGeo(kind) {
-  if (!_figs.has(kind)) { const P = []; FIGURES[kind](P); _figs.set(kind, glue(P)); }
-  return _figs.get(kind);
-}
+const tails = (o = {}) => ({ wear: 'tails', top: MAIN, bottom: DARK, hair: HAIR[0], hairStyle: 'slick', ...o });
+const FIGURES = {
+  // in the audience, 1912: upright, hands in the lap, eyes on the stage
+  seatedSuit: { look: tails(), pose: 'sit', pal: 'tails', watch: true },
+  // her hair come down in the water and plastered over her face
+  seatedGown: { look: { form: 'f', wear: 'gown', top: MAIN, hair: HAIR[1], hairStyle: 'long', extra: ['gloves', 'pearls', 'wethair'] }, pose: 'sit', pal: 'gowns', watch: true },
+  // under a wide hat, behind a veil: the face is only a darker shape
+  seatedBlue: { look: { form: 'f', wear: 'gown', top: MAIN, hat: 'plume', hatColor: [0.05, 0.05, 0.06], hair: HAIR[2], hairStyle: 'updo', extra: ['gloves', 'veil'] }, pose: 'sitStiff', pal: 'gowns', watch: true },
+  // head sunk on the chest, as if asleep; the only one that does not watch
+  seatedBowed: { look: { wear: 'suit', top: MAIN, bottom: [0.05, 0.05, 0.05], hair: HAIR[4], age: 'old', build: 'heavy', extra: ['beard'] }, pose: 'sitBowed', pal: 'suits' },
+  // turned round in its seat, looking back at whoever swims in behind it
+  seatedTurned: { look: { wear: 'uniform', top: MAIN, bottom: DARK, hat: 'pillbox', hatColor: [0.1, 0.03, 0.04], hair: HAIR[0] }, pose: 'sitTurned', pal: 'uniform' },
+  // the cabaret's tables, the 1920s
+  // standing in an aisle with its back to whoever comes in, her hair loose over her face
+  standingBack: { look: { form: 'f', wear: 'gown', top: MAIN, hair: HAIR[2], hairStyle: 'long', extra: ['gloves', 'wethair'], height: 1.76 }, pose: 'standBack', pal: 'gowns', watch: true },
+  seatedFlapper: { look: { form: 'f', wear: 'flapper', top: MAIN, hat: 'cloche', hatColor: [0.05, 0.05, 0.06], hair: HAIR[2], hairStyle: 'bob', build: 'slight', extra: ['pearls'] }, pose: 'sit', pal: 'flapper', watch: true },
+  seatedTux: { look: { wear: 'tux', top: MAIN, bottom: DARK, hair: HAIR[2], hairStyle: 'slick' }, pose: 'sitStiff', pal: 'tails', watch: true },
+  // performers
+  soprano: { look: { form: 'f', wear: 'stage', top: MAIN, hat: 'tiara', hair: HAIR[1], hairStyle: 'updo', mouth: 'open', extra: ['pearls'], height: 1.74 }, pose: 'sing', pal: 'ivory' },
+  chorus: { look: { wear: 'robe', top: MAIN, hair: HAIR[3], mouth: 'open' }, pose: 'chorus', pal: 'robes' },
+  dancer: { look: { form: 'f', wear: 'dancer', top: MAIN, hat: 'band', hatColor: [0.5, 0.4, 0.2], hair: HAIR[2], hairStyle: 'bob', build: 'slight' }, pose: 'dance', pal: 'spangle' },
+  cellist: { look: tails(), pose: 'cello', pal: 'tails', props: () => [
+    part(BALL, WOOD, [0, 0.55, -0.34], [0.22, 0, 0], [0.2, 0.36, 0.1]),
+    part(ROD, WOOD, [0, 1.0, -0.44], [0.22, 0, 0], [0.018, 0.5, 0.018]),
+    part(ROD, [0.3, 0.25, 0.2], [0.18, 0.62, -0.44], [0, 0, 1.3], [0.006, 0.7, 0.006])] },
+  violinist: { look: tails({ hair: HAIR[3] }), pose: 'violin', pal: 'tails', props: () => [
+    part(BALL, WOOD, [-0.15, 1.0, -0.12], [0, 0.46, 0.4], [0.06, 0.03, 0.17]),
+    part(ROD, [0.3, 0.25, 0.2], [0.05, 1.02, -0.3], [0, 0, 1.4], [0.005, 0.62, 0.005])] },
+  pianist: { look: tails({ hair: HAIR[1] }), pose: 'piano', pal: 'tails' },
+  // the conductor, his baton up (the hand's place comes from the pose)
+  conductor: { look: tails({ age: 'old', hair: HAIR[4], hairStyle: 'short', height: 1.76 }), pose: 'conduct', pal: 'tails', props: (B) => {
+    const h = new THREE.Vector3(0, -0.14, -0.02).applyMatrix4(B.handR.matrixWorld);
+    return [part(ROD, [0.6, 0.58, 0.5], [h.x, h.y + 0.12, h.z - 0.05], [-0.4, 0, -0.3], [0.004, 0.36, 0.004])];
+  } },
+  // a marionette: stiff, too thin, its painted face blind, its limbs hanging from strings it no longer needs
+  puppet: { look: { wear: 'uniform', top: MAIN, bottom: [0.3, 0.05, 0.06], skin: '#d8d0c0', hat: 'pillbox', hatColor: [0.5, 0.38, 0.14], hair: HAIR[0], thin: true }, pose: 'puppet', pal: 'gilt' },
+};
+const SEATED = new Set(['sit', 'sitStiff', 'sitBowed', 'sitTurned', 'cello', 'violin', 'piano']);
 export const FIGURE_KINDS = Object.keys(FIGURES);
+export const figureTints = (kind) => TINTS[FIGURES[kind].pal] || [[1, 1, 1]];
+export const figureWatches = (kind) => !!FIGURES[kind].watch;
+
+// One kind's geometry: lod 'far' (about 500 triangles, every row) or 'near' (the few the crowd
+// draws finer, within a few metres). Origin on the floor (seated: under the seat's front edge),
+// facing -z.
+const _figs = new Map();
+export function figureGeo(kind, lod = 'far') {
+  const key = kind + '|' + lod;
+  if (!_figs.has(key)) {
+    const F = FIGURES[kind];
+    let seed = 7; for (const c of kind) seed = (seed * 31 + c.charCodeAt(0)) >>> 0;
+    const body = buildBody({ skin: SKIN, ...F.look, seated: SEATED.has(F.pose) }, seed, { detail: lod === 'near' ? 0.62 : 0.22, drowned: true, props: false });
+    const { geo, pivot, bones } = bake(body, F.pose, { at: SEATED.has(F.pose) ? [0, 0, -0.17] : [0, 0, 0] });
+    const g = F.props ? withProps(geo, F.props(bones), pivot) : geo;
+    boxUV(g, 0.5);
+    g.userData.figure = kind;
+    _figs.set(key, g);
+  }
+  return _figs.get(key);
+}
+// The kinds a district will put down, built before it starts, one a step (a body takes tens of
+// milliseconds to build on a slow machine; several at once would stall the frame they fall in).
+export function* figuresFirst(kinds) { for (const k of kinds) { figureGeo(k); yield; } }
+
+// Any look in any pose, baked the same way, for the things that leave their places: the hunting
+// anomalies (src/actors/anomalies.js), and a spectator who has risen from its seat, which keeps its
+// kind's look (figureLook) and changes only its pose. Cached by `key`.
+export const figureLook = (kind) => ({ skin: SKIN, ...FIGURES[kind].look });
+export function posedGeo(look, pose, { seed = 7, detail = 0.8, key = null } = {}) {
+  const k = key && 'posed|' + key + '|' + pose + '|' + detail;
+  if (k && _figs.has(k)) return _figs.get(k);
+  const body = buildBody({ skin: SKIN, ...look, seated: SEATED.has(pose) }, seed, { detail, drowned: true, props: false });
+  const { geo, pivot } = bake(body, pose);
+  boxUV(geo, 0.5);
+  geo.userData.pivot = [pivot.x, pivot.y, pivot.z];
+  if (k) _figs.set(k, geo);
+  return geo;
+}
+// Held things (an instrument, a baton) glued on: still, but rocking with the body they belong to.
+function withProps(geo, parts, pivot) {
+  const P = glue(parts), n0 = geo.attributes.position.count, n1 = P.attributes.position.count, out = new THREE.BufferGeometry();
+  const cat = (a, b, k) => { const o = new Float32Array((n0 + n1) * k); o.set(a.array.subarray(0, n0 * k)); if (b) o.set(b.array.subarray(0, n1 * k), n0 * k); return new THREE.BufferAttribute(o, k); };
+  out.setAttribute('position', cat(geo.attributes.position, P.attributes.position, 3));
+  out.setAttribute('normal', cat(geo.attributes.normal, P.attributes.normal, 3));
+  out.setAttribute('color', cat(geo.attributes.color, P.attributes.color, 3));
+  const pv = cat(geo.attributes.hsPivot, null, 3);
+  for (let i = n0; i < n0 + n1; i++) pv.setXYZ(i, pivot.x, pivot.y, pivot.z);
+  out.setAttribute('hsPivot', pv);
+  out.setAttribute('hsPart', cat(geo.attributes.hsPart, null, 2));
+  return out;
+}
 
 // A theatre seat: velvet cushion and back (one geometry), iron standards (another). Origin on
 // the floor under the front edge of the cushion, facing -z (the seated figures fit it).
@@ -251,8 +270,8 @@ export function audience(C, { x0, x1, z0, rows, y, face = 0, pitch = 0.95, gap =
       C.put(S.velvet, 'velvet', x, yy + dy, z, { tilt, roll, yaw: face });
       C.put(S.frame, 'iron', x, yy + dy, z, { tilt, roll, yaw: face });
       if (R() < empty) continue;
-      // one in forty has turned round to look behind
-      const kind = R() < 0.025 ? 'seatedTurned' : kinds[Math.floor(R() * kinds.length)];
+      // one in twenty has turned round in its seat to look behind
+      const kind = R() < 0.05 ? 'seatedTurned' : kinds[Math.floor(R() * kinds.length)];
       C.put(figureGeo(kind), 'figure', x, yy + dy, z + 0.02, { tilt, roll, yaw: face + (R() - 0.5) * 0.08 });
       n++;
     }
@@ -350,6 +369,7 @@ export function litter(C, R, x0, x1, z0, z1, y, n) {
 // still at them, a line of dancers kicking on a small stage, a pianist bent over the keys.
 export function* buildCabaret(mats) {
   const D = DEEP.districts.cabaret, A = D.area, C = new Cells(D.zone, mats, A), R = rng(1925), F = D.floor;
+  yield* figuresFirst(['seatedTux', 'seatedFlapper', 'seatedBowed', 'seatedTurned', 'dancer', 'pianist']);
   // the lane from the opera (DEEP.avenues cabaretLane): a ramp of silt between leaning fronts
   const lane = DEEP.avenues.find((a) => a.id === 'cabaretLane');
   const [p0, p1, p2] = lane.path;
@@ -410,7 +430,7 @@ export function* buildCabaret(mats) {
     if (R() < 0.7) C.cyl(x + 0.1, F + 0.99, z, 0.04, 0.14, 'glass', { seg: 6, collide: false });
     for (const s of [-1, 1]) {
       const fx = x + s * 0.6, fz = z + 0.35, yaw = Math.atan2(fx - cx, fz - (cz - 6)) - 0.0;
-      const kinds = ['seatedSuit', 'seatedGown', 'seatedBlue', 'seatedBowed'];
+      const kinds = ['seatedTux', 'seatedFlapper', 'seatedFlapper', 'seatedTux', 'seatedBowed'];   // the 1920s at their tables
       C.put(seatGeos().frame, 'iron', fx, F + 0.25, fz, { yaw });
       if (R() < 0.8) C.put(figureGeo(R() < 0.04 ? 'seatedTurned' : kinds[Math.floor(R() * kinds.length)]), 'figure', fx, F + 0.25, fz, { yaw });
     }
@@ -427,6 +447,7 @@ export function* buildCabaret(mats) {
   C.marks.lane = { pos: [24, -39.6, -141.5], look: [56, -46, -153] };
   C.marks.square = { pos: [66, -46.2, -150], look: [100, -46, -166] };
   C.marks.dancers = { pos: [cx - 3, F + 1.9, cz + 7], look: [cx, F + 2.2, cz - 8] };
+  C.marks.drinkers = { pos: [cx + 0.4, F + 1.45, cz + 2.8], look: [cx - 0.4, F + 0.85, cz + 6.4] };   // one table up close, from the dance floor
   C.marks.tables = { pos: [cx + 9, F + 2.4, cz + 9], look: [cx - 2, F + 0.6, cz - 2] };
   return yield* C.finish();
 }
@@ -437,6 +458,7 @@ export function* buildCabaret(mats) {
 // gantry over the stage. Benches for children in front, a few of them still occupied.
 export function* buildMarionette(mats) {
   const D = DEEP.districts.marionette, A = D.area, C = new Cells(D.zone, mats, A), R = rng(1908), F = D.floor;
+  yield* figuresFirst(['puppet', 'seatedBlue', 'seatedGown', 'seatedSuit', 'seatedTurned']);
   // the steps up from the Arrival (DEEP.avenues marionetteSteps): flights and landings
   const steps = DEEP.avenues.find((a) => a.id === 'marionetteSteps').path;
   for (let i = 0; i < steps.length - 1; i++) {

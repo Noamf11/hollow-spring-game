@@ -1,33 +1,21 @@
-// The story's missions, in the one order they are played (docs/story.md has the table: who gives
-// each one, what you learn, which flags it needs). Each mission is an ordinary quest of a zone's
-// quest file (src/game/quests/<zone>.js); this file only says which comes after which.
-//
-// Pure logic, no three.js. src/play/systems.js passes every zone's quest file through linkFiles()
-// before the quest book reads them, so:
+// The story's missions, in the one order they are played (docs/dive.md is the design). Each mission
+// is an ordinary quest of a zone's quest file (src/game/quests/<zone>.js); this file only says
+// which comes after which. Pure logic, no three.js. src/play/systems.js passes every zone's quest
+// file through linkFiles() before the quest book reads them, so:
 //   - mission n+1 starts once mission n is complete ({ done: <id of mission n> }), and still also
-//     waits for its own start if it has one (the Kursaal's: once the player has been there);
-//   - the journal lists the missions in story order, and the side quests (tokens) after them.
-// A step already done before its mission starts (a lamp switch flipped early) counts at once, so
-// playing ahead never blocks the chain; it just lets the next missions finish quickly.
-//
-// The Kursaal's two missions are the Kursaal builder's quests (src/game/quests/kursaal.js); their
-// ids are the ones that file has today. If they are renamed, change them here too.
+//     waits for its own start if it has one;
+//   - the journal lists the missions in story order, and the side quests after them.
+// A step already done before its mission starts counts at once, so playing ahead never blocks the
+// chain; it just lets the next missions finish quickly.
 
 export const CHAIN = [
-  'greatHall.arrival',     //  1 Blandine's key          talk to Lucienne by the entrance
-  'greatHall.lamps',       //  2 Light in the hall
-  'greatHall.helper',      //  3 The little helper       Bouchon, the grille, the pump log
-  'greatHall.water',       //  4 Warm water              the handwheel, the valve, the pool fills
-  'town.square',           //  5 The man on the steps    the first echo; Gaston on the Kursaal steps
-  'kursaal.curtain',       //  6 The last concert        fuse, work lights, winch, fire curtain, one note
-  'kursaal.score',         //  7 The lost score          two pages of the Sigh in the Kursaal
-  'town.pages',            //  8 The rest of the Sigh    three more pages in the town
-  'town.buvette',          //  9 The spring pavilion     Odette's key, the tap, the hatch
-  'underworks.descent',    // 10 Under the town          the work lamps, Adèle's office
-  'underworks.drain',      // 11 The Long Drain          three sluice gates in the right order
-  'underworks.engine',     // 12 The water engine        the organ's wind, under the stage
-  'finale.sigh',           // 13 The evening Sigh        the stops, the melody, four bars on the low note
-  'finale.evening',        // 14 Hollow water            the water goes down; Marcel's last round
+  'town.van',            // 1 The van in the square   meet the contact, take the kit, set air station 1
+  'greatHall.lamps',     // 2 Light in the hall       the hall is dark; the switch is by the door
+  'greatHall.finds',     // 3 The Great Hall          three finds, sent up in the basket
+  'kursaal.finds',       // 4 The Kursaal             four finds, the first wrong things
+  'kursaal.breach',      // 5 The breach              the hole in the pit floor, and down
+  'deep.finds',          // 6 The Deep                four of six district finds
+  'deep.escape',         // 7 The Prompter's Book     the last find wakes the city; get out; the van
 ];
 
 // Side quests (not in the chain) are listed after every mission in the journal.

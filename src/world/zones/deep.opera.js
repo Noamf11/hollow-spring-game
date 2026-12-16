@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { rng } from '../../util.js';
 import { DEEP, operaFloorAt } from './deep.layout.js';
-import { Cells, audience, stage, facade, streetLamp, litter, figureGeo } from './deep.sets.js';
+import { Cells, audience, stage, facade, streetLamp, litter, figureGeo, figuresFirst } from './deep.sets.js';
 import { dressOpera, dressed } from './deep.dress.js';
 
 // ---------------------------------------------------------------- the shaft
@@ -63,6 +63,7 @@ export function* buildOpera(mats) {
   const D = DEEP.districts.opera, C = new Cells(D.zone, mats, D.area), R = rng(1912);
   const A = D.arrival, St = D.street, Sg = D.stage, B = D.boxesEast, top = St.wallTop;
   const fl = (z) => operaFloorAt(z);
+  yield* figuresFirst(['seatedSuit', 'seatedGown', 'seatedBlue', 'seatedBowed', 'seatedTurned', 'standingBack', 'soprano', 'chorus', 'conductor', 'cellist', 'violinist']);
 
   // ---- the ground: the Arrival's silt, the street sloping north, the rock overhead
   C.silt(A.x0, A.x1, A.z0, A.z1, A.floor, { t: 2 });
@@ -147,6 +148,8 @@ export function* buildOpera(mats) {
 
   // ---- the street's audience: rows down the canyon, facing the stage 60 m away
   audience(C, { x0: -7.6, x1: 7.6, z0: -172, rows: 9, y: 0, floorAt: (z) => fl(z), pitch: 0.95, aisle: [0, 1.4], seed: 5, empty: 0.14, sink: 0.12 });
+  // one of them is not in her seat: standing in the aisle, her back to the street you come down
+  C.put(figureGeo('standingBack'), 'figure', 0.08, fl(-168.4), -168.4, { yaw: 0.06 });
   yield;
   // the front stalls, nearest the pit: no one missing here
   audience(C, { x0: -7.6, x1: 7.6, z0: -198.2, rows: 4, y: 0, floorAt: (z) => fl(z), pitch: 0.95, aisle: [0, 1.4], seed: 6, empty: 0.02 });
@@ -204,6 +207,9 @@ export function* buildOpera(mats) {
     C.cyl(x + 0.3, py, z - 0.7, 0.02, 1.1, 'iron', { seg: 4, collide: false });                // a music stand
     C.obox(x + 0.3, py + 1.15, z - 0.72, 0.5, 0.36, 0.02, 0, 'canvas', { collide: false, bevel: 0 });
   }
+  // the conductor on his box under the stage's lip, facing his players, the baton still up
+  C.box(-0.5, py, pz0 + 0.2, 0.5, py + 0.25, pz0 + 1.0, 'wood');
+  C.put(figureGeo('conductor'), 'figure', 0, py + 0.25, pz0 + 0.6, { yaw: Math.PI });
   yield;
 
   // ---- the stage: the soprano mid-aria, the chorus behind her, footlights still burning
@@ -232,8 +238,12 @@ export function* buildOpera(mats) {
   C.marks.boxes = { pos: [-5.5, fl(-150) + 4, -150], look: [9.5, -30, -138] };
   C.marks.chandelier = { pos: [-4.5, fl(-150) + 2.2, -150], look: [D.chandelier.x, D.chandelier.y + 2, D.chandelier.z] };
   C.marks.stalls = { pos: [1.6, fl(-170) + 2.2, -170.5], look: [0, fl(-200) + 1.6, -200] };
+  C.marks.aisle = { pos: [0.7, fl(-161.5) + 1.7, -161.5], look: [0, fl(-168.4) + 1.15, -168.4] };   // down the aisle, behind the one standing in it
+  C.marks.rows = { pos: [3.4, fl(-174.6) + 1.75, -174.6], look: [-1, fl(-167) + 0.7, -167] };   // the street's audience, from the front
   C.marks.stage = { pos: [1.2, fl(-198) + 2.2, -197], look: [0, Sg.floor + 2.4, -212] };
   C.marks.soprano = { pos: [1.3, Sg.floor + 1.75, -205.2], look: [0, Sg.floor + 1.5, -209.5] };
+  C.marks.faces = { pos: [1.9, fl(-198.9) + 1.25, -198.95], look: [4.2, fl(-197) + 1.0, -196.2] };   // the front row, face to face
+  C.marks.conductor = { pos: [2.4, St.floorN + 0.9, -199.3], look: [0, py + 1.5, pz0 + 0.6] };
   C.marks.pit = { pos: [-6.5, St.floorN + 1.8, -198.6], look: [2, St.floorN - 1.2, -202.6] };
   return yield* C.finish();
 }

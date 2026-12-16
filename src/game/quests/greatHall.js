@@ -3,11 +3,12 @@
 //   greatHall.wheelFitted, greatHall.valveOpen, greatHall.poolFull, greatHall.lampsOn,
 //   greatHall.pumpVent (the helper went through the grille under the dais and opened the latch),
 //   greatHall.note.pumpLog (the note it pushed out has been read), tokens greatHall.t1..t8;
-// and from src/play/systems.js: helper.awake (the helper robot has been woken with Q).
-// The story (docs/story.md) adds: story.m01.met (Lucienne's first talk, src/game/dialogue/greatHall.js
-// sets it) and the note greatHall.note.letter (Blandine's letter: the same talk hands it to the journal).
-// The missions here are the first four of the story's chain (src/game/story/chain.js decides when
-// each starts); greatHall.tokens is a side quest, open from the start.
+// and from src/play/systems.js: helper.awake (the helper robot has been woken with Q); air station 2
+// is the dive's station 'greatHall.station1' (greatHall.play.js; its flag: station(2)).
+// The story's two missions here (docs/dive.md; their order is src/game/story/chain.js) come first;
+// the water, the helper and the tokens are side quests.
+import { GREAT_HALL, sentIds, BASKETS, FIND } from '../finds.js';
+import { station } from '../story/flags.js';
 const Z = 'greatHall';
 const at = (x, y, z) => ({ zone: Z, pos: [x, y, z] });
 
@@ -19,29 +20,42 @@ export const PLACES = {
   lampSwitch: at(-8.6, 1.38, 19.25),
   helperRest: at(2.6, 0.2, 15.9),
   pumpVent: at(8.5, 0.2, -17.7),
-  lucienne: at(-3.2, 0.9, 20.4),        // Lucienne, waiting beside the entrance (src/game/dialogue/greatHall.js)
   entrance: at(0, 1.2, 19.6),           // just inside the south door
-  poolNorth: at(-1.5, 0.9, -14.6),      // the deck between the pool and the dais, where the first echo plays
+  station: at(6.8, 0, -9.6),            // air station 2, east of the pool's deep end
+};
+// The way in from the square, outside the hall (town.layout.js): the north door on the perron,
+// opened for the diver once the van mission is done (src/world/zones/town.play.js).
+const OUTSIDE = {
+  northDoor: { zone: 'town', pos: [0, 0.45, -23.2] },        // the hall's north door, seen from the perron
 };
 
 export const quests = [
   {
-    id: 'greatHall.arrival', zone: Z, order: 1, title: 'Blandine’s key',
-    about: 'Your grandmother Blandine kept the key to these baths for 47 years. She sent you with it, and with a letter. Her old friend Lucienne said she would wait inside.',
+    id: 'greatHall.finds', zone: Z, order: 5, title: 'The Great Hall',
+    about: 'Shallow flooding, and the first finds. The company wants the swimming cup, a founders’ medal and the bronze nymph from the fountain. Carry each to the basket and send it up.',
     steps: [
-      { id: 'lucienne', text: 'Talk to Lucienne, by the entrance', done: 'Lucienne knows you are here. Blandine’s letter is in your journal.',
-        when: 'story.m01.met', target: PLACES.lucienne,
-        hints: [{ after: 0, text: 'An old woman with a bag waits just inside the south door, to your left. Walk up to her and press E.', target: PLACES.lucienne }] },
+      { id: 'station', text: 'Set up air station 2 by the deep end of the pool', done: 'Air station 2 is up.',
+        when: station(2), target: PLACES.station,
+        hints: [{ after: 0, text: 'The station’s mark is on the east side of the pool, near its deep north end. Hold E on it.', target: PLACES.station }] },
+      { id: 'find', text: 'Find the three valuables on the company’s list', done: 'You have found all three.',
+        when: { count: GREAT_HALL }, progress: { count: GREAT_HALL },
+        hints: [
+          { after: 0, text: 'Look at the company’s list in the journal: the cup, the medal, the nymph.' },
+          { after: 240, text: 'The bronze nymph stands in the hot basin on the north dais. The cup lies at the bottom of the deep end.', target: FIND['find.greatHall.bronzeNymph'].lies },
+        ] },
+      { id: 'send', text: 'Put them in the salvage basket and send them up', done: 'The company has them. Dutoit sounds pleased.',
+        when: { count: sentIds(GREAT_HALL) }, progress: { count: sentIds(GREAT_HALL) }, target: BASKETS.greatHall.at,
+        hints: [{ after: 0, text: 'The salvage basket floats beside the air station. Put a find in it and press E to send it up.', target: BASKETS.greatHall.at }] },
     ],
   },
   {
-    id: 'greatHall.water', zone: Z, order: 4, title: 'Warm water',
-    about: 'The great pool has stood low and green since the baths closed. The spring under the hall still runs warm. Marcel’s log says where he put the handwheel.',
+    id: 'greatHall.water', zone: Z, order: 1, title: 'Warm water',
+    about: 'The great pool has stood low and green since the baths closed. The spring under the hall still runs warm.',
     steps: [
       { id: 'wheel', text: 'Find the inlet valve’s missing handwheel and fit it', done: 'The red handwheel is back on the inlet valve.',
         when: 'greatHall.wheelFitted', target: PLACES.valve,
         hints: [
-          { after: 0, text: 'The inlet valve stands at the north end of the pool, but its handwheel is gone. It must still be somewhere in the hall.', target: PLACES.valve },
+          { after: 0, text: 'The inlet valve stands at the north end of the pool, but its handwheel is gone. It must still be somewhere in the hall.' },
           { after: 150, text: 'Someone carried the red handwheel off. Look up: galleries run along both sides of the hall, and their stairs start at the south end of each aisle.', target: PLACES.eastGallery },
           { after: 360, text: 'The red handwheel lies on the sill of the northernmost window of the east gallery.', target: PLACES.wheelSill },
         ] },
@@ -55,8 +69,14 @@ export const quests = [
   },
   {
     id: 'greatHall.lamps', zone: Z, order: 2, title: 'Light in the hall',
-    about: 'Lucienne: “First, light. It’s dark as a cellar in here. The switch is by the door; electricians loved doors.” The lamps have hung dark since 1979.',
+    about: 'The first place on the company’s list is the Great Hall, the old baths’ swimming hall beside the square. It is dark below the surface. Its lamps have hung dark since 1979, and the wiring may still be good.',
     steps: [
+      { id: 'in', text: 'Go into the Great Hall by its north door', done: 'You are inside the Great Hall.',
+        when: { any: [{ visited: Z }, 'greatHall.lampsOn'] }, target: OUTSIDE.northDoor,
+        hints: [
+          { after: 0, text: 'The hall’s north door is on the perron, right behind the van. The company had its bolts drawn once your air station was up.', target: OUTSIDE.northDoor },
+          { after: 120, text: 'Up the steps of the perron, between its two lamp posts, and through the double door.', target: OUTSIDE.northDoor },
+        ] },
       { id: 'switch', text: 'Find the switch for the hall’s lamps', done: 'The lamps of the Great Hall are lit.',
         when: 'greatHall.lampsOn',
         hints: [
@@ -68,11 +88,11 @@ export const quests = [
   },
   {
     id: 'greatHall.helper', zone: Z, order: 3, title: 'The little helper',
-    about: 'Lucienne: “That brass fellow by the door is Bouchon. Odette’s father built him in 1958, to crawl the pipes. Press Q; he still answers.”',
+    about: 'A brass maintenance automaton from the 1950s, left at its post by the entrance. It still answers a call.',
     steps: [
       { id: 'wake', text: 'Wake the helper: press Q', done: 'The helper is awake. It follows you, and goes where you send it.',
         when: 'helper.awake', target: PLACES.helperRest,
-        hints: [{ after: 0, text: 'It rests on the floor beside the entrance. Press Q to call it.', target: PLACES.helperRest }] },
+        hints: [{ after: 0, text: 'It rests on the floor beside the entrance. Press Q to call it.' }] },
       { id: 'vent', text: 'Send the helper through the grille under the dais: look at the grille and press Q', done: 'The helper went through the grille, and pushed something out.',
         when: 'greatHall.pumpVent',
         hints: [
@@ -86,7 +106,7 @@ export const quests = [
     ],
   },
   {
-    id: 'greatHall.tokens', zone: Z, order: 5, title: 'Brass tokens',
+    id: 'greatHall.tokens', zone: Z, order: 4, title: 'Brass tokens',
     about: 'Bath tokens stamped with the spring. Eight of them are hidden in the Great Hall.',
     steps: [
       { id: 'all', text: 'Find the brass tokens', done: 'Every brass token in the Great Hall is found.',
@@ -100,8 +120,6 @@ export const quests = [
 ];
 
 export const notes = [
-  { id: 'greatHall.note.letter', zone: Z, kind: 'note', title: 'Blandine’s letter',
-    text: 'My dear, here is the key to the baths. I never gave it back. Lucienne will meet you inside; she grumbles, but she knows everything. Listen to the water. It remembers more than people do. And if you ever get the old Kursaal organ breathing again, play the evening Sigh for me. Four bars on the low note. Don’t rush it. — your grandmother, Blandine' },
   { id: 'greatHall.note.pumpLog', zone: Z, kind: 'note', title: 'Pump room log, 23 March 1979',
-    text: 'Spring running far too hot again, 61 degrees at the inlet. I took the handwheel off the inlet valve so nobody fills the great pool tonight, and put it up on the east gallery, on the north window sill. The Kursaal cellars took water this afternoon. They say the concert goes on all the same. — M. Tisserand, night attendant' },
+    text: 'Spring running far too hot again, 61 degrees at the inlet. I took the handwheel off the inlet valve so nobody fills the great pool tonight, and put it up on the east gallery, on the north window sill. The Kursaal cellars took water this afternoon. They say the concert goes on all the same. — the attendant on duty' },
 ];

@@ -26,7 +26,8 @@ await new Promise((r) => setTimeout(r, 400));
 const browser = await chromium.launch({ args: ['--use-gl=angle', (process.env.HS_ANGLE || '--use-angle=swiftshader'), '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });
 const page = await browser.newPage({ viewport: { width: W, height: H } });
 const logs = [];
-page.on('console', (m) => { const t = m.text(); if (!/GPU stall|GL Driver Message/.test(t) && (m.type() === 'error' || m.type() === 'warning')) logs.push(`[${m.type()}] ${t}`); });
+// (the Great Hall's bake is older than its geometry on master: the live bounce light stands in, as in play.js)
+page.on('console', (m) => { const t = m.text(); if (!/GPU stall|GL Driver Message|baked light not used/.test(t) && (m.type() === 'error' || m.type() === 'warning')) logs.push(`[${m.type()}] ${t}`); });
 page.on('pageerror', (e) => logs.push('[pageerror] ' + (e.stack || e.message)));
 const t0 = Date.now();
 let failed = 0;
@@ -94,9 +95,9 @@ try {
 
   // start playing at the door, looking into the hall
   await ev(() => { const g = window.__game; g.play(); g.teleport(0, 0.05, 19.4, 0, 0); g.step(30); });
-  // The story's missions come one after another (src/game/story/chain.js). Play the first two the
-  // quick way, as if Lucienne had been greeted and the lamps switched on: the helper's mission is next.
-  await ev(() => { const st = window.__game.game.play.state; st.setFlag('story.m01.met', true); st.setFlag('greatHall.lampsOn', true); });
+  // The story's missions come one after another (src/game/story/chain.js): the van first, then the
+  // hall's lamps. Play the van the quick way, as if the kit were taken and station 1 set.
+  await ev(() => { const st = window.__game.game.play.state; for (const f of ['story.contact.met', 'story.kit.taken', 'town.station1.set']) st.setFlag(f, true); });
   await ev(() => window.__game.step(40));         // quests read once; the first ones start
 
   // ---------------------------------------------------------------- the journal
@@ -104,7 +105,7 @@ try {
   let s = await S();
   check(s.screen === 'journal' && s.paused, 'J opens the journal and pauses the game', JSON.stringify(s));
   const j1 = await ev(() => document.querySelector('.hs-journal').innerText);
-  check(/Journal/.test(j1) && /The little helper/.test(j1), 'the journal shows the current quest', j1.slice(0, 120).replace(/\s+/g, ' '));
+  check(/Journal/.test(j1) && /Light in the hall/.test(j1), 'the journal shows the current quest', j1.slice(0, 120).replace(/\s+/g, ' '));
   check(/Brass tokens/.test(j1) && /0\s*\/\s*8|0 of 8/.test(j1), 'the journal counts the tokens of the Great Hall', (j1.match(/Brass tokens[\s\S]{0,80}/) || [''])[0].replace(/\s+/g, ' '));
   const t1 = await ev(() => { window.__game.step(10); return window.__game.game.time; });
   const t2 = await ev(() => { window.__game.step(10); return window.__game.game.time; });
@@ -113,10 +114,10 @@ try {
   await pageShot('journal');
   await noOverlap('journal at 1280x720');
   // the mouse: another quest
-  const other = await ev(() => { const b = document.querySelector('.hs-journal [data-quest="greatHall.lamps"]'); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  const other = await ev(() => { const b = document.querySelector('.hs-journal [data-quest="greatHall.water"]'); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
   if (other) await page.mouse.click(other.x, other.y);
   const j2 = await ev(() => document.querySelector('.hs-journal .hs-jquest').innerText);
-  check(!!other && /Light in the hall/.test(j2), 'a click on another quest shows it', (j2 || '').slice(0, 80).replace(/\s+/g, ' '));
+  check(!!other && /Warm water/.test(j2), 'a click on another quest shows it', (j2 || '').slice(0, 80).replace(/\s+/g, ' '));
   // the keyboard: arrows move the focus between the journal's buttons
   const f0 = await ev(() => document.activeElement && document.activeElement.textContent);
   await page.keyboard.press('ArrowDown');

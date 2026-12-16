@@ -8,6 +8,10 @@
 //   - every picture drawn stays within the budget at this quality (draw calls, triangles);
 //   - the music plays: real sound comes out of the deep music's output, and the nearest
 //     district's performance is the loudest;
+//   - the hunting anomalies (src/actors/anomalies.js) give their warnings and keep their rules: the
+//     stagehand shows itself over you and the lamp drives it off; the mannequin holds still while
+//     you look at it and comes while you do not; the rows turn to you and one of them rises,
+//     follows, takes you, and you wake;
 //   - the console stays clean.
 // With --shots, it also takes a picture from every bookmark of every district (and checks each
 // against the budget too).
@@ -142,7 +146,101 @@ check(all.frames.length >= 80 && worst2.calls <= BUDGET.calls && worst2.tris <= 
 check(all.stats.maxSliceMs < 120, 'every district built in slices', `longest ${all.stats.maxSliceMs} ms`);
 for (const f of all.frames.filter((_, i) => i % 12 === 0)) console.log(`      at ${f.at.join(',')}  ${f.zone}  calls ${f.calls}  tris ${f.tris}  cells drawn ${f.drawn}`);
 
-// ------------------------------------------------------------------ 3. pictures from every bookmark
+// ------------------------------------------------------------------ 3. the hunting anomalies, in the Opera's stalls
+// Played as in the game (play(), the body in the water, the helmet lamp on), each one forced in turn
+// (G.hunt.force('attack', kind)). Every sound the game asks for and every hunt event is recorded.
+r = await ev(() => {
+  const g = window.__game, G = g.game, H = G.hunt, A = H.anomalies, T = window.__t;
+  T.sounds = []; T.hunt = [];
+  const play = G.audio.play.bind(G.audio);
+  G.audio.play = (n, o) => { T.sounds.push({ n, t: G.time }); return play(n, o); };
+  G.events.on('hunt', (e) => T.hunt.push({ ...e, t: G.time }));
+  T.dist = () => { const b = A.brain, e = G.camera.position; return b ? Math.hypot(b.pos.x - e.x, b.pos.y - e.y, b.pos.z - e.z) : null; };
+  T.aim = () => { const b = A.brain, e = G.camera.position, dx = b.pos.x - e.x, dy = b.pos.y - e.y, dz = b.pos.z - e.z; G.player.motor.yaw = Math.atan2(-dx, -dz); G.player.motor.pitch = Math.atan2(dy, Math.hypot(dx, dz)); };
+  T.away = () => { G.player.motor.yaw += Math.PI; G.player.motor.pitch = 0; };
+  T.until = (test, max) => { for (let s = 0; s < max; s += 0.25) { g.step(15); if (test()) return s + 0.25; } return -1; };
+  // a fresh start in the stalls: nothing hunting, the director calm, no grace after a death
+  T.fresh = () => { H.brain.vanish(); A.vanish(); H.director.force('calm'); g.mark('deep.opera', 'rows'); g.play(); g.step(20); H.grace = 0; T.sounds.length = 0; T.hunt.length = 0; };
+  T.fresh();
+  const fl = G.player.flashlight;
+  return { zone: G.world.current.name, under: G.player.underwater, lamp: !!(fl && fl.on), crowd: !!G.world.current.crowd };
+});
+check(r.zone === 'deep.opera' && r.under && r.lamp && r.crowd, 'in the Opera stalls, under water, the lamp on, an audience round you', JSON.stringify(r));
+
+// the stagehand: shows itself over you with its knuckles; the lamp on it drives it back
+r = await ev(() => {
+  const G = window.__game.game, A = G.hunt.anomalies, T = window.__t;
+  G.hunt.force('attack', 'stagehand');
+  const b = A.brain, e = G.camera.position;
+  const out = { started: A.kind, above: b ? +(b.pos.y - e.y).toFixed(2) : null, sounds0: T.sounds.map((s) => s.n) };
+  out.toHunt = T.until(() => !A.brain || A.brain.state !== 'tell', 5);
+  window.__game.step(20);
+  T.aim(); out.recoil = T.until(() => A.brain && A.brain.state === 'recoil', 2);
+  out.after = A.brain && A.brain.state; out.seized = T.hunt.some((h) => h.type === 'seize');
+  out.ticks = T.sounds.filter((s) => s.n === 'knuckles').length; out.visible = A.mesh.visible;
+  return out;
+});
+check(r.started === 'stagehand' && r.sounds0.includes('knuckles') && r.above > 0.8, 'stagehand: it shows itself above you, and you hear its knuckles at once', JSON.stringify(r));
+check(r.recoil >= 0 && !r.seized && r.ticks >= 3, 'stagehand: the lamp on it drives it back up into the dark', JSON.stringify(r));
+
+// the mannequin: a creak; held still while you look at it; it comes (creaking, in a new pose) when you do not
+r = await ev(() => {
+  const G = window.__game.game, A = G.hunt.anomalies, T = window.__t;
+  T.fresh();
+  G.hunt.force('attack', 'mannequin');
+  const out = { started: A.kind, sounds0: T.sounds.map((s) => s.n) };
+  out.toHunt = T.until(() => !A.brain || A.brain.state !== 'tell', 5);
+  T.aim(); window.__game.step(4);
+  const d0 = T.dist(), pose0 = A.pose; window.__game.step(150);
+  out.watched = +(d0 - T.dist()).toFixed(3); out.inView = A.brain.inView;
+  T.away(); window.__game.step(2);
+  const n0 = T.sounds.filter((s) => s.n === 'limbCreak').length, d1 = T.dist();
+  window.__game.step(60);
+  out.unseen = +(d1 - T.dist()).toFixed(2); out.creaks = T.sounds.filter((s) => s.n === 'limbCreak').length - n0;
+  out.newPose = A.pose !== pose0; out.poses = [pose0, A.pose];
+  out.seized = T.hunt.some((h) => h.type === 'seize');
+  return out;
+});
+check(r.started === 'mannequin' && r.sounds0.includes('limbCreak'), 'mannequin: it shows itself with a creak', JSON.stringify(r));
+check(r.inView && Math.abs(r.watched) < 0.01 && r.unseen > 1 && r.creaks >= 1 && r.newPose, 'mannequin: still while you look at it; with your back turned it comes, creaking, and stands differently', JSON.stringify(r));
+
+// the risen: every head turns to you (a murmur), one stands and follows; it has you; you wake
+r = await ev(() => {
+  const g = window.__game, G = g.game, H = G.hunt, A = H.anomalies, T = window.__t, Z = G.world.current, C = Z.crowd;
+  T.fresh();
+  H.force('attack', 'risen');
+  const out = { started: A.kind, sounds0: T.sounds.map((s) => s.n), sitting: !A.mesh.visible };
+  g.step(40);
+  const e = G.camera.position;
+  out.turned = C.recs.filter((r) => Math.abs(r.yaw) > 0.3 && Math.hypot(r.x - e.x, r.z - e.z) < 12).length;
+  out.near = C.recs.filter((r) => Math.hypot(r.x - e.x, r.z - e.z) < 12).length;
+  out.rose = T.until(() => A.brain && A.brain.state === 'hunt', 5);
+  const rec = A.rec; out.hidden = !!rec && rec.taken === true; out.standing = A.mesh.visible && A.pose;
+  const f = T.frame(); out.calls = f.calls; out.tris = f.tris;
+  T.aim(); g.step(4); const d0 = T.dist(); g.step(60); out.lit = A.brain.lit; out.watched = +(d0 - T.dist()).toFixed(3);
+  T.away(); g.step(2);
+  out.killIn = T.until(() => H.killing, 20);
+  g.step(30); out.holding = A.mesh.visible;
+  out.wake = T.until(() => !H.killing, 15);
+  out.events = T.hunt.map((h) => h.type + (h.to ? ':' + h.to : ''));
+  out.after = { given: !!rec && !rec.taken, all: C.all, director: H.director.state, anomaly: !!A.brain };
+  return out;
+});
+check(r.started === 'risen' && r.sitting && r.sounds0.includes('murmur') && r.turned >= Math.min(20, r.near * 0.5), 'risen: a murmur, and the heads of the rows round you turn to you as one', JSON.stringify({ turned: r.turned, near: r.near, sounds: r.sounds0 }));
+check(r.rose > 0 && r.hidden && r.standing, 'risen: then one of them is out of its seat, standing', JSON.stringify({ rose: r.rose, hidden: r.hidden, standing: r.standing }));
+check(r.lit && Math.abs(r.watched) < 0.01, 'risen: held still in the lamp', JSON.stringify({ lit: r.lit, watched: r.watched }));
+check(r.calls <= BUDGET.calls && r.tris <= BUDGET.tris, `risen: the view with every head turned and one standing is within budget at q=${q}`, `calls ${r.calls}  tris ${r.tris}`);
+check(r.killIn > 0 && r.holding && r.wake > 0 && r.events.includes('kill') && r.after.given && !r.after.anomaly, 'risen: with your back turned it has you; black; you wake; it is back in its seat', JSON.stringify({ killIn: r.killIn, wake: r.wake, after: r.after, events: r.events }));
+// a warning (its own sound) always came at least half a second before it took hold
+r = await ev(() => {
+  const T = window.__t, out = [];
+  const warn = { mannequin: ['limbCreak'], stagehand: ['knuckles', 'stinger'], risen: ['stinger'] };
+  for (const s of T.hunt.filter((h) => h.type === 'seize')) out.push({ kind: s.kind, warned: T.sounds.some((x) => (warn[s.kind] || []).includes(x.n) && x.t <= s.t - 0.5) });
+  return out;
+});
+check(r.length >= 1 && r.every((x) => x.warned), 'every time one took hold of you, its warning sound came first (at least half a second before)', JSON.stringify(r));
+
+// ------------------------------------------------------------------ 4. pictures from every bookmark
 if (shotDir) {
   for (const zone of ['deep.shaft', 'deep.opera', 'deep.cabaret', 'deep.marionette', 'deep.crossing', 'deep.variety', 'deep.rock', 'deep.circus', 'deep.cliffs']) {
     const marks = await ev((z) => window.__game.marks(z), zone);

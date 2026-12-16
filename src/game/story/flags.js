@@ -1,65 +1,64 @@
-// Flags the story reads that the ZONES set (with play.state.setFlag(id, true) in their .play.js
-// files), zone by zone. docs/story.md says what each one means and where its thing stands; this
-// list is the contract the zone builders work to, and tests/unit/story.test.js checks that every
-// flag a mission, a townsperson or an echo waits for is either here or set by the story itself
-// (a dialogue line's `set`, an echo's `set`, an echo's own id, or `seen:<node id>`).
+import { FINDS, sentFlag } from '../finds.js';
+import { KURSAAL } from '../kursaal.js';
+import { T } from '../../world/zones/town.layout.js';
+
+// Flags the story reads that the ZONES set (with play.state.setFlag(id, true) in their play files),
+// zone by zone. This list is the contract the zone builders work to, and
+// tests/unit/story.test.js checks that every flag a mission, a townsperson or a radio line waits for
+// is either here or set by the story itself (a dialogue line's `set`, `seen:<node id>`,
+// `radio.<line id>`, or a find's flags from src/game/finds.js).
 //
 // Flags the story sets itself all start with 'story.' (or are a note id a line hands you).
 
-// The zones the story knows. 'visited' conditions and every townsperson and echo use these.
-// (The finale is played in the Kursaal: its people and its echo stand there, zone 'kursaal'.)
-export const ZONES = ['greatHall', 'kursaal', 'town', 'underworks', 'baths', 'street', 'hotel', 'bathsEntrance'];
+// The zones the story knows. 'visited' conditions and every townsperson use these. The Deep's
+// districts are zones `deep.<id>` (src/game/story/districts.js, from deep.layout.js).
+export const ZONES = ['town', 'greatHall', 'kursaal', 'deep', 'street', 'hotel', 'baths', 'bathsEntrance'];
+
+// The air stations, in the order the story sets them up (docs/dive.md: they are the checkpoints).
+// Each is one of the dive's stations (src/play/dive.js): a zone registers it with
+// game.dive.station({ id, ... }), and setting it up (hold E) sets the flag `<id>.set`.
+export const STATIONS = [
+  T.van.station1.id,          // 1 on the square, by the van's open doors (town.layout.js; town.play.js)
+  'greatHall.station1',       // 2 the Great Hall, east of the pool's deep end (greatHall.play.js)
+  KURSAAL.station.id,         // 3 the Kursaal, inside the west stalls door (kursaal.js; kursaal.play.js)
+  'deep.station.arrival',     // 4 the Deep: the Arrival, at the foot of the shaft (deep.layout.js; deep.story.js)
+  'deep.station.stage',       // 5 the Opera's stage, the way on north (and back)
+  'deep.station.descent',     // 6 the head of the Descent to the backdrop cliffs, the deepest
+];
+// The flag that says air station n (1..6) is set up.
+export const station = (n) => STATIONS[n - 1] + '.set';
 
 export const PROVIDED = {
-  // src/world/zones/greatHall.play.js (built)
-  greatHall: [
-    'greatHall.wheelFitted', 'greatHall.valveOpen', 'greatHall.poolFull', 'greatHall.lampsOn',
-    'greatHall.pumpVent', 'greatHall.note.pumpLog',
-  ],
-  // src/play/systems.js and the helper robot (built)
-  systems: ['helper.awake'],
-  // The Kursaal (p1-kursaal): the story reads none of its flags directly, only whether its two
-  // quests are complete ({ done: 'kursaal.curtain' }, { done: 'kursaal.score' }).
-  kursaal: [],
-  // The town square and street (P2, to build): see docs/story.md, "The town".
+  // The square (town.play.js, town.shops.play.js): air station 1 by the van; the Great Hall's
+  // north door (bolted on the hall's side); the square's things, notes and clock.
   town: [
-    'town.score3',        // the score page in the back room of Pianos Bressolier was picked up
-    'town.score4',        // the framed score page above the oven, upstairs at Pâtisserie Lamourette
-    'town.buvetteOpen',   // the buvette's door was unlocked (it opens once 'story.m09.key' is set)
-    'town.buvetteTap',    // the brass spring tap on the buvette's counter was turned on: water runs
-    'town.hatchOpen',     // the helper slid the hatch's bolt from inside the grating: the hatch is open
-    // P2's own (docs/town.md "Ids"): the door onto the square, the clock, the notes, the hotel loop
-    'greatHall.northDoorOpen', 'town.hatchBolt', 'town.dusk', 'town.lampsOn', 'street.lampsOn',
-    'town.note.tramSheet', 'town.note.closure', 'town.mission.hotel',
-    'hotel.triedDoor', 'hotel.frontDoorOpen', 'hotel.note.register', 'hotel.note.photo',
+    station(1), 'greatHall.northDoorOpen',
+    'town.score3', 'town.score4', 'town.buvetteOpen', 'town.buvetteTap', 'town.hatchBolt', 'town.hatchOpen',
+    'town.dusk', 'town.lampsOn', 'street.lampsOn', 'town.note.tramSheet', 'town.note.closure',
   ],
-  // Rue Tiède and the Hôtel des Cures (P2): the side quest town.hotel (docs/town.md).
+  // Rue Tiède and the Hôtel des Cures: the side quest town.hotel (docs/town.md).
   hotel: [
     'hotel.triedDoor',        // the hotel's revolving door was tried from the street (street.play.js)
     'hotel.frontDoorOpen',    // the cart was pulled out and the floor bolt drawn (hotel.play.js)
-    'town.mission.hotel',     // a townsperson asked you to look into the hotel (for a later line)
+    'town.mission.hotel',     // someone asked you to look into the hotel
     'hotel.note.register',    // the porter's register was read, in the lodge (hotel.play.js)
     'hotel.note.photo',       // the 1912 photograph above the reception desk was looked at
   ],
-  // The underworks (P4, to build): see docs/story.md, "The underworks".
-  underworks: [
-    'underworks.lampsOn',        // the gallery's work lamps are on (the big 1912 switchboard)
-    'underworks.note.logbook',   // Adèle Fontanieu's logbook was read, on the desk in her office
-    'underworks.gateLion',       // the first sluice gate of the Long Drain is open
-    'underworks.gateLyre',       // the second
-    'underworks.gateSpring',     // the third
-    'underworks.culvertLatch',   // the helper went up the culvert and lifted the Spring gate's latch
-    'underworks.drainOpen',      // all three gates opened in the right order: the Long Drain runs
-    'underworks.feedValve',      // the water engine's feed valve is open
-    'underworks.enginePrimed',   // the engine was primed with its hand pump (hold E)
-    'underworks.engineRunning',  // its brake was released and it runs: the organ has wind
+  // src/world/zones/greatHall.play.js (built) and src/play/systems.js (the helper)
+  greatHall: [
+    'greatHall.wheelFitted', 'greatHall.valveOpen', 'greatHall.poolFull', 'greatHall.lampsOn',
+    'greatHall.pumpVent', 'greatHall.note.pumpLog', 'helper.awake', station(2),
   ],
-  // The finale, in the Kursaal (P4, to build): see docs/story.md, "The finale".
-  finale: [
-    'finale.stops',       // the stops written on the Sigh's first page are drawn at the console
-    'finale.sighPlayed',  // the Sigh was played: its melody, then the low note held four bars
-    'finale.waterDown',   // the water in the stalls has gone down to the floor (set when it ends)
-  ],
+  // The Kursaal (src/world/zones/kursaal.play.js; its names are written out in src/game/kursaal.js):
+  // the stage (fuse, lights, winch, curtain, organ), the two score pages, air station 3, and
+  // kursaal.breachFound (the lamp has seen the hole in the orchestra pit's floor).
+  kursaal: [...Object.values(KURSAAL.flags), ...KURSAAL.pages, station(3)],
+  // The Deep (src/world/zones/deep.story.js): going down through the breach, air stations 4 to 6,
+  // the last find waking the city, the Book's last page, and reaching the air again.
+  deep: ['deep.entered', station(4), station(5), station(6), 'deep.cityAwake', 'deep.escaped', 'deep.note.book'],
 };
+
+// Every find sets its own flag when picked up and `.sent` when the basket sends it up.
+PROVIDED.finds = FINDS.flatMap((f) => [f.id, sentFlag(f.id)]);
 
 export const ZONE_FLAGS = new Set(Object.values(PROVIDED).flat());

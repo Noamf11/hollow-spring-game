@@ -97,7 +97,7 @@ for (let i = 0; i < 3 && !seized; i++) {
     if (G.player.flashlight.on) G.player.flashlight.toggle(false);
     __t.run(0.5);
     __t.hunt.length = 0;
-    G.hunt.force('attack');
+    G.hunt.force('attack', 'understudy');   // (the Understudy: an attack may send one of the anomalies instead)
     __t.run(0.2);
     const at = G.hunt.brain.pos, shown = G.hunt.top.visible, state = G.hunt.brain.state;
     // you turn your back on it

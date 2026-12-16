@@ -3,6 +3,8 @@
 //   the map (M)                  src/game/places.js (arithmetic), zone.map (each zone's plan), src/ui/map.js
 //   the helper robot (Q)         src/game/robot.js (rules), src/actors/robot.js (figure)
 //   townsfolk and echoes (E)     src/play/talk.js (rules in src/game/dialogue.js, data in src/game/dialogue/)
+//   the story's guidance         src/play/story.js (game.story): the objective on the HUD, its marker,
+//                                Dutoit's reminders, the names of the areas you come into
 //
 // CONTRACT (main.js):
 //   new Systems(game)       after game.play exists and BEFORE the zones' .play.js files run (they
@@ -23,14 +25,15 @@ import { Talk } from './talk.js';     // [talk]
 import * as greatHallQuests from '../game/quests/greatHall.js';
 import * as kursaalQuests from '../game/quests/kursaal.js';
 import * as townQuests from '../game/quests/town.js';
-import * as underworksQuests from '../game/quests/underworks.js';
-import * as finaleQuests from '../game/quests/finale.js';
+import * as deepQuests from '../game/quests/deep.js';
+import { Radio } from '../game/radio.js';
+import { Story } from './story.js';
 import { linkFiles } from '../game/story/chain.js';
 
 // Every zone's quest file, linked into the story's one chain of missions (src/game/story/chain.js:
 // each starts when the one before is complete). A quest also waits for its own start condition
 // (the Kursaal's: once the player has been there).
-const QUEST_FILES = linkFiles([greatHallQuests, kursaalQuests, townQuests, underworksQuests, finaleQuests]);
+const QUEST_FILES = linkFiles([greatHallQuests, kursaalQuests, townQuests, deepQuests]);
 const PAGES = ['journal', 'map'];
 
 export class Systems {
@@ -42,11 +45,14 @@ export class Systems {
       tokens: (set) => ({ n: play.tokens.filter((t) => (t.set || t.zone) === set && state.hasToken(t.id)).length, total: play.totals.get(set) || 0 }),
       visited: (id) => state.hasVisited(id),
     }, (e) => this._questEvent(e));
+    // the company's dive radio (src/game/radio.js): its lines show as they come
+    this.radio = new Radio(state, this.quests.ctx, (l) => { if (game.ui) game.ui.toast('Radio  ' + l.text, 8); game.events.emit('radio', l); });
     this.helper = game.helper = new Helper(game, { zone: 'greatHall', pos: [0, 0, 0] });
     this.journal = new Journal(game, this);
     this.map = new MapPage(game, this);
     if (game.ui && game.ui.addScreen) { game.ui.addScreen('journal', this.journal.el); game.ui.addScreen('map', this.map.el); }
     this.talk = game.talk = new Talk(game, this);      // [talk] the townsfolk and the echoes of 1912
+    this.story = game.story = new Story(game, this);
     this._questT = 0; this._placeT = 0; this._booted = false;
     this._prompt = null; this._playHad = false;
     if (typeof window !== 'undefined') this._listen();
@@ -99,8 +105,15 @@ export class Systems {
       this._placeT -= dt;
       if (this._placeT <= 0) { this._placeT = 0.25; this._visit(); }
       this._questT -= dt;
-      if (this._questT <= 0) { this._questT = 0.5; this.quests.update(); }
+      if (this._questT <= 0) {
+        this._questT = 0.5;
+        // a mission just completed: look again at once, so the next one opens in the same moment
+        // (the objective on the screen goes straight from one to the next)
+        if (this.quests.update().some((e) => e.type === 'complete')) this.quests.update();
+        if (this.radio) this.radio.update();
+      }
     }
+    this.story.update(dt);
     this._showPrompt(playing || (g.test && !g.paused));
     if (this.page === 'map') this.map.update(dt);
     // (also when something else changed the screens, such as going back to the title)

@@ -70,13 +70,18 @@ export class Journal {
       hint);
   }
 
+  // The other quests: the open ones as buttons; the finished ones on one line under them, so the
+  // list stays on the page however far the story has gone.
   _list(all, shown) {
-    const items = all.filter((v) => !shown || v.id !== shown.id).map((v) => h('button', {
+    const others = all.filter((v) => !shown || v.id !== shown.id);
+    const done = others.filter((v) => v.state === 'done' && (!this.shown || v.id !== this.shown));
+    const items = others.filter((v) => !done.includes(v)).map((v) => h('button', {
       type: 'button', class: 'hs-btn hs-jitem' + (v.state === 'done' ? ' done' : ''), 'data-box': '',
       onclick: () => { this._sound(); this.shown = v.id; this.refresh(); this._focus(`[data-quest="${v.id}"]`, '.hs-jquest'); },
       'data-quest': v.id,
     }, v.title, v.state === 'done' ? h('span', { class: 'hs-jdone' }, 'done') : null));
     if (shown && this.shown) items.unshift(h('button', { type: 'button', class: 'hs-btn hs-jitem', 'data-box': '', onclick: () => { this._sound(); this.shown = null; this.refresh(); } }, 'Back to what I am doing now'));
+    if (done.length) items.push(h('p', { class: 'hs-jabout hs-jdoneline', 'data-box': '' }, h('span', { class: 'hs-jdone' }, 'done'), '  ', done.map((v) => v.title).join('  ·  ')));
     this.listEl.replaceChildren(...(items.length ? items : [h('p', { class: 'hs-jabout', 'data-box': '' }, 'None yet.')]));
   }
 

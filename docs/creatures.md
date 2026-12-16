@@ -1,9 +1,10 @@
 # The creatures of the drowned city (decided 15 Dec 2026)
 
 Our own designs. None copies a creature, name or look from another game, film or franchise.
-Rules: `src/game/hunt.js`. Figure, director wiring and the kill: `src/actors/creature.js` (the lesser
-anomalies are not built yet). It hunts in zones named `deep.*`; `?hunt=1` tries it in any water. Numbers:
-`TUNING.hunt`. Sounds: `src/audio/cues.js` (whisper, joints, stinger, scream). Pacing and warnings: `docs/dive.md`, Horror rules.
+Rules: `src/game/hunt.js`, `src/game/anomalies.js`. Figures, director wiring and the kill:
+`src/actors/creature.js`, `src/actors/anomalies.js` (the lesser anomalies below are not built yet;
+the hunting anomalies are). It hunts in zones named `deep.*`; `?hunt=1` tries it in any water. Numbers:
+`TUNING.hunt`. Sounds: `src/audio/cues.js` (whisper, joints, stinger, scream, limbCreak, knuckles, murmur). Pacing and warnings: `docs/dive.md`, Horror rules.
 
 ## The Understudy (the main creature)
 Every company kept an understudy: someone who learned every part and waited in the wings for a
@@ -46,6 +47,26 @@ into a body. It wants the one thing an understudy wants: to take your place.
 - **Its voice.** A singer's held note slowed down and breaking, pitched where no voice sits,
   heard muffled through the water; under it the creak of the joints. The lunge has its own
   stinger: a brass-and-strings stab with a choir's shriek inside it.
+
+## The hunting anomalies (built 16 Dec 2026)
+An attack does not always send the Understudy (`TUNING.hunt.attackKinds`: about half the time).
+Each of these kills like it does, and each gives a fair warning first: its own sound and a sight of
+it, and it may not move until that warning is over (`tell`). Built with the people's kit, in the
+Deep's figure material, one draw call.
+- **The mannequin.** A chorus performer in pale robes, standing on the floor as on its stage. A
+  wooden creak, and it is there. It moves only while you are not looking at it, creaking each time
+  it starts, and each time you look back it stands in a different pose; at your shoulder it reaches.
+- **The stagehand.** Thin, in a cap and overalls, scuttling upside down along whatever is over you,
+  its head turned right round so its face looks down. Its knuckles tick on the boards. Over you it
+  stops and ticks (with the stinger), then drops. Your lamp drives it back up into the dark.
+- **The risen.** In a theatre, every head in the rows turns to you at once with a low murmur. Then
+  one of them is out of its seat, standing. It drifts after you slowly while you watch, quickly when
+  you do not; the lamp holds it. When it is over, it is back in its seat.
+The drowned audiences themselves are not quite people any more: arms and necks a little too long,
+shoulders hunched, heads tilted further over than a neck should hold, faces in shadow, under veils
+or loose wet hair, with only the milky glint of the eyes. Watchers' heads creep round to follow you
+at the dim edge of your view and hold still in the lamp; whoever the lamp has just left has turned
+a little in its seat toward you by the time you light it again.
 
 ## Lesser anomalies (for the director to place)
 Cheap things that are wrong. They frighten and raise your panic (you breathe faster); they do

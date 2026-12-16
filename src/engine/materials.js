@@ -398,6 +398,63 @@ export function withMacro(mat, amount = 1, { wet = false } = {}) {
   return mat;
 }
 
+// The Deep's frozen people (src/world/zones/deep.sets.js, deep.crowd.js). Their pose is baked into
+// the geometry; this moves them a little, in the vertex shader, for no work on the CPU:
+//   - the water rocks each one, slowly, at its own phase (from where it sits);
+//   - the head drifts, and now and then jerks a few degrees and back, as if something heard you;
+//   - the head turns by hsInst.w (the crowd turns watchers' heads toward you while you look away);
+//   - the main cloth (hsPart.y) takes the figure's own colour, hsInst.rgb;
+//   - the light they get is squeezed past a knee (E / (1 + E / FIGURE_KNEE)). The helmet lamp is
+//     70 cd at your eye: a theatregoer one metre away gets thirty times the light of one six metres
+//     off, and the view's exposure is set by the dark water around them. Unsqueezed, a black
+//     tailcoat and a pale face both burned out to the same white, a shop mannequin. Squeezed, the
+//     nearest keep their colours (dark cloth, grey skin, darker sockets) and the far ones are as
+//     they were. Most of the lamp's direct shine is taken off too: it sits at your eye, so every
+//     surface facing you is at the peak of its highlight. Waterlogged wool and silk are matte.
+// Per corner: hsPivot (the neck's pivot), hsPart (x: belongs to the head, y: tinted cloth).
+// Per figure: hsInst. One program for every figure; the numbers change, never the shader.
+const FIGURE_KNEE = 0.6;   // received light (irradiance / pi) where the squeeze has halved it: the helmet lamp about 6 m away
+const FIGURE_PARS = /* glsl */ `
+attribute vec3 hsPivot; attribute vec2 hsPart; attribute vec4 hsInst;
+uniform float uTime;
+mat3 hsRotY(float a) { float c = cos(a), s = sin(a); return mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c); }
+mat3 hsRotX(float a) { float c = cos(a), s = sin(a); return mat3(1.0, 0.0, 0.0, 0.0, c, s, 0.0, -s, c); }`;
+const FIGURE_MOVE = /* glsl */ `
+#ifdef USE_INSTANCING
+  vec3 hsO = instanceMatrix[3].xyz;
+#else
+  vec3 hsO = vec3(0.0);
+#endif
+  float hsPh = fract(sin(dot(hsO.xz, vec2(12.9898, 78.233))) * 43758.5453);
+  float hsT = uTime + hsPh * 97.0;
+  float hsK = fract(hsT * 0.019 + hsPh);
+  float hsJerk = smoothstep(0.0, 0.004, hsK) * (1.0 - smoothstep(0.025, 0.06, hsK)) * (hsPh > 0.5 ? 1.0 : -1.0);
+  mat3 hsHead = hsRotY(hsPart.x * (hsInst.w + 0.05 * sin(hsT * 0.13) + 0.1 * hsJerk)) * hsRotX(hsPart.x * 0.035 * sin(hsT * 0.09 + 1.3));
+  float hsUp = smoothstep(hsPivot.y - 0.8, hsPivot.y - 0.1, position.y);
+  mat3 hsLean = hsRotX(hsUp * 0.02 * sin(hsT * 0.21)) * hsRotY(hsUp * 0.015 * sin(hsT * 0.16 + 2.0));
+  vec3 hsHip = vec3(hsPivot.x, hsPivot.y - 0.75, hsPivot.z);`;
+export function withFigure(mat) {
+  const base = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, renderer) => {
+    base(shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\n' + FIGURE_PARS)
+      .replace('#include <color_vertex>', '#include <color_vertex>\n#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )\n  vColor.rgb *= mix( vec3( 1.0 ), hsInst.rgb, hsPart.y );\n#endif')
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + FIGURE_MOVE + '\n  objectNormal = hsLean * ( hsHead * objectNormal );')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed = hsHead * ( transformed - hsPivot ) + hsPivot;\n  transformed = hsLean * ( transformed - hsHip ) + hsHip;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+  {
+    vec3 hsE = reflectedLight.directDiffuse / max( diffuseColor.rgb, vec3( 0.004 ) );
+    float hsK = 1.0 / ( 1.0 + max( hsE.r, max( hsE.g, hsE.b ) ) / ${FIGURE_KNEE.toFixed(2)} );
+    reflectedLight.directDiffuse *= hsK;
+    reflectedLight.directSpecular *= hsK * 0.45;
+  }`);
+  };
+  mat.customProgramCacheKey = () => KEY + '-figure';
+  return mat;
+}
+
 // Cloth far from the player is not simulated: its vertex shader leans it in the wind and lets it
 // flutter (SWAY_GLSL, the same formula as swayOffset() in src/physics/cloth.js, so the simulation
 // can take over without a jump). Per cloth: uClothW, the wind at it (m/s), and uClothK = (lean per
@@ -495,7 +552,8 @@ export function createMaterials(tex) {
   std('silt', tex.concrete, { color: 0x4d4a3e, roughness: 1, macro: 0.9 });
   std('velvet', null, { color: 0x5c1218, roughness: 0.95 });
   std('canvas', tex.plaster, { color: 0xffffff, roughness: 0.95, vertexColors: true, macro: 0.5 });
-  std('figure', null, { color: 0xffffff, roughness: 0.8, vertexColors: true });
+  std('figure', null, { color: 0x9a9a9a, roughness: 0.85, vertexColors: true });   // (a little under white; the lamp's near field is squeezed in withFigure)
+  withFigure(M.figure);   // (they drift, turn and wear their own colours: see withFigure)
   M.bulb = patchStandard(new THREE.MeshStandardMaterial({ color: 0xfff1d0, roughness: 0.3, emissive: 0xffb45e, emissiveIntensity: 2.5 }));
   M.bulb.name = 'bulb'; M.bulb.userData.lightmap = false;
 

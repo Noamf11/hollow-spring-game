@@ -27,6 +27,8 @@
 import * as THREE from 'three';
 import { AttendantBrain, levelOf, eventNoise } from '../game/attendant.js';
 import { patchStandard } from '../engine/materials.js';
+import { buildBody as kitBody } from './human.js';
+import { personMaterial } from './npc.js';
 import { raycast } from '../physics/capsule.js';
 import { TUNING } from '../tuning.js';
 import { clamp, smoothstep, lerp } from '../util.js';
@@ -361,7 +363,7 @@ export class Attendant {
     B.thighR.rotation.x = 0.38 * s * gait; B.thighL.rotation.x = -0.38 * s * gait;
     B.shinR.rotation.x = -Math.max(0, -c) * 0.55 * gait - 0.05; B.shinL.rotation.x = -Math.max(0, c) * 0.55 * gait - 0.05;
     B.hips.position.y = this._hipY + Math.abs(c) * 0.025 * gait - 0.012 * gait;
-    B.spine.rotation.x = 0.06 + 0.04 * gait;            // he stoops a little, more when he walks
+    B.spine.rotation.x = -0.06 - 0.04 * gait;           // he stoops a little, more when he walks
     B.spine.rotation.y = 0.05 * s * gait;
     // the free left arm swings against the legs; the right holds the lantern out, or up when he looks
     B.armL.rotation.x = -0.3 * s * gait; B.armL.rotation.z = -0.06; B.foreL.rotation.x = 0.25 + 0.1 * gait;
@@ -448,112 +450,21 @@ export class Attendant {
 }
 
 // ------------------------------------------------------------------------------- his body
-// One skinned mesh, one material, coloured per vertex: so the whole man is one draw call. Built
-// from simple shapes, each fixed to one bone; the coat's skirt is shared between the hips and
-// the legs, so it sways as he walks. Figure space: feet at y = 0, facing -z (north).
+// The people's kit (src/actors/human.js), as every person in the game: an old, tall, thin man in
+// a long dark coat and a cap, grey hair, pale gloves. One skinned mesh in the townsfolk's material
+// (one draw call; its shader is built while loading, see precompile in npc.js). He is still one of
+// the living, so his proportions are a man's: what is wrong about him is only what he does.
+// Figure space: feet at y = 0, facing -z (north).
 function buildBody(T) {
-  const C = {
-    coat: [0.022, 0.026, 0.034], coatHi: [0.03, 0.034, 0.045], cap: [0.016, 0.02, 0.03], brass: [0.5, 0.36, 0.13],
-    skin: [0.36, 0.28, 0.23], glove: [0.52, 0.5, 0.45], trousers: [0.02, 0.02, 0.025], boot: [0.012, 0.01, 0.01], grey: [0.3, 0.3, 0.29],
-  };
-  const H = T.height / 1.94;          // everything below is for a 1.94 m man; scaled to the tuning
-  // bones (positions relative to their parents)
-  const bone = (name, x, y, z, parent) => { const b = new THREE.Bone(); b.name = name; b.position.set(x * H, y * H, z * H); if (parent) parent.add(b); return b; };
-  const root = bone('root', 0, 0, 0);
-  const hips = bone('hips', 0, 1.02, 0, root);
-  const spine = bone('spine', 0, 0.06, 0, hips);
-  const head = bone('head', 0, 0.68, 0, spine);                 // the neck's pivot, at 1.76
-  const armR = bone('armR', 0.2, 0.47, 0, spine), foreR = bone('foreR', 0, -0.31, 0, armR);
-  const armL = bone('armL', -0.2, 0.47, 0, spine), foreL = bone('foreL', 0, -0.31, 0, armL);
-  const thighR = bone('thighR', 0.095, -0.04, 0, hips), shinR = bone('shinR', 0, -0.47, 0, thighR);
-  const thighL = bone('thighL', -0.095, -0.04, 0, hips), shinL = bone('shinL', 0, -0.47, 0, thighL);
-  const handR = bone('handR', 0, -0.29, -0.01, foreR);
-  const list = [root, hips, spine, head, armR, foreR, armL, foreL, thighR, shinR, thighL, shinL, handR];
-  const idx = (b) => list.indexOf(b);
-  root.updateMatrixWorld(true);
-  const world = (b) => new THREE.Vector3().setFromMatrixPosition(b.matrixWorld);
-
-  const parts = [];   // { geo, color, weights(x, y, z) -> [[boneIndex, w], ...] }
-  const add = (geo, color, b, weights = null) => parts.push({ geo, color, weights: weights || (() => [[idx(b), 1]]) });
-  const at = (geo, x, y, z) => geo.translate(x * H, y * H, z * H);
-  // the long coat: a lathe of radius against height, flattened front to back, buttoned to the throat
-  const prof = [[0.0, 0.4], [0.27, 0.4], [0.25, 0.62], [0.215, 0.85], [0.18, 1.04], [0.195, 1.12], [0.205, 1.3], [0.215, 1.43], [0.2, 1.5], [0.13, 1.56], [0.075, 1.6], [0.0, 1.6]];
-  const coat = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r * H, y * H)), 18);
-  coat.scale(1, 1, 0.68);
-  const ti = idx(thighR), tl = idx(thighL), hi = idx(hips), si = idx(spine);
-  add(coat, C.coat, null, (x, y) => {
-    const yy = y / H;
-    if (yy > 1.1) return [[si, 1]];
-    if (yy > 0.98) return [[hi, 1]];
-    // the skirt: more and more on the legs toward the hem, each side on its own leg
-    const w = clamp((0.98 - yy) / 0.55, 0, 1) * 0.6, side = clamp(x / (0.25 * H), -1, 1);
-    return [[hi, 1 - w], [ti, w * (0.5 + 0.5 * side)], [tl, w * (0.5 - 0.5 * side)]];
-  });
-  // a belt, two rows of brass buttons, the high collar, shoulder boards
-  add(at(new THREE.CylinderGeometry(0.186 * H, 0.186 * H, 0.05 * H, 18).scale(1, 1, 0.7), 0, 1.05, 0), C.boot, hips);
-  for (let i = 0; i < 4; i++) for (const sx of [-1, 1]) add(at(new THREE.SphereGeometry(0.012 * H, 6, 4), sx * 0.055, 1.42 - i * 0.11, -0.148 + i * 0.006), C.brass, spine);
-  add(at(new THREE.CylinderGeometry(0.075 * H, 0.085 * H, 0.08 * H, 14), 0, 1.62, 0), C.coatHi, spine);
-  for (const sx of [-1, 1]) add(at(new THREE.BoxGeometry(0.1 * H, 0.02 * H, 0.1 * H), sx * 0.15, 1.535, 0), C.coatHi, spine);
-  // the head: a long face, grey moustache; the cap: crown, band, a peak that shades the eyes, a badge
-  const headY = 1.76;
-  add(at(new THREE.SphereGeometry(0.095 * H, 14, 10).scale(0.88, 1.18, 0.95), 0, headY + 0.06, 0), C.skin, head);
-  add(at(new THREE.BoxGeometry(0.07 * H, 0.016 * H, 0.025 * H), 0, headY + 0.015, -0.085), C.grey, head);
-  add(at(new THREE.CylinderGeometry(0.112 * H, 0.1 * H, 0.085 * H, 16), 0, headY + 0.165, 0.005), C.cap, head);
-  add(at(new THREE.CylinderGeometry(0.104 * H, 0.104 * H, 0.03 * H, 16), 0, headY + 0.115, 0.005), C.coatHi, head);
-  add(at(new THREE.CylinderGeometry(0.075 * H, 0.075 * H, 0.008 * H, 14, 1, false, Math.PI * 0.5, Math.PI).rotateY(0).scale(1.2, 1, 1), 0, headY + 0.1, -0.075), C.boot, head);
-  add(at(new THREE.BoxGeometry(0.03 * H, 0.025 * H, 0.008 * H), 0, headY + 0.165, -0.11), C.brass, head);
-  add(at(new THREE.CylinderGeometry(0.045 * H, 0.05 * H, 0.08 * H, 10), 0, 1.66, 0), C.skin, spine);   // the neck, inside the collar
-  // arms: coat sleeves, a cuff, white cotton gloves
-  for (const [arm, fore, sx] of [[armR, foreR, 1], [armL, foreL, -1]]) {
-    const a = world(arm), f = world(fore);
-    add(new THREE.CylinderGeometry(0.052 * H, 0.058 * H, 0.33 * H, 10).translate(a.x, (a.y + f.y) / 2, a.z), C.coat, arm);
-    add(new THREE.CylinderGeometry(0.044 * H, 0.05 * H, 0.27 * H, 10).translate(f.x, f.y - 0.135 * H, f.z), C.coat, fore);
-    add(new THREE.CylinderGeometry(0.05 * H, 0.05 * H, 0.03 * H, 10).translate(f.x, f.y - 0.255 * H, f.z), C.coatHi, fore);
-    add(new THREE.SphereGeometry(0.042 * H, 10, 8).scale(0.9, 1.25, 0.7).translate(f.x + sx * 0.003, f.y - 0.31 * H, f.z), C.glove, fore);
-  }
-  // legs: dark trousers (mostly under the coat), long black boots
-  for (const [thigh, shin] of [[thighR, shinR], [thighL, shinL]]) {
-    const t = world(thigh), s = world(shin);
-    add(new THREE.CylinderGeometry(0.068 * H, 0.078 * H, 0.47 * H, 10).translate(t.x, (t.y + s.y) / 2, t.z), C.trousers, thigh);
-    add(new THREE.CylinderGeometry(0.052 * H, 0.062 * H, 0.38 * H, 10).translate(s.x, s.y - 0.19 * H, s.z), C.trousers, shin);
-    add(new THREE.BoxGeometry(0.095 * H, 0.08 * H, 0.27 * H).translate(s.x, 0.04 * H, s.z - 0.045 * H), C.boot, shin);
-  }
-
-  // one geometry: positions, normals, colours, and the bone weights of every corner
-  const geos = parts.map((p) => (p.geo.index ? p.geo.toNonIndexed() : p.geo));
-  let n = 0; for (const g of geos) n += g.attributes.position.count;
-  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), si4 = new Uint16Array(n * 4), sw4 = new Float32Array(n * 4);
-  let o = 0;
-  geos.forEach((g, gi) => {
-    const P = g.attributes.position, N = g.attributes.normal, part = parts[gi];
-    for (let i = 0; i < P.count; i++, o++) {
-      const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
-      pos.set([x, y, z], o * 3); nor.set([N.getX(i), N.getY(i), N.getZ(i)], o * 3);
-      // a little grime low on the coat, a hint of wear: no surface is one flat colour
-      const grime = part.color === C.coat ? 0.75 + 0.25 * smoothstep(0.4 * H, 1.0 * H, y) : 1;
-      col.set(part.color.map((v) => v * grime), o * 3);
-      const ws = part.weights(x, y, z).filter(([, w]) => w > 1e-4).slice(0, 4);
-      const sum = ws.reduce((s, [, w]) => s + w, 0) || 1;
-      ws.forEach(([b, w], k) => { si4[o * 4 + k] = b; sw4[o * 4 + k] = w / sum; });
-    }
-  });
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si4, 4));
-  geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw4, 4));
-  const mat = patchStandard(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.0 }));
-  mat.name = 'attendant';
-  const mesh = new THREE.SkinnedMesh(geo, mat);
+  const look = { wear: 'coat', top: [0.022, 0.026, 0.034], bottom: [0.02, 0.02, 0.025], hat: 'cap', hatColor: [0.016, 0.02, 0.03],
+    hair: '#8a8a86', hairStyle: 'short', age: 'old', build: 'slight', height: Math.min(T.height, 2.05), extra: ['gloves'] };
+  const body = kitBody(look, 1907, { detail: 1, props: false });
+  const mesh = new THREE.SkinnedMesh(body.geo, personMaterial());
   mesh.name = 'attendantBody';
-  mesh.add(root);
-  mesh.updateMatrixWorld(true);
-  mesh.bind(new THREE.Skeleton(list));
-  mesh.castShadow = true; mesh.receiveShadow = true;
-  mesh.computeBoundingSphere(); mesh.boundingSphere.radius += 0.5;
-  const bones = { root, hips, spine, head, armR, foreR, armL, foreL, thighR, shinR, thighL, shinL };
-  return { mesh, bones, hand: handR };
+  mesh.add(body.bones.root); mesh.updateMatrixWorld(true);
+  mesh.bind(new THREE.Skeleton(body.list));
+  mesh.frustumCulled = false;
+  return { mesh, bones: body.bones, hand: body.bones.handR };
 }
 
 // ------------------------------------------------------------------------------- his lantern

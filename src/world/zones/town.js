@@ -46,7 +46,11 @@ export function wireTown(world) {
   }
   const town = world.zones.get('town'), hall = world.zones.get('greatHall'), kursaal = world.zones.get('kursaal');
   if (town) town.drawNear = { greatHall: (p) => (flag(D.flag) || flag('greatHall.northDoorOpen')) && nearDoor(p, 6) };
-  if (hall) hall.drawNear = { town: (p) => flag(D.flag) || nearDoor(p, 1.2) };
+  // The baths' entrance lies behind the hall's south door. Looking steeply north (the view up the
+  // hall from that door, the heaviest one) it is behind the camera: its 14 000 triangles would be
+  // drawn for nothing, and the hall's medium budget is tight. 0.8 is well past the edge of the view.
+  const northward = (g) => { const q = g && g.camera && g.camera.quaternion; return !!q && -(1 - 2 * (q.x * q.x + q.y * q.y)) < -0.8; };
+  if (hall) hall.drawNear = { town: (p) => flag(D.flag) || nearDoor(p, 1.2), bathsEntrance: (p, g) => !northward(g) };
   // From the Kursaal, the square shows only from the forecourt and the portico (the Kursaal's
   // own walls hide it from inside).
   if (kursaal) kursaal.drawNear = { town: (p) => p.z > -72.5 };

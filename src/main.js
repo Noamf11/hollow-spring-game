@@ -27,6 +27,7 @@ import { DeepStory } from './world/zones/deep.story.js';   // [story] the breach
 import { Salvage } from './world/zones/finds.play.js';     // [story] the finds you take and the baskets that send them up
 import { buildTown, wireTown } from './world/zones/town.js';       // [town] the square (docs/town.md)
 import { townMaterials } from './world/zones/town.mats.js';
+import { buildSkyline } from './world/zones/town.skyline.js';   // the rest of the town and the hills, seen from the square
 import { playTown } from './world/zones/town.play.js';
 import { buildBaths } from './world/zones/baths.js';                 // [baths] the roofs and the entrance hall
 import { buildBathsEntrance } from './world/zones/bathsEntrance.js';
@@ -202,6 +203,8 @@ export class Game {
     // the real cars (models made from photographs): the company's van on the square, the street's cars
     await loadModels(CAR_MODELS, { anisotropy: aniso }).catch((e) => console.warn('cars:', e.message));
     const town = this.world.add(await buildTown(this.mats)); this.gi.addZone(town); this.water.addZone(town); this.lamps.addZone(town);
+    // far away and not part of any zone: no bake, no bounce light, no colliders (nobody can reach it)
+    this.skyline = buildSkyline(); this.scene.add(this.skyline.group);
     this.timings.townBuild = Math.round(performance.now() - t2);
     // [/town]
     // [baths] The baths (docs/town.md): their roofs (the rooftop route), and the entrance hall
@@ -481,6 +484,12 @@ export class Game {
     r.shadowMap.needsUpdate = true;
     this.camera.updateMatrixWorld();
     this.dust.update();
+    if (this.skyline) {
+      // indoors the backdrop is behind walls, but its few big meshes reach round the whole town and
+      // are never culled: skip it in the halls (the Kursaal past its portico, z -66)
+      const z = this.world.zoneAt(this.camera.position), id = z && z.name;
+      this.skyline.update(this.camera, id === 'greatHall' || id === 'bathsEntrance' || (id === 'kursaal' && this.camera.position.z < -66.5));
+    }
     this.post.fx.exposure = this.settings.exposure; this.post.fx.key = 0.2 * this.env.exposure;
     this.mats.stained.uniforms.uGlow.value.copy(this.env.fill.color).multiplyScalar(0.6 + this.env.fill.intensity * 3);
     this.raytrace.frame(this.dt || 1 / 60);   // the traced view, when still (it sets post.overlay)

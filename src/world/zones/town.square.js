@@ -451,7 +451,7 @@ function fountain(b, rnd) {
     [r, F.rimTop - 0.04], [r, F.floor + 0.1], [r - 0.15, F.floor], [0.2, F.floor]];
   b.add(lathe(prof, 48).translate(cx, 0, cz), 'sandstoneBasin', { uv: 'box', collide: true, wet: 0.5 });
   b.water({ id: 'lyreBasin', x0: cx - r, z0: cz - r, x1: cx + r, z1: cz + r, round: true, floorY: F.floor, level: F.water, fullLevel: F.water, emptyLevel: F.floor - 0.05,
-    caustics: 1, warm: true, murk: 0.22, leaves: 14, fountain: { x: cx, z: cz, r: 1.05, y: 0.25 } });
+    caustics: 1, warm: true, murk: 0.42, leaves: 14, fountain: { x: cx, z: cz, r: 1.05, y: 0.25 } });
   // forty-seven years of green slime on the basin floor: the water reads as an old fountain's,
   // not a swimming pool's
   for (let k = 0; k < 16; k++) { const a = rnd() * 6.28, d = 1.4 + rnd() * (r - 1.6); b.decal([cx + Math.cos(a) * d, F.floor + 0.004, cz + Math.sin(a) * d], UP, 1.8 + rnd() * 1.6, 1.8 + rnd() * 1.6, [2, 0], { rot: rnd() * 6 }); }

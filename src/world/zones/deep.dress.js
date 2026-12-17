@@ -380,6 +380,54 @@ export function debris(C, { x0, x1, z0, z1, y, n = 20, seed = 1, avoid = [], flo
   }
 }
 
+// The floor itself, between the things lying on it: low mounds of silt (some darker, where it
+// settled thick), masonry the city has shed (blocks off a cornice, crusted with pale growth), and
+// the drums of a fallen column. Why: a plaza of level silt under the water's haze reads as one
+// pale sheet, the brightest thing in the picture; a real seabed is never level, and a drowned
+// city drops its stone onto its squares. It all merges into the cells' meshes (the cells already
+// draw silt and stone, so no new draw calls), about 60 triangles a mound; no colliders: nothing
+// here is tall enough to stop a swimmer. Keeps out of boxes [x0, z0, x1, z1] (paths, stages).
+const MOUND_TINTS = [[0.5, 0.48, 0.43], [0.7, 0.67, 0.61], [0.95, 0.92, 0.85], [0.38, 0.36, 0.33]];
+// unit mound: height (1 - r^2)^2 over radius 0..1, flat at the rim and at the top
+const MOUND = new THREE.LatheGeometry([1, 0.8, 0.6, 0.4, 0.2, 0].map((r) => new THREE.Vector2(r, (1 - r * r) ** 2)), 10);
+export function seabed(C, { x0, x1, z0, z1, y, seed = 1, avoid = [], mounds = 1, rubble = 1, drums = 1, stone = 'stone' }) {
+  const R = rng(seed), A = (x1 - x0) * (z1 - z0);
+  const free = (x, z, m) => !avoid.some(([a, b, c, d]) => x > a - m && x < c + m && z > b - m && z < d + m);
+  const spot = (m) => { for (let k = 0; k < 8; k++) { const x = x0 + R() * (x1 - x0), z = z0 + R() * (z1 - z0); if (free(x, z, m)) return [x, z]; } return null; };
+  const byTint = MOUND_TINTS.map(() => []);
+  for (let i = 0, n = Math.round((A / 90) * mounds); i < n; i++) {
+    const p = spot(1); if (!p) continue;
+    const [x, z] = p, rx = 1.2 + R() * 3.8, rz = 1.2 + R() * 3.8, h = 0.15 + R() * 0.4;
+    // a smooth bump that leaves the floor flat (a squashed half ball meets it at a right angle:
+    // seen across the haze its rim showed as a hard ring, like a lily pad)
+    byTint[Math.floor(R() * MOUND_TINTS.length)].push([x, z, MOUND.clone().scale(rx, h, rz).rotateY(R() * TAU).translate(x, y - 0.02, z)]);
+  }
+  byTint.forEach((list, i) => perCell(C, list, 'silt', { tint: MOUND_TINTS[i] }));
+  const blocks = [], knobs = [];
+  for (let i = 0, n = Math.round((A / 420) * rubble); i < n; i++) {
+    const p = spot(2); if (!p) continue;
+    const [x, z] = p, k = 3 + Math.floor(R() * 5), yaw = R() * TAU;
+    for (let j = 0; j < k; j++) {
+      const w = 0.4 + R() * 1.3, h = 0.22 + R() * 0.45, d = 0.3 + R() * 0.6, px = x + (R() - 0.5) * 2.6, pz = z + (R() - 0.5) * 2.6;
+      // the later blocks fell on the earlier ones
+      const py = y + h * 0.3 + (j >= k / 2 ? h * 0.55 : 0);
+      blocks.push([px, pz, new THREE.BoxGeometry(w, h, d).rotateZ((R() - 0.5) * 0.5).rotateX((R() - 0.5) * 0.4).rotateY(yaw + (R() - 0.5) * 1.4).translate(px, py, pz)]);
+      if (R() < 0.5) for (let q = 0; q < 3; q++) knobs.push([px, pz, new THREE.IcosahedronGeometry(0.05 + R() * 0.08, 0).scale(1, 0.6 + R(), 1).translate(px + (R() - 0.5) * w * 0.8, py + h * 0.45, pz + (R() - 0.5) * d * 0.8)]);
+    }
+  }
+  for (let i = 0, n = Math.round((A / 700) * drums); i < n; i++) {
+    const p = spot(3); if (!p) continue;
+    // a column that fell in one piece and broke into its drums, in a line
+    const [x, z] = p, r = 0.35 + R() * 0.25, yaw = R() * TAU, k = 1 + Math.floor(R() * 3), ca = Math.cos(yaw), sa = Math.sin(yaw);
+    for (let j = 0; j < k; j++) {
+      const L = r * (1.6 + R() * 1.2), t = j * (L + 0.15 + R() * 0.4), px = x + ca * t, pz = z - sa * t;
+      blocks.push([px, pz, new THREE.CylinderGeometry(r, r, L, 12).rotateZ(Math.PI / 2).rotateY(yaw + (R() - 0.5) * 0.25).translate(px, y + r * 0.78, pz)]);
+    }
+  }
+  perCell(C, blocks, stone, { tint: [0.78, 0.8, 0.76] });
+  if (knobs.length) perCell(C, knobs, 'growth', { tint: [0.62, 0.55, 0.5] });
+}
+
 // Silt banked against the foot of a wall from a to b ([x, y, z] on the floor), the wall on the
 // side `side` (+1: left of a->b as seen from above... any: the heap leans on the line), and pale
 // growth crusting it.
@@ -459,6 +507,7 @@ export function* dressOpera(C) {
   chandelier(C, 10.5, -30.6, -113, { r: 1, drop: 2.6, tiers: 2, power: 10, range: 12, seed: 7, tilt: 0.08 }); yield;
   // the Arrival's floor and walls: what the audience left, silt against the walls
   debris(C, { x0: A.x0 + 0.5, x1: A.x1 - 0.5, z0: A.z0 + 0.5, z1: A.z1 - 0.5, y: A.floor, n: 14, seed: 105, avoid: [[-12.6, -120, 12.6, -111], [3.5, -119, 9, -113]], papers: 22 }); yield;
+  seabed(C, { x0: A.x0 + 1, x1: A.x1 - 1, z0: A.z0 + 1, z1: A.z1 - 1, y: A.floor, seed: 106, rubble: 0.6, drums: 0.5, avoid: [[-12.6, -120, 12.6, -111], [3.5, -119, 9, -113]] }); yield;
   drift(C, [A.x0, A.floor, A.z0 + 1], [A.x0, A.floor, A.z1 - 1], { seed: 106 }); yield;
   drift(C, [A.x1, A.floor, A.z1 - 1], [A.x1, A.floor, A.z0 + 1], { seed: 107 }); yield;
   drift(C, [-13.5, A.floor, -101], [-4, A.floor, -101], { seed: 108 }); yield;
@@ -493,6 +542,7 @@ export function* dressCabaret(C) {
   // the café tables in front of the clubs: thrown over, chairs scattered, papers
   for (const [x, z, s] of [[62, -178, 1], [64, -138, 2], [70, -192, 3], [112, -131, 4]]) debris(C, { x0: x - 4, x1: x + 4, z0: z - 4, z1: z + 4, y: F, n: 7, seed: 220 + s, seats: 0, costumes: 0.4, posts: 0, boxes: 0.5, chairs: 3, papers: 6, sheets: ['menu.bar', 'bill.1925', 'poster.jazz', 'music.page'] }); yield;
   debris(C, { x0: 60, x1: 98, z0: -196, z1: -130, y: F, n: 34, seed: 230, avoid: [[72, -157, 80, -143]], papers: 26 }); yield;
+  seabed(C, { x0: 60, x1: 98, z0: -196, z1: -130, y: F, seed: 231, avoid: [[72, -157, 80, -143]] }); yield;
   for (const [a, b] of [[[56.4, F, -199], [56.4, F, -159]], [[56.4, F, -145], [56.4, F, -127]], [[58, F, -200.2], [138, F, -200.2]], [[58, F, -125.8], [138, F, -125.8]]]) drift(C, a, b, { seed: Math.round(a[2] + b[0]) }); yield;
   bills(C, [56.5, F, -150], [56.5, F, -158], { nx: 1, nz: 0, seed: 240 }); yield;
   floaters(C, 72, F + 1.4, -152, { n: 10, r: 9, h: 3, seed: 241, sheets: ['music.page', 'menu.bar', 'bill.1925', 'music.cello'] }); yield;
@@ -514,6 +564,7 @@ export function* dressMarionette(C) {
   bills(C, [-3.45, -37.5, -90], [-3.45, -35, -16], { nx: 1, nz: 0, every: 3.6, y: 1.7, seed: 331 }); yield;
   morris(C, -14, F, 20, { seed: 332, bills: ['bill.1912', 'bill.1913', 'poster.noel', 'poster.recital'] }); yield;
   debris(C, { x0: -18, x1: 18, z0: -1, z1: 42, y: F, n: 34, seed: 333, posts: 0.2, papers: 22, avoid: [[-6.5, 43, 6.5, 52]] }); yield;
+  seabed(C, { x0: -38, x1: 38, z0: 0, z1: 54, y: F, seed: 335, avoid: [[-7, 42, 7, 57], [-25, 4, -19, 50], [19, 4, 25, 50], [-15.5, 18.5, -12.5, 21.5]] }); yield;
   debris(C, { x0: -3, x1: 3, z0: -96, z1: -40, y: 0, floorAt: (x, z) => (z < -80 ? -38 + ((z + 100) / 20) : z < -40 ? -37 + ((z + 80) / 40) * 2 : -35), n: 8, seed: 334, seats: 0, posts: 0, papers: 10 }); yield;
   for (const s of [-1, 1]) drift(C, [s * 3.3, -37, -96], [s * 3.3, -35, -42], { seed: 340 + s, h: 0.35 }); yield;
   floaters(C, 0, F + 1.2, 20, { n: 10, r: 10, h: 3, seed: 341 }); yield;
@@ -538,6 +589,7 @@ export function* dressCrossing(C) {
     bulbs(C, [-1.4, -0.7, 0, 0.7, 1.4].map((u) => [x + nx * 1.85 + u * nz, F + 1.05, z + nz * 1.85 - u * nx]), { r: 0.09, dead: 0.1, seed: 420 + i });
   }
   debris(C, { x0: cx - 26, x1: cx + 26, z0: cz - 26, z1: cz + 26, y: F, n: 44, seed: 430, avoid: [[cx - 17.5, cz - 17.5, cx + 17.5, cz + 17.5]], papers: 34 }); yield;
+  seabed(C, { x0: cx - 28, x1: cx + 28, z0: cz - 28, z1: cz + 28, y: F, seed: 432, avoid: [[cx - 18, cz - 18, cx + 18, cz + 18]] }); yield;
   floaters(C, cx, F + 1, cz - 18, { n: 12, r: 12, h: 4, seed: 431 }); yield;
 }
 
@@ -563,6 +615,7 @@ export function* dressVariety(C) {
   morris(C, -112, F, -200, { seed: 503, bills: ['bill.1925', 'poster.bal', 'poster.jazz', 'poster.season'] }); yield;
   debris(C, { x0: -150, x1: -96, z0: -210, z1: -201, y: F, n: 14, seed: 504, papers: 20 }); yield;
   debris(C, { x0: -96, x1: -46, z0: -288, z1: -246, y: F, n: 20, seed: 505, posts: 0.5, papers: 18, avoid: [[-96, -270, -46, -258]] }); yield;
+  seabed(C, { x0: -96, x1: -46, z0: -288, z1: -246, y: F, seed: 507, avoid: [[-96, -270, -46, -258]] }); yield;
   debris(C, { x0: -137, x1: -113, z0: -235.6, z1: -224.6, y: F, n: 8, seed: 506, seats: 2, boxes: 0.3, chairs: 0, papers: 16, avoid: [[-126.2, -236, -123.8, -224]] }); yield;
   for (const [a, b2] of [[[-150, F, -211.6], [-100, F, -211.6]], [[-104, F, -290.4], [-44, F, -290.4]], [[-86, F, -244.4], [-44, F, -244.4]]]) drift(C, a, b2, { seed: Math.round(-a[0] - a[2]) }); yield;
   floaters(C, -125, F + 1.2, -204, { n: 10, r: 9, h: 3.5, seed: 507, sheets: ['bill.1958', 'programme.cover', 'music.page', 'poster.cine'].filter((s) => !print.loaded() || print.info(s)) }); yield;
@@ -581,6 +634,7 @@ export function* dressRock(C) {
   // a wall of light behind the band: the backdrop's frame in bulbs (behind the amplifiers)
   bulbFrame(C, { x: SX, y: F + 2.6, z: -339.5, nx: 0, nz: 1, w: 30, h: 10.5, step: 0.6, seed: 603 }); yield;
   debris(C, { x0: SX - 30, x1: SX + 30, z0: -320, z1: -297, y: F, n: 30, seed: 605, seats: 0, costumes: 1.5, posts: 0.2, boxes: 1, chairs: 0.3, papers: 30, sheets: ['bill.1958', 'poster.jazz', 'ticket.balcon', 'poster.season'].filter((s) => !print.loaded() || print.info(s)) }); yield;
+  seabed(C, { x0: SX - 30, x1: SX + 30, z0: -320, z1: -297, y: F, seed: 607, rubble: 0.5, drums: 0.3 }); yield;
   debris(C, { x0: 95, x1: 130, z0: -300, z1: -290, y: F, n: 10, seed: 606, seats: 0, papers: 8 }); yield;
   floaters(C, SX, F + 1.6, -306, { n: 10, r: 12, h: 4, seed: 607, sheets: ['bill.1958', 'poster.jazz', 'programme.cover'] }); yield;
 }
@@ -607,6 +661,7 @@ export function* dressCircus(C) {
   bulbs(C, Array.from({ length: 48 }, (_, i) => { const a = (i / 48) * TAU; return [cx + Math.cos(a) * 9.35, F + 2.1, cz + Math.sin(a) * 9.35]; }), { r: 0.07, dead: 0.15, seed: 721 }); yield;
   debris(C, { x0: cx - 14, x1: cx + 14, z0: cz - 14, z1: cz + 14, y: F, n: 14, seed: 722, avoid: [[cx - 9.6, cz - 9.6, cx + 9.6, cz + 9.6]], seats: 0.3, costumes: 2, posts: 0, chairs: 0.6, papers: 14, sheets: ['bill.1925', 'poster.bal', 'programme.cover'] }); yield;
   debris(C, { x0: -140, x1: -112, z0: -350, z1: -296, y: F, n: 18, seed: 723, posts: 0.5, papers: 16, avoid: [[-124, -322, -112, -314]] }); yield;
+  seabed(C, { x0: -140, x1: -112, z0: -350, z1: -296, y: F, seed: 724, avoid: [[-124, -322, -112, -314]] }); yield;
   floaters(C, cx + 30, F + 1.5, cz, { n: 10, r: 12, h: 4, seed: 724 }); yield;
 }
 
@@ -633,5 +688,6 @@ export function* dressCliffs(C) {
   // lamps down the last of the Descent, on the causeway's edges
   for (const [z, s] of [[-379, -1], [-387, 1], [-393, -1]]) streetLamp(C, s * 7.4, -78 - 10 * ((-372 - z) / 23), z, { power: 10, range: 12, color: 0xffd0a0 }); yield;
   debris(C, { x0: -16, x1: 16, z0: -394, z1: -374, y: F, n: 14, seed: 804, posts: 0.6, papers: 14, avoid: [[-1, -389, 1, -387]] }); yield;
+  seabed(C, { x0: -16, x1: 16, z0: -394, z1: -374, y: F, seed: 805, drums: 2, avoid: [[-1.5, -389.5, 1.5, -386.5]] }); yield;
   floaters(C, 0, F + 1.2, -392, { n: 12, r: 8, h: 4, seed: 805, sheets: ['music.page', 'bill.1912', 'bill.1913'] }); yield;
 }

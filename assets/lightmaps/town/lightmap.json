@@ -43,6 +43,26 @@
     "posts",
     "shops"
    ]
+  },
+  {
+   "name": "sunDusk",
+   "range": 0.7736939787864685,
+   "files": [
+    {
+     "rgb": "sunDusk-0.webp",
+     "m": "sunDusk-0.m.webp"
+    }
+   ]
+  },
+  {
+   "name": "skyDusk",
+   "range": 0.18302002549171448,
+   "files": [
+    {
+     "rgb": "skyDusk-0.webp",
+     "m": "skyDusk-0.m.webp"
+    }
+   ]
   }
  ],
  "bake": {
@@ -153,8 +173,44 @@
   "layers": [
    "sun",
    "sky",
-   "lamps"
+   "lamps",
+   "sunDusk",
+   "skyDusk"
   ],
   "layout": "float32 [layer][probe: x fastest, then y, then z][9 coefficients][r, g, b]"
+ },
+ "bakeDusk": {
+  "time": 2,
+  "sun": {
+   "dir": [
+    -0.9689659697053499,
+    0.05233595624294385,
+    0.24159035004964083
+   ],
+   "color": [
+    1,
+    0.48,
+    0.22
+   ],
+   "intensity": 5,
+   "elevation": 3,
+   "turn": 14,
+   "turbidity": 8,
+   "isMoon": false
+  },
+  "fill": {
+   "color": [
+    0.55,
+    0.6,
+    0.95
+   ],
+   "intensity": 0.3,
+   "ground": [
+    0.3925,
+    0.252,
+    0.2595
+   ]
+  },
+  "date": "2026-12-17"
  }
 }

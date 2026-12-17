@@ -1,6 +1,6 @@
 {
   "about": "Where the build of Hollow Spring stands. One file: the progress page (progress/index.html) and the terminal command (npm run progress) both read it. Update it whenever a task starts or finishes. Hours are building time, a guess: low and high. status is done, doing or todo.",
-  "updated": "2026-12-17T22:20:00Z",
+  "updated": "2026-12-17T21:10:00Z",
   "started": "2026-12-14T08:47:00Z",
   "picture": {
     "file": "hall.webp",
@@ -291,8 +291,8 @@
           "s": "done"
         },
         {
-          "t": "Time of day as baked sun layers",
-          "s": "todo"
+          "t": "Time of day as baked sun layers: the town has a second bake at dusk that fades in as the sun goes down",
+          "s": "done"
         }
       ],
       "speedup": 3

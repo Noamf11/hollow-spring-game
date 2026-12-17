@@ -40,6 +40,22 @@ export function decodeProbes(j) {
 }
 
 export const LM_LAYERS = ['sun', 'sky', 'lamps'];
+// A zone baked at dusk too (docs/town.md, section 9; tools/bake/dusk.py) has these two more: its
+// sun and sky layers as they fall at dusk. They are cross-faded with the golden pair as the clock runs.
+export const LM_DUSK = ['sunDusk', 'skyDusk'];
+export const LM_SLOTS = LM_LAYERS.length + LM_DUSK.length;   // layer weights per zone slot in the shader
+
+// The layers this bake has, in the order its pages are packed: the dusk pair only if complete.
+export function zoneLayers(man) {
+  const names = new Set((man.layers || []).map((l) => l.name));
+  return man.bakeDusk && LM_DUSK.every((n) => names.has(n)) ? [...LM_LAYERS, ...LM_DUSK] : LM_LAYERS;
+}
+
+// How far dusk has come, 0 (golden hour, time 0.2 or less) to 1 (time 1.8 on; the dusk bake is at 2).
+export function duskShare(time) {
+  const x = Math.min(1, Math.max(0, ((time || 0) - 0.2) / 1.6));
+  return x * x * (3 - 2 * x);
+}
 export const LM_MAX_ZONES = 4;       // zones whose baked light can be loaded at once (shader arrays)
 export const LM_LOADED = 4096;       // hsLm.z of a surface whose zone's baked light is loaded: 4096 + zone slot
 
@@ -57,18 +73,19 @@ export function checkManifest(man, zone) {
   return null;
 }
 
-// How much each layer counts right now. Returns [[r,g,b] per layer], in the order of LM_LAYERS.
+// How much each layer counts right now. Returns [[r,g,b] per layer], in the order of zoneLayers(man).
 //   sun:   today's sun colour and strength, relative to the sun at the bake
 //   sky:   today's sky light, relative to the sky at the bake
 //   lamps: how far the zone's lamps are on, weighted by power (0 = all off, 1 = all on)
+//   sunDusk, skyDusk (if baked): the same against the dusk bake's sun and sky, times duskShare(now.time);
+//          the golden pair then counts 1 - duskShare
 export function layerWeights(man, now) {
-  const bs = man.bake.sun, bf = man.bake.fill;
-  const ratio = (c, i, bc, bi) => [0, 1, 2].map((k) => (c[k] * i) / Math.max(1e-6, bc[k] * bi));
-  return [
-    ratio(now.sun, now.sunI, bs.color, bs.intensity),
-    ratio(now.fill, now.fillI, bf.color, bf.intensity),
-    [now.lamps, now.lamps, now.lamps],
-  ];
+  const ratio = (c, i, b) => [0, 1, 2].map((k) => (c[k] * i) / Math.max(1e-6, b.color[k] * b.intensity));
+  const w = [ratio(now.sun, now.sunI, man.bake.sun), ratio(now.fill, now.fillI, man.bake.fill), [now.lamps, now.lamps, now.lamps]];
+  if (zoneLayers(man).length === LM_LAYERS.length) return w;
+  const k = duskShare(now.time), times = (v, f) => v.map((x) => x * f);
+  return [times(w[0], 1 - k), times(w[1], 1 - k), w[2],
+    times(ratio(now.sun, now.sunI, man.bakeDusk.sun), k), times(ratio(now.fill, now.fillI, man.bakeDusk.fill), k)];
 }
 
 // Power-weighted share of the lamps that is lit (their `shown` level, see lamps.js).
@@ -162,18 +179,20 @@ export class Lightmaps {
     const size = list[0].man.size;
     if (list.some((z) => z.man.size !== size)) throw new Error('zones baked with different page sizes');
     const n = Math.max(1, Math.round(size * this.scale)), step = size / n;
-    const L = LM_LAYERS.length;
-    let pages = 0;
-    list.forEach((z, i) => { z.slot = i; z.base = pages; pages += z.man.pages; });
-    const data = new Uint8Array(n * n * 4 * pages * L);
+    // Each zone's pages hold its layers one after another (3, or 5 with the dusk pair); z.base is
+    // where the zone starts, counted in texture layers.
+    let layers = 0;
+    list.forEach((z, i) => { z.names = zoneLayers(z.man); z.slot = i; z.base = layers; layers += z.man.pages * z.names.length; });
+    const data = new Uint8Array(n * n * 4 * layers);
     for (const z of list) {
+      const L = z.names.length;
       for (let li = 0; li < L; li++) {
-        const layer = z.man.layers.find((l) => l.name === LM_LAYERS[li]);
+        const layer = z.man.layers.find((l) => l.name === z.names[li]);
         for (let p = 0; p < z.man.pages; p++) {
           const f = layer.files[p];
           const [c, m] = await Promise.all([this._pixels(this._url(z.zone.name, f.rgb)), this._pixels(this._url(z.zone.name, f.m))]);
           if (c.width !== size || c.height !== size || m.width !== size || m.height !== size) throw new Error(`${f.rgb}: wrong size`);
-          packSlot(data, ((z.base + p) * L + li) * n * n * 4, c.data, m.data, size, step);
+          packSlot(data, (z.base + p * L + li) * n * n * 4, c.data, m.data, size, step);
         }
       }
       if (z.man.probes) {
@@ -183,7 +202,7 @@ export class Lightmaps {
         z.probes = { min: pr.min, max: pr.max, res: pr.res, data: raw };
       }
     }
-    const t = new THREE.DataArrayTexture(data, n, n, pages * L);
+    const t = new THREE.DataArrayTexture(data, n, n, layers);
     t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType;
     t.minFilter = t.magFilter = THREE.LinearFilter;   // no mipmaps: every texel belongs to one chart, smaller copies would mix charts
     t.generateMipmaps = false; t.flipY = false; t.premultiplyAlpha = false; t.unpackAlignment = 4;
@@ -196,7 +215,7 @@ export class Lightmaps {
     GU.tHsLm.value = t;
     for (const z of list) {
       this.zones.set(z.zone.name, z);
-      GU.uLmBase.value[z.slot] = z.base;
+      GU.uLmBase.value[z.slot] = z.base; GU.uLmN.value[z.slot] = z.names.length;
       // mark the zone's lightmapped surfaces as loaded (and which zone they belong to)
       z.zone.full.traverse((o) => {
         const a = o.geometry && o.geometry.attributes.hsLm;
@@ -215,7 +234,7 @@ export class Lightmaps {
   update(force = false) {
     if (!this.active) return;
     const env = this.game.env, cur = env.cur;
-    const now = { sun: [env.sun.color.r, env.sun.color.g, env.sun.color.b], sunI: env.sun.intensity, fill: cur.fill, fillI: cur.fillI, lamps: 0 };
+    const now = { sun: [env.sun.color.r, env.sun.color.g, env.sun.color.b], sunI: env.sun.intensity, fill: cur.fill, fillI: cur.fillI, lamps: 0, time: env.time };
     for (const z of this.zones.values()) {
       now.lamps = lampLevel(z.zone.lamps || [], z.man.layers.find((l) => l.name === 'lamps').groups);
       const w = layerWeights(z.man, now);
@@ -223,9 +242,9 @@ export class Lightmaps {
       if (!force && prev && w.every((c, i) => c.every((v, k) => Math.abs(v - prev[i][k]) <= 1e-3 * Math.max(1e-3, prev[i][k])))) continue;
       this._w[z.slot] = w;
       // the shader gets weight * range * pi (pi: the bake stores light per unit angle, the shader wants all the light arriving)
-      LM_LAYERS.forEach((name, li) => {
+      z.names.forEach((name, li) => {
         const r = z.man.layers.find((l) => l.name === name).range * Math.PI;
-        GU.uLmW.value[z.slot * LM_LAYERS.length + li].set(w[li][0] * r, w[li][1] * r, w[li][2] * r);
+        GU.uLmW.value[z.slot * LM_SLOTS + li].set(w[li][0] * r, w[li][1] * r, w[li][2] * r);
       });
       if (z.probes && this.game.gi) this.game.gi.mixBaked(z.zone.name, w);
     }

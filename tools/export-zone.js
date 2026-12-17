@@ -1,6 +1,9 @@
 // Exports one zone for baking: its still geometry (with the lightmap places), its lights and its
 // sun, from the game itself running in a headless browser, so the bake sees exactly what the game
 // builds.   node tools/export-zone.js [--zone greatHall] [--port 8171] [--out tools/bake/cache]
+//           [--time 2 --as townDusk]   the lights at another time of day, written as if it were
+//           another zone (tools/bake/cache/townDusk), so its bake keeps its own cache; then
+//           tools/bake/dusk.py adds that bake to the zone's own as its dusk layers.
 //
 // Writes <out>/<zone>/scene.glb (glTF: the meshes, colour pictures, lightmap places as the second
 // set of texture coordinates) and <out>/<zone>/scene.json (what each mesh is, the lamps, the sun
@@ -24,7 +27,9 @@ const { chromium } = require('playwright');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (name, def) => { const i = process.argv.indexOf('--' + name); return i >= 0 ? process.argv[i + 1] : def; };
 const zone = arg('zone', 'greatHall'), port = Number(arg('port', 8171));
-const out = path.resolve(root, arg('out', 'tools/bake/cache'), zone);
+const out = path.resolve(root, arg('out', 'tools/bake/cache'), arg('as', zone));
+const timeArg = arg('time', null), timeOverride = timeArg === null ? null : Number(timeArg);
+if (timeArg !== null && !Number.isFinite(timeOverride)) throw new Error('--time takes a number (0 golden hour .. 4 night)');
 fs.mkdirSync(out, { recursive: true });
 
 const server = spawn(process.execPath, [path.join(root, 'tools/serve.js'), String(port)], { stdio: 'ignore' });
@@ -41,7 +46,7 @@ await page.goto(`http://127.0.0.1:${port}/?test=1&gi=0&lm=0&q=medium&w=320&h=180
 await page.waitForFunction(() => window.__game && (window.__game.ready || window.__game.failed), null, { timeout: 240000 });
 if (!(await page.evaluate(() => window.__game.ready))) fail('the game did not start');
 
-const info = await page.evaluate(async (zoneName) => {
+const info = await page.evaluate(async ([zoneName, timeOverride]) => {
   const THREE = await import('three');
   const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
   const G = window.__game.game, z = G.world.zones.get(zoneName);
@@ -144,7 +149,7 @@ const info = await page.evaluate(async (zoneName) => {
     add(g, mat, isStain ? 'stained' : kindOf(mat), { from: e.name || 'extra' });
   }
   // the lights at the zone's bake time (b.bake.time, default 0 = golden hour)
-  const env = G.env, keep = env.time, t = (z.bake && z.bake.time) || 0;
+  const env = G.env, keep = env.time, t = timeOverride ?? ((z.bake && z.bake.time) || 0);
   env.apply(t);
   const o = env.sample(t);
   const sun = { dir: env.sunDir.toArray(), color: lin(env.sun.color), intensity: env.sun.intensity, elevation: o.elev, turn: o.turn, turbidity: o.turb, isMoon: env.isMoon };
@@ -182,7 +187,7 @@ const info = await page.evaluate(async (zoneName) => {
     exposure: o.exp, quality: G.Q.name,
     waters: z.waters.map((w) => ({ id: w.id, x0: w.x0, z0: w.z0, x1: w.x1, z1: w.z1, level: w.level })),
   };
-}, zone).catch((e) => fail(String(e && e.stack || e)));
+}, [zone, timeOverride]).catch((e) => fail(String(e && e.stack || e)));
 
 // move the binary file over in pieces (a single huge string can break the browser connection)
 const chunks = [], step = 4 << 20;

@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { rgbmEncode, rgbmDecode } from '../../src/engine/rgbm.js';
-import { Lightmaps, checkManifest, layerWeights, lampLevel, LM_LOADED, decodeProbes } from '../../src/engine/lightmaps.js';
+import { Lightmaps, checkManifest, layerWeights, lampLevel, LM_LOADED, LM_SLOTS, decodeProbes, zoneLayers, duskShare } from '../../src/engine/lightmaps.js';
 import fs from 'node:fs';
 import { GU } from '../../src/engine/materials.js';
 import { GI } from '../../src/engine/gi.js';
@@ -140,6 +140,57 @@ test('lamp level and layer weights', () => {
   w[0].forEach((v) => assert.ok(Math.abs(v - 0.5) < 1e-9));
   w[1].forEach((v) => assert.ok(Math.abs(v - 2) < 1e-9));
   assert.deepEqual(w[2], [0.2, 0.2, 0.2]);
+});
+
+// the same bake with the dusk pair added (tools/bake/dusk.py): the dusk sun is redder and weaker
+function duskManifest() {
+  const m = fakeManifest(), files = [0, 1].map((p) => ({ rgb: `d-${p}.webp`, m: `d-${p}.m.webp` }));
+  m.layers.push({ name: 'sunDusk', range: 1, files }, { name: 'skyDusk', range: 0.5, files });
+  m.bakeDusk = { time: 2, sun: { color: [1, 0.5, 0.2], intensity: 5 }, fill: { color: [0.55, 0.6, 0.95], intensity: 0.3 } };
+  return m;
+}
+
+test('dusk: the golden and dusk layers cross-fade with the clock, and a zone baked at dusk packs 5 layers', async () => {
+  assert.deepEqual(zoneLayers(fakeManifest()), ['sun', 'sky', 'lamps']);
+  assert.deepEqual(zoneLayers(duskManifest()), ['sun', 'sky', 'lamps', 'sunDusk', 'skyDusk']);
+  // half a pair, or no record of the dusk light, is not used
+  const half = duskManifest(); half.layers.pop();
+  assert.deepEqual(zoneLayers(half), ['sun', 'sky', 'lamps']);
+  const noRecord = duskManifest(); delete noRecord.bakeDusk;
+  assert.deepEqual(zoneLayers(noRecord), ['sun', 'sky', 'lamps']);
+  assert.equal(duskShare(0), 0); assert.equal(duskShare(0.2), 0); assert.equal(duskShare(1), 0.5); assert.equal(duskShare(1.8), 1); assert.equal(duskShare(3), 1);
+  // golden hour: only the golden pair (the dusk pair weighs exactly 0, so the shader skips it)
+  const gold = layerWeights(duskManifest(), { sun: [1, 0.8, 0.5], sunI: 9, fill: [0.6, 0.7, 1], fillI: 0.5, lamps: 0, time: 0 });
+  assert.equal(gold.length, 5);
+  gold[0].forEach((v) => assert.ok(Math.abs(v - 1) < 1e-9)); assert.deepEqual(gold[3], [0, 0, 0]); assert.deepEqual(gold[4], [0, 0, 0]);
+  // at the dusk bake's own time and light: only the dusk pair, each at 1
+  const dusk = layerWeights(duskManifest(), { sun: [1, 0.5, 0.2], sunI: 5, fill: [0.55, 0.6, 0.95], fillI: 0.3, lamps: 0, time: 2 });
+  assert.deepEqual(dusk[0], [0, 0, 0]); assert.deepEqual(dusk[1], [0, 0, 0]);
+  dusk[3].forEach((v) => assert.ok(Math.abs(v - 1) < 1e-9)); dusk[4].forEach((v) => assert.ok(Math.abs(v - 1) < 1e-9));
+  // halfway: half of each
+  const mid = layerWeights(duskManifest(), { sun: [1, 0.5, 0.2], sunI: 5, fill: [0.55, 0.6, 0.95], fillI: 0.3, lamps: 0, time: 1 });
+  mid[3].forEach((v) => assert.ok(Math.abs(v - 0.5) < 1e-9));
+
+  // loading: 2 pages x 5 layers in the texture; the shader is told 5 layers for this zone
+  const pix = (v) => ({ width: 4, height: 4, data: new Uint8ClampedArray(64).fill(v) });
+  const { game, calls } = fakeGame();
+  game.env.time = 0;
+  const lm = new Lightmaps(game, {
+    fetchJSON: async () => duskManifest(),
+    fetchBin: async () => new Float32Array(5 * 12 * 27).fill(0.5),
+    loadPixels: async (url) => pix(url.includes('/d-') ? 50 : 100),
+  });
+  assert.equal(await lm.load([fakeZone('a')]), true);
+  assert.equal(lm.texture.image.depth, 10, '2 pages x 5 layers');
+  // page 0: layers 0..4, then page 1: layers 5..9; the dusk pair are layers 3 and 4 of each page
+  const at = (layer) => lm.texture.image.data[layer * 4 * 4 * 4];
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 8].map(at), [100, 100, 100, 50, 50, 100, 50]);
+  assert.equal(GU.uLmN.value[0], 5);
+  assert.equal(calls.mix[0].length, 5, 'the probes get 5 weights');
+  assert.equal(GU.uLmW.value[3].x, 0, 'dusk sun weight 0 at golden hour');
+  assert.ok(GU.uLmW.value[0].x > 0);
+  assert.equal(LM_SLOTS, 5);
+  GU.uLmOn.value = 0; GU.uLmN.value[0] = 3;
 });
 
 test('baked probes go where three.js reads them (7 sub-volumes, one spare slice each side)', () => {

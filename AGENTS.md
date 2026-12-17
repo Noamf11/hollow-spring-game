@@ -131,6 +131,9 @@ A first-person exploration game that runs in a browser. You restore an abandoned
     puts page 0 of each layer side by side.
   `tools/bake/.venv` is made once with `uv venv` and the `bpy` wheel (Blender as a Python module),
   `numpy` and `Pillow`; it is not committed.
+- Time of day: a zone can also be baked at dusk (`--time 2 --as <zone>Dusk`, then
+  `tools/bake/dusk.py`; docs/town.md section 9). The game cross-fades the golden and dusk sun and
+  sky layers as the clock runs. Rebake both after a change to the zone. The town has it.
 - Materials opt out with `userData.lightmap = false` (glass, leaves) or ask for fewer pixels
   with `userData.lmScale` (hidden concrete). Small repeated props get their light from the baked
   probe grid. Keep a zone's pages under about 12 MB.

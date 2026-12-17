@@ -763,12 +763,15 @@ So two bakes made at different sun positions can be cross-faded without double s
     dusk: 2 } }` and bake five layers: `sun`, `sky`, `sunDusk`, `skyDusk` and `lamps`.
   - Interiors (`hotel`, `bathsEntrance`, and the existing `greatHall` and `kursaal`) bake golden
     only. At dusk their sun and sky layers are tinted, as `lightmaps.js` already allows.
-- **Tools.**
-  - `tools/export-zone.js` writes both suns.
-  - `bake.py --layers sun,sky,sunDusk,skyDusk,lamps` bakes them. On a rented RTX 4090 the Great
-    Hall's three layers took 2.4 minutes, so expect about 4 minutes per outdoor zone.
-  - `checkManifest` asks for the dusk pair only where the zone declares it.
-- **In the game:**
+- **Tools** (built 17 Dec 2026; the town is baked this way):
+  1. `node tools/export-zone.js --zone town --time 2 --as townDusk` exports the same geometry lit
+     at dusk, as if it were a zone of its own, so its bake keeps its own cache.
+  2. `node tools/bake/remote.js --zone townDusk` (or `bake.py --zone townDusk`) bakes it.
+  3. `python3 -I tools/bake/dusk.py --zone town` copies its sun and sky pages into the town's
+     folder as `sunDusk` and `skyDusk`, adds them to `lightmap.json` with `bakeDusk` (the dusk
+     sun and sky they were baked with) and to the probe grid, and removes the `townDusk` folder.
+  - A bake without both dusk layers and `bakeDusk` loads as before, with three layers.
+- **In the game** (`src/engine/lightmaps.js`, `layerWeights`; the shader skips a layer whose weight is 0):
   - k = smoothstep(0.2, 1.8, time);
   - sun light = (sun x (1 - k) + sunDusk x k) x the sun's strength from `env.js`;
   - sky light likewise;

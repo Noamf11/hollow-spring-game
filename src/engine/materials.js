@@ -36,10 +36,12 @@ export const GU = {
   uEnvMax: { value: new THREE.Vector3(1e4, 1e4, 1e4) },
   tEnvCube: { value: null },                 // the sharp reflection photo (used by water)
   // baked light (filled by lightmaps.js): the pages of every loaded zone, layer by layer, how
-  // much each layer counts (per zone slot, 3 layers each), where each zone's pages start, on/off
+  // much each layer counts (per zone slot, up to 5 layers each), where each zone's pages start
+  // (in texture layers), how many layers each zone's pages have (3, or 5 with the dusk pair), on/off
   tHsLm: { value: null },
-  uLmW: { value: v3s(12) },
+  uLmW: { value: v3s(20) },
   uLmBase: { value: [0, 0, 0, 0] },
+  uLmN: { value: [3, 3, 3, 3] },
   uLmOn: { value: 0 },
   // Wear (see WEAR below and src/world/kit/wear.js). All zero: no wear, and the shader skips it.
   uWear: { value: new THREE.Vector4(0, 0, 0, 0) },        // dust, algae at the water line, how much darker the silt is, growth (the Deep)
@@ -139,8 +141,9 @@ vec3 hsSunTint(vec3 w) { return hsStainTint(w, uSunDirW); }
 // Baked light. vHsLm = (page + u, v, 4096 + zone slot) on a surface whose zone's baked light is
 // loaded; anything else (props, moving things, a zone without a bake) has a small z there.
 uniform highp sampler2DArray tHsLm;
-uniform vec3 uLmW[ 12 ];
+uniform vec3 uLmW[ 20 ];
 uniform float uLmBase[ 4 ];
+uniform float uLmN[ 4 ];
 uniform float uLmOn;
 varying vec3 vHsLm;
 ${RGBM_GLSL}
@@ -150,12 +153,14 @@ vec4 hsCubicW( float f ) {
   float x = s.x, y = s.y - 4.0 * s.x, z = s.z - 4.0 * s.y + 6.0 * s.x;
   return vec4( x, y, z, 6.0 - x - y - z ) / 6.0;
 }
-// The light arriving here from the baked layers (sun bounce, sky, lamps), each times its weight.
+// The light arriving here from the baked layers (sun bounce, sky, lamps, and in zones baked at
+// dusk too the dusk sun and sky), each times its weight.
 vec3 hsBakedLight() {
   int zi = int( vHsLm.z - 4095.5 );
   float page = floor( vHsLm.x );
   vec2 uv = vec2( vHsLm.x - page, vHsLm.y );
-  float slot = ( uLmBase[ zi ] + page ) * 3.0;
+  float slot = uLmBase[ zi ] + page * uLmN[ zi ];
+  int n = int( uLmN[ zi ] + 0.5 );
   // Smooth (cubic B-spline) filtering, from four ordinary bilinear reads per layer: plain
   // bilinear shows the 10 cm pixels of the bake as stair steps along every sharp edge of light
   // (sky through a hole in the roof, a patch of sun). Reads stay within the charts' 2-pixel margin.
@@ -167,11 +172,16 @@ vec3 hsBakedLight() {
   vec4 o = ( c + vec4( xc.yw, yc.yw ) / sw ) / lmSize.xxyy;
   float sx = sw.x / ( sw.x + sw.y ), sy = sw.z / ( sw.z + sw.w );
   vec3 e = vec3( 0.0 );
-  for ( int l = 0; l < 3; l ++ ) {
+  // A layer that counts nothing right now is not read at all: the lamps by day, the golden-hour
+  // pair once dusk has fully come, the dusk pair before it starts (four reads saved per layer).
+  for ( int l = 0; l < 5; l ++ ) {
+    if ( l >= n ) break;
+    vec3 w = uLmW[ zi * 5 + l ];
+    if ( w.x + w.y + w.z <= 0.0 ) continue;
     float z = slot + float( l );
     vec3 a = hsRgbmDecode( texture( tHsLm, vec3( o.xz, z ) ) ), b = hsRgbmDecode( texture( tHsLm, vec3( o.yz, z ) ) );
     vec3 cc = hsRgbmDecode( texture( tHsLm, vec3( o.xw, z ) ) ), d = hsRgbmDecode( texture( tHsLm, vec3( o.yw, z ) ) );
-    e += mix( mix( d, cc, sx ), mix( b, a, sx ), sy ) * uLmW[ zi * 3 + l ];
+    e += mix( mix( d, cc, sx ), mix( b, a, sx ), sy ) * w;
   }
   return e;
 }

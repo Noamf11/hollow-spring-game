@@ -42,7 +42,7 @@ export const GU = {
   uLmBase: { value: [0, 0, 0, 0] },
   uLmOn: { value: 0 },
   // Wear (see WEAR below and src/world/kit/wear.js). All zero: no wear, and the shader skips it.
-  uWear: { value: new THREE.Vector4(0, 0, 0, 0) },        // dust, algae at the water line, how much darker the silt is, unused
+  uWear: { value: new THREE.Vector4(0, 0, 0, 0) },        // dust, algae at the water line, how much darker the silt is, growth (the Deep)
   uDustTint: { value: new THREE.Color(0.62, 0.58, 0.52) },  // the colour of settled dust (linear)
   uTideA: { value: v4s(4) },          // per old flood line: minX, minZ, maxX, maxZ of where it is
   uTideB: { value: v4s(4) },          //   its height, how far below it the stain reaches, strength (0 = none), salt
@@ -144,14 +144,35 @@ uniform float uLmBase[ 4 ];
 uniform float uLmOn;
 varying vec3 vHsLm;
 ${RGBM_GLSL}
+// Weights of the cubic B-spline for the four pixels around a point a share f past the second.
+vec4 hsCubicW( float f ) {
+  vec4 n = vec4( 1.0, 2.0, 3.0, 4.0 ) - f, s = n * n * n;
+  float x = s.x, y = s.y - 4.0 * s.x, z = s.z - 4.0 * s.y + 6.0 * s.x;
+  return vec4( x, y, z, 6.0 - x - y - z ) / 6.0;
+}
 // The light arriving here from the baked layers (sun bounce, sky, lamps), each times its weight.
 vec3 hsBakedLight() {
   int zi = int( vHsLm.z - 4095.5 );
   float page = floor( vHsLm.x );
   vec2 uv = vec2( vHsLm.x - page, vHsLm.y );
   float slot = ( uLmBase[ zi ] + page ) * 3.0;
+  // Smooth (cubic B-spline) filtering, from four ordinary bilinear reads per layer: plain
+  // bilinear shows the 10 cm pixels of the bake as stair steps along every sharp edge of light
+  // (sky through a hole in the roof, a patch of sun). Reads stay within the charts' 2-pixel margin.
+  vec2 lmSize = vec2( textureSize( tHsLm, 0 ).xy );
+  vec2 p = uv * lmSize - 0.5, f = fract( p ); p -= f;
+  vec4 xc = hsCubicW( f.x ), yc = hsCubicW( f.y );
+  vec4 c = p.xxyy + vec2( -0.5, 1.5 ).xyxy;
+  vec4 sw = vec4( xc.xz + xc.yw, yc.xz + yc.yw );
+  vec4 o = ( c + vec4( xc.yw, yc.yw ) / sw ) / lmSize.xxyy;
+  float sx = sw.x / ( sw.x + sw.y ), sy = sw.z / ( sw.z + sw.w );
   vec3 e = vec3( 0.0 );
-  for ( int l = 0; l < 3; l ++ ) e += hsRgbmDecode( texture( tHsLm, vec3( uv, slot + float( l ) ) ) ) * uLmW[ zi * 3 + l ];
+  for ( int l = 0; l < 3; l ++ ) {
+    float z = slot + float( l );
+    vec3 a = hsRgbmDecode( texture( tHsLm, vec3( o.xz, z ) ) ), b = hsRgbmDecode( texture( tHsLm, vec3( o.yz, z ) ) );
+    vec3 cc = hsRgbmDecode( texture( tHsLm, vec3( o.xw, z ) ) ), d = hsRgbmDecode( texture( tHsLm, vec3( o.yw, z ) ) );
+    e += mix( mix( d, cc, sx ), mix( b, a, sx ), sy ) * uLmW[ zi * 3 + l ];
+  }
   return e;
 }
 uniform sampler2D tHsNoise;
@@ -215,6 +236,14 @@ if (uHsWearK > 0.0 && uWear.x + uWear.y + uTideB[0].z + uTideB[1].z + uTideB[2].
     float silt = below * hsUp * k * (0.45 + 0.55 * smoothstep(0.3, 0.7, hsC.r));
     diffuseColor.rgb = mix(diffuseColor.rgb, hsSilt * (0.75 + 0.5 * hsF.g), silt * 0.8);
     normal = normalize(mix(normal, nonPerturbedNormal, silt * 0.6));
+    // the Deep (uWear.w): a hundred years under water. Everything below the line loses its
+    // painted colour under a dark film, with patches of growth thickest in hollows and low down.
+    if (uWear.w > 0.0) {
+      float gw = below * k * uWear.w;
+      float g = gw * smoothstep(0.2, 0.75, hsC.r * 0.6 + hsF.g * 0.4 + depth * 0.15);
+      diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - 0.35 * gw), vec3(0.06, 0.07, 0.04) * (0.6 + 0.9 * hsF.b), g * 0.7);
+      roughnessFactor = mix(roughnessFactor, 0.95, g);
+    }
     hsDry = min(hsDry, 1.0 - below * 0.6);
   }
   if (uWear.y > 0.0) for (int i = 0; i < 4; i++) {
@@ -283,7 +312,7 @@ const CAUSTICS = /* glsl */ `
 // zone's settings come from src/world/kit/wear.js). null: no wear.
 export function setWear(w) {
   const tides = (w && w.tides) || [];
-  GU.uWear.value.set(w ? w.dust || 0 : 0, w ? w.algae || 0 : 0, w ? w.siltDark || 0 : 0, 0);
+  GU.uWear.value.set(w ? w.dust || 0 : 0, w ? w.algae || 0 : 0, w ? w.siltDark || 0 : 0, w ? w.growth || 0 : 0);
   if (w && w.dustTint) GU.uDustTint.value.setRGB(w.dustTint[0], w.dustTint[1], w.dustTint[2]);
   else GU.uDustTint.value.setRGB(0.62, 0.58, 0.52);
   for (let i = 0; i < 4; i++) {
@@ -296,7 +325,7 @@ export function setWear(w) {
 
 let LIGHTS_BEGIN = null, LIGHTS_MAPS = null, ENV_PARS = null;
 // The material cache key: change it whenever the shader additions change.
-const KEY = 'hs-std-5';   // change it whenever the spliced shader code changes
+const KEY = 'hs-std-7';   // change it whenever the spliced shader code changes
 
 // Splices our additions into a standard material's shader.
 export function patchStandard(mat) {

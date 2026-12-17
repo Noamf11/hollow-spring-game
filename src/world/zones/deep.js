@@ -52,7 +52,7 @@ export function inDeepWater(x, y, z, L = DEEP) {
 //   silt    brightness of the floating specks in the water's own light (engine/silt.js)
 export const DEEP_EYE = { evMax: 5, fog: 0.5, base: 0.12, lift: 1.4, rays: 0.9, sil: 0.6, silK: 0.01, bloom: 0.22, bloomFrom: 0.35, fill: 0.11, silt: 3 };
 
-const DEEP_WEAR = { siltDark: 0.86, tides: [{ box: [DEEP.bounds.x0, DEEP.bounds.z0, DEEP.bounds.x1, DEEP.bounds.z1], y: -6, reach: 4, strength: 1, salt: 0 }] };
+const DEEP_WEAR = { siltDark: 0.86, growth: 1, tides: [{ box: [DEEP.bounds.x0, DEEP.bounds.z0, DEEP.bounds.x1, DEEP.bounds.z1], y: -6, reach: 4, strength: 1, salt: 0 }] };
 
 export class Deep {
   constructor(game) {

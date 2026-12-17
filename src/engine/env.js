@@ -43,7 +43,10 @@ export class Environment {
     this.sun.castShadow = true;
     const s = this.sun.shadow;
     s.mapSize.set(Q.shadow, Q.shadow); s.bias = -0.0005; s.normalBias = 0.035; s.radius = 2.2;
-    this.shadowHalf = 46; s.camera.left = -this.shadowHalf; s.camera.right = this.shadowHalf; s.camera.top = this.shadowHalf; s.camera.bottom = -this.shadowHalf;
+    // The shadow map covers a square this many metres each side of its centre. The centre sits
+    // ahead of where you look (see update), so the smaller maps of low and medium can cover less
+    // ground, in sharper pixels, and still reach as far in front of you.
+    this.shadowHalf = Q.shadowHalf || 46; s.camera.left = -this.shadowHalf; s.camera.right = this.shadowHalf; s.camera.top = this.shadowHalf; s.camera.bottom = -this.shadowHalf;
     s.camera.near = 1; s.camera.far = 220;
     scene.add(this.sun); scene.add(this.sun.target);
 
@@ -115,7 +118,7 @@ export class Environment {
   // Called every frame. Moves the clock toward its target and keeps the shadow map centered
   // on the player. The center only moves in whole shadow-map pixels, otherwise shadow edges
   // would shimmer as you walk.
-  update(dt, focus, timeSec) {
+  update(dt, focus, timeSec, camera = null) {
     if (Math.abs(this.targetTime - this.time) > 1e-4) {
       const step = Math.sign(this.targetTime - this.time) * Math.min(Math.abs(this.targetTime - this.time), dt * this.clockSpeed);
       this.apply(this.time + step);
@@ -123,6 +126,13 @@ export class Environment {
     this.sky.material.uniforms.time.value = timeSec;
     this.sky.position.copy(focus); this.stars.position.copy(focus);
     const s = this.sun.shadow, texel = (this.shadowHalf * 2) / s.mapSize.x;
+    // Centre the map ahead of you: behind your back a shadow can't be seen. (Level only: looking
+    // up or down keeps it where it is, so the ground under your feet stays covered.)
+    if (camera) {
+      _f.set(0, 0, -1).applyQuaternion(camera.quaternion); _f.y = 0;
+      const n = _f.length();
+      focus = _p.copy(focus); if (n > 1e-3) focus.addScaledVector(_f, this.shadowHalf * this.shadowAhead * Math.min(1, n * 1.5) / n);
+    }
     const L = this.sunDir, up = Math.abs(L.y) > 0.99 ? _X : _Y;
     _r.crossVectors(up, L).normalize(); _u.crossVectors(L, _r).normalize();
     const cx = Math.round(focus.dot(_r) / texel) * texel, cy = Math.round(focus.dot(_u) / texel) * texel, cz = focus.dot(L);
@@ -133,5 +143,6 @@ export class Environment {
   }
 }
 Environment.prototype.fillScale = 1;
-Environment.prototype.clockSpeed = 0.12;   // clock units per second when the story advances time
-const _X = new THREE.Vector3(1, 0, 0), _Y = new THREE.Vector3(0, 1, 0), _r = new THREE.Vector3(), _u = new THREE.Vector3();
+Environment.prototype.clockSpeed = 0.12;
+Environment.prototype.shadowAhead = 0.5;   // share of shadowHalf the map's centre sits ahead of you   // clock units per second when the story advances time
+const _X = new THREE.Vector3(1, 0, 0), _Y = new THREE.Vector3(0, 1, 0), _r = new THREE.Vector3(), _u = new THREE.Vector3(), _f = new THREE.Vector3(), _p = new THREE.Vector3();

@@ -425,7 +425,7 @@ export class Game {
       this.dive.update(dt); this.hunt.update(dt);          // [dive] [hunt] after the player: they move the camera while you are held
       this.water.update(dt);
       this.lamps.update(dt);
-      this.env.update(dt, this.camera.position, this.time);
+      this.env.update(dt, this.camera.position, this.time, this.camera);
       if (this.deep) this.deep.update(dt);   // [deep] after env: down there it puts the daylight out
       if (this.deepStory) this.deepStory.update(dt);   // [story] the way down and up, and the Deep's story flags
       if (this.salvage) this.salvage.update(dt);

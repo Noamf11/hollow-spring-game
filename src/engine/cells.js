@@ -45,7 +45,9 @@ const CHUNK = 48;             // m: the patch of ground one shadow-only mesh cov
 // the same rules as the meshes they stand for: a patch casts only if its room part would, and only
 // if its shadow can reach the view. They live on SHADOW_ONLY_LAYER and are hidden outside the
 // view's own passes, so light probes, reflections, the traced view and the bake never see them.
-function shadowChunks(zone) {
+// plain: leave out the triangles of small pieces (geometry.userData.smallTris, from the kit), as
+// low and medium quality do.
+function shadowChunks(zone, plain = false) {
   const chunks = [], members = [];
   if (!zone.full) return { chunks, members };
   zone.group.updateMatrixWorld(true);
@@ -58,7 +60,9 @@ function shadowChunks(zone) {
     if (!m.name.startsWith(zone.name + ':') || mat.alphaTest > 0 || mat.alphaMap || mat.alphaToCoverage || mat.transparent || mat.displacementMap || mat.clippingPlanes || m.customDepthMaterial || m.morphTargetInfluences) continue;
     mm.multiplyMatrices(inv, m.matrixWorld);
     members.push(m);
+    const small = plain && geo.userData.smallTris && geo.userData.smallTris.length * 3 === pos.count ? geo.userData.smallTris : null;
     for (let i = 0; i + 2 < pos.count; i += 3) {
+      if (small && small[i / 3]) continue;
       for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(pos, i + k).applyMatrix4(mm);
       const cx = Math.floor((v[0].x + v[1].x + v[2].x) / 3 / CHUNK), cz = Math.floor((v[0].z + v[1].z + v[2].z) / 3 / CHUNK);
       const key = `${m.userData.region || ''}|${mat.side}|${mat.shadowSide}|${cx}|${cz}`;
@@ -83,6 +87,13 @@ function shadowChunks(zone) {
     zone.group.add(c); chunks.push(c);
   }
   for (const m of members) m.userData.inShadowChunk = true;
+  // and the same for repeated small things drawn as instances (a fence's spears, lace, bosses)
+  if (plain) zone.full.traverse((m) => {
+    if (!m.isInstancedMesh || !m.castShadow) return;
+    const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox();
+    const d = g.boundingBox.getSize(_size), e = [d.x, d.y, d.z].sort((a, b) => b - a);
+    if (e[0] * e[1] < 0.15) m.castShadow = false;   // the kit's size rule (world/kit/builder.js bigDims)
+  });
   return { chunks, members };
 }
 
@@ -268,6 +279,10 @@ const has = (o, test) => { let r = false; o.traverse((c) => { if (test(c)) r = t
 export class Cells {
   constructor(game) {
     this.game = game; this.zones = []; this.enabled = true; this.shadowCull = true; this._out = new Map(); this._done = [];
+    // At low and medium the shadow stand-ins leave out small pieces (see shadowChunks): the sun's
+    // map then draws the walls, roofs and cornices and not every baluster, which kept a view near
+    // the Kursaal's portico at 776 000 triangles where medium allows 600 000.
+    this.plainShadows = !!(game.Q && game.Q.detail === 0);
     if (!game.post) return;
     const post = game.post, render = post.render.bind(post);
     post.render = (scene, camera, opts) => {
@@ -309,7 +324,7 @@ export class Cells {
   prepare() {
     const world = this.game.world;
     if (!world || !world.zones || this.chunks === false) return;
-    for (const z of world.zones.values()) if (!z._shadow) z._shadow = shadowChunks(z);
+    for (const z of world.zones.values()) if (!z._shadow) z._shadow = shadowChunks(z, this.plainShadows);
   }
 
   // The shape-only stand-ins (shadowChunks) take the place of their meshes in the shadow maps for
@@ -323,7 +338,7 @@ export class Cells {
     if (spot && spot.shadow) spot.shadow.camera.layers.mask = camera.layers.mask | (1 << SHADOW_ONLY_LAYER);
     for (const z of world.zones.values()) {
       if (!z.group.visible) continue;
-      if (!z._shadow) z._shadow = shadowChunks(z);
+      if (!z._shadow) z._shadow = shadowChunks(z, this.plainShadows);
       if (!z._shadow.chunks.length || (z.full && !z.full.visible)) continue;
       for (const c of z._shadow.chunks) {
         let on = false;

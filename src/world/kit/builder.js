@@ -101,6 +101,17 @@ function bigEnough(pos) {
   return bigDims(x1 - x0, y1 - y0, z1 - z0);
 }
 
+// Which triangles of a merged mesh belong to small pieces (a baluster, a boss, a window bar: the
+// same size rule as the proxies, bigDims), one byte a triangle; null when none do. The shadow
+// stand-ins leave those out where shadows are kept plain (engine/cells.js, at low and medium):
+// their shadows are a few texels of the sun's map, and their triangles were a third of its work.
+function smallTris(parts) {
+  let n = 0; for (const p of parts) n += p.length / 9;
+  const out = new Uint8Array(n); let o = 0, any = false;
+  for (const p of parts) { const k = p.length / 9; if (!bigEnough(p)) { out.fill(1, o, o + k); any = true; } o += k; }
+  return any ? out : null;
+}
+
 // Unit vectors for the four compass directions a stair or prop can face.
 const DIRS = { '+x': [1, 0], '-x': [-1, 0], '+z': [0, 1], '-z': [0, -1] };
 
@@ -773,6 +784,7 @@ export class ZoneBuilder {
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', cat(b.pos, 3)); geo.setAttribute('normal', cat(b.nor, 3)); geo.setAttribute('uv', cat(b.uv, 2));
         if (parent === full && lm && lm.uv.has(key)) geo.setAttribute('hsLm', new THREE.BufferAttribute(lm.uv.get(key), 3));
+        if (parent === full) { const sm = smallTris(b.pos); if (sm) geo.userData.smallTris = sm; }
         if (this.mats[mat].vertexColors) geo.setAttribute('color', colors(b));
         if (this.mats[mat].userData.wet) geo.setAttribute('hsWet', wets(b));
         geo.computeBoundingSphere(); geo.computeBoundingBox();
@@ -943,7 +955,7 @@ export class ZoneBuilder {
 }
 
 // Total area of a list of triangles (9 numbers each), in square metres.
-function surfaceArea(p) {
+export function surfaceArea(p) {
   let a = 0;
   for (let i = 0; i < p.length; i += 9) {
     const ux = p[i + 3] - p[i], uy = p[i + 4] - p[i + 1], uz = p[i + 5] - p[i + 2], vx = p[i + 6] - p[i], vy = p[i + 7] - p[i + 1], vz = p[i + 8] - p[i + 2];

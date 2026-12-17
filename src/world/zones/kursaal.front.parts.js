@@ -4,7 +4,7 @@
 // and the oriented-box and solid helpers they share.
 import * as THREE from 'three';
 import { lathe, boxUV } from '../kit/geom.js';
-import { boxArrays } from '../kit/builder.js';
+import { boxArrays, surfaceArea } from '../kit/builder.js';
 import { reliefGeometry } from './kursaal.front.relief.js';
 
 const DIRS = { '+x': [1, 0], '-x': [-1, 0], '+z': [0, 1], '-z': [0, -1] };
@@ -156,7 +156,13 @@ export function balustrade(b, points, { h = BAL_H, mat = 'giltLeaf', plinthMat =
 // facing along the wall's normal `n` ([nx, 0, nz]). The geometry is made once per key and drawn
 // as instances. mat: gilt for the raised parts, or the wall's own plaster.
 export function plaque(b, key, fn, w, h, pos, n, { mat = 'giltLeaf', depth = null, res = 36, shadow = false, rot = 0 } = {}) {
-  const geo = b.cached('relief|' + key + '|' + w + '|' + h, () => reliefGeometry(fn, w, h, { n: res, depth }));
+  let geo = b.cached('relief|' + key + '|' + w + '|' + h, () => reliefGeometry(fn, w, h, { n: res, depth }));
+  // Half the grid at low and medium (a quarter of the triangles): a 30 cm medallion seen from the
+  // floor keeps its motif, and the foyer's sixty of them were 40 000 triangles of a view. Only for
+  // the plaques that stay instances: a big one is merged into the baked walls (builder.js, mergeArea),
+  // and changing it would make the baked light belong to other geometry.
+  const big = geo && b.lightmap && b.lightmap.mergeArea > 0 && surfaceArea(geo.attributes.position.array) >= b.lightmap.mergeArea;
+  if (geo && !b.detail && !big) geo = b.cached('relief|' + key + '|' + w + '|' + h + '|lo', () => reliefGeometry(fn, w, h, { n: Math.max(12, Math.round(res / 2)), depth }));
   if (!geo) return;
   const N = new THREE.Vector3(n[0], n[1] || 0, n[2]).normalize(), up = Math.abs(N.y) > 0.9 ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(0, 1, 0);
   const X = new THREE.Vector3().crossVectors(up, N).normalize(), Y = new THREE.Vector3().crossVectors(N, X);

@@ -47,6 +47,16 @@ const CHUNK = 48;             // m: the patch of ground one shadow-only mesh cov
 // view's own passes, so light probes, reflections, the traced view and the bake never see them.
 // plain: leave out the triangles of small pieces (geometry.userData.smallTris, from the kit), as
 // low and medium quality do.
+// Also left out where shadows are plain: thin triangles, the bevelled edges and corners of the
+// kit's boxes (a box with bevels is 44 triangles, without them 12). They are under a texel of the
+// sun's map wide (2048 texels over 68 m at medium), so the shadow looks the same without them.
+const THIN = 0.025;           // m: a triangle narrower than this (twice its area over its longest side)
+const _e1 = new THREE.Vector3(), _e2 = new THREE.Vector3();
+function thin(v) {
+  const a = _e1.subVectors(v[1], v[0]).cross(_e2.subVectors(v[2], v[0])).length();
+  const l = Math.max(v[0].distanceToSquared(v[1]), v[1].distanceToSquared(v[2]), v[2].distanceToSquared(v[0]));
+  return a < THIN * Math.sqrt(l);
+}
 function shadowChunks(zone, plain = false) {
   const chunks = [], members = [];
   if (!zone.full) return { chunks, members };
@@ -64,6 +74,7 @@ function shadowChunks(zone, plain = false) {
     for (let i = 0; i + 2 < pos.count; i += 3) {
       if (small && small[i / 3]) continue;
       for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(pos, i + k).applyMatrix4(mm);
+      if (plain && thin(v)) continue;
       const cx = Math.floor((v[0].x + v[1].x + v[2].x) / 3 / CHUNK), cz = Math.floor((v[0].z + v[1].z + v[2].z) / 3 / CHUNK);
       const key = `${m.userData.region || ''}|${mat.side}|${mat.shadowSide}|${cx}|${cz}`;
       let b = bins.get(key);

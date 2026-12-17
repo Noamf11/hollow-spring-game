@@ -73,7 +73,9 @@ export class Lamps {
   _batch(zone) {
     const M = this.game.mats, off = M && M.lampOff;
     if (!off || !M.lampOn || !zone.group) return;
-    const key = (l, m) => [m.geometry.uuid, l.color.getHexString(), m.layers.mask].join(':');
+    // (and the same room part: a batch stays in the part of the zone its globes are in, so it is
+    // hidden with that part, e.g. the Kursaal's auditorium lamps seen from the square, world.js)
+    const key = (l, m) => [m.geometry.uuid, l.color.getHexString(), m.layers.mask, m.userData.region || ''].join(':');
     const fits = (m) => m && m.isMesh && m.parent && m.material === off;
     const count = new Map(), todo = [];
     for (const l of zone.lamps) {
@@ -101,6 +103,7 @@ export class Lamps {
         const im = new THREE.InstancedMesh(m0.geometry, mat, es.length);
         im.layers.mask = m0.layers.mask; im.castShadow = m0.castShadow; im.receiveShadow = m0.receiveShadow;
         im.userData.detail = true; im.userData.lightmap = false;
+        if (m0.userData.region) im.userData.region = m0.userData.region;
         holder.add(im); return im;
       };
       const b = { zone, off: make(off), on: make(onMat), onMat, holder, inv, nOff: es.length, nOn: 0, movers: [] };

@@ -37,7 +37,7 @@ from PIL import Image
 ROOT = os.getcwd()
 MANIFEST = os.path.join(ROOT, 'tools', 'cc0', 'manifest.json')
 CACHE = os.path.join(ROOT, '.cache', 'cc0')
-UA = {'User-Agent': 'hollow-spring-build/1.0'}
+UA = {'User-Agent': 'asset-fetch/1.0'}
 DATE = '14 Dec 2026'
 NAME_OK = re.compile(r'^[a-z0-9_]+$')
 

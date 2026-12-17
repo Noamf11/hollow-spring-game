@@ -169,6 +169,12 @@
    "src": "polyhaven",
    "id": "worn_corrugated_iron",
    "use": "the fire brigade's fence closing Rue Tiède"
+  },
+  {
+   "name": "seabed",
+   "src": "polyhaven",
+   "id": "brown_mud",
+   "use": "the Deep: the silt floor of the drowned city's streets and plazas"
   }
  ],
  "decals": [],

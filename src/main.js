@@ -28,6 +28,7 @@ import { Salvage } from './world/zones/finds.play.js';     // [story] the finds 
 import { buildTown, wireTown } from './world/zones/town.js';       // [town] the square (docs/town.md)
 import { townMaterials } from './world/zones/town.mats.js';
 import { buildSkyline } from './world/zones/town.skyline.js';   // the rest of the town and the hills, seen from the square
+import { loadSurface, photoMaterial } from './engine/textures/photo.js';
 import { playTown } from './world/zones/town.play.js';
 import { buildBaths } from './world/zones/baths.js';                 // [baths] the roofs and the entrance hall
 import { buildBathsEntrance } from './world/zones/bathsEntrance.js';
@@ -199,6 +200,10 @@ export class Game {
     // boxes) and which neighbours it draws (see town.js wireTown and world.js follow).
     progress(0.72, 'Paving the square');
     await townMaterials(this.mats, { size: Q.tex, anisotropy: aniso, quality: Q.name });
+    // [deep] The drowned city's floor: photographed mud (CC0) in place of the drawn concrete it
+    // started with, which read as pale poured cement. Before the Deep's districts are built.
+    { const sb = await loadSurface('seabed', { anisotropy: aniso }).catch(() => null);
+      if (sb) this.mats.silt = photoMaterial('silt', sb, { color: 0x5c5546, macro: 0.9, normalScale: 1.6 }); }
     const t2 = performance.now();
     // the real cars (models made from photographs): the company's van on the square, the street's cars
     await loadModels(CAR_MODELS, { anisotropy: aniso }).catch((e) => console.warn('cars:', e.message));

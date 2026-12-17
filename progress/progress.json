@@ -1,6 +1,6 @@
 {
   "about": "Where the build of Hollow Spring stands. One file: the progress page (progress/index.html) and the terminal command (npm run progress) both read it. Update it whenever a task starts or finishes. Hours are building time, a guess: low and high. status is done, doing or todo.",
-  "updated": "2026-12-17T17:43:00Z",
+  "updated": "2026-12-17T19:05:00Z",
   "started": "2026-12-14T08:47:00Z",
   "picture": {
     "file": "hall.webp",
@@ -444,6 +444,14 @@
         },
         {
           "t": "The Lyre Fountain's water is cloudy mineral water, no longer swimming-pool blue",
+          "s": "done"
+        },
+        {
+          "t": "Kursaal: sunlight through the windows makes clean beams again (no more white blocks glowing behind the walls), and the foyer is lighter to draw",
+          "s": "done"
+        },
+        {
+          "t": "The drowned city's floor is photographed mud instead of pale drawn concrete",
           "s": "done"
         }
       ]

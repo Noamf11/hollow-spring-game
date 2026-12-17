@@ -175,6 +175,13 @@ export async function townMaterials(mats, { size = 1024, anisotropy = 4, quality
     if (t) mats[name] = photoMaterial(name, t, opts);
     else { const m = new THREE.MeshStandardMaterial({ color: opts.color ?? 0x888888, roughness: 0.9 }); m.name = name; mats[name] = patchStandard(m); }
   }
+  // the Lyre Fountain's basin: the same stone, lit by the probe grid and the live sun instead of
+  // the light map (its turned outer face came out of the bake black)
+  if (!mats.sandstoneBasin && mats.sandstoneWorn) {
+    const m = mats.sandstoneWorn.clone(); m.name = 'sandstoneBasin';
+    m.userData = Object.assign({}, mats.sandstoneWorn.userData, { lightmap: false });
+    mats.sandstoneBasin = patchStandard(m);
+  }
   if (!mats.planeLeaves && typeof document !== 'undefined') {
     const m = new THREE.MeshStandardMaterial({ map: leafTexture(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85 });
     m.name = 'planeLeaves'; m.userData.texScale = 1; m.userData.lightmap = false;

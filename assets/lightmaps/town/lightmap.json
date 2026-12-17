@@ -1,16 +1,16 @@
 {
  "version": 1,
  "zone": "town",
- "hash": "e6b25b87",
+ "hash": "d51ec27f",
  "size": 2048,
  "pages": 1,
  "pad": 2,
- "density": 4,
+ "density": 6,
  "encoding": "rgbm-sqrt-split",
  "layers": [
   {
    "name": "sun",
-   "range": 1.30517578125,
+   "range": 1.3621094226837158,
    "files": [
     {
      "rgb": "sun-0.webp",
@@ -20,7 +20,7 @@
   },
   {
    "name": "sky",
-   "range": 0.8738769888877869,
+   "range": 0.8701171875,
    "files": [
     {
      "rgb": "sky-0.webp",
@@ -30,7 +30,7 @@
   },
   {
    "name": "lamps",
-   "range": 71.70625305175781,
+   "range": 70.125,
    "files": [
     {
      "rgb": "lamps-0.webp",
@@ -125,7 +125,7 @@
    "strength": 1.0,
    "glass": 0.6
   },
-  "seconds": 621,
+  "seconds": 727,
   "date": "2026-12-17",
   "meaning": {
    "sun": "sunlight after at least one bounce (direct sun is live)",

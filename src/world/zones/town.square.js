@@ -449,7 +449,7 @@ function fountain(b, rnd) {
   // the basin in one turned piece: outer face, moulded rim (good for sitting), inner wall, floor
   const prof = [[rr, Y - 0.02], [rr, F.rimTop - 0.12], [rr + 0.04, F.rimTop - 0.08], [rr + 0.03, F.rimTop - 0.02], [rr - 0.02, F.rimTop], [r + 0.04, F.rimTop],
     [r, F.rimTop - 0.04], [r, F.floor + 0.1], [r - 0.15, F.floor], [0.2, F.floor]];
-  b.add(lathe(prof, 48).translate(cx, 0, cz), 'sandstoneWorn', { uv: 'box', collide: true, wet: 0.5 });
+  b.add(lathe(prof, 48).translate(cx, 0, cz), 'sandstoneBasin', { uv: 'box', collide: true, wet: 0.5 });
   b.water({ id: 'lyreBasin', x0: cx - r, z0: cz - r, x1: cx + r, z1: cz + r, round: true, floorY: F.floor, level: F.water, fullLevel: F.water, emptyLevel: F.floor - 0.05,
     caustics: 1, warm: true, murk: 0.22, leaves: 14, fountain: { x: cx, z: cz, r: 1.05, y: 0.25 } });
   // forty-seven years of green slime on the basin floor: the water reads as an old fountain's,
@@ -481,11 +481,12 @@ function fountain(b, rnd) {
   // the bronze lyre, the town's crest: two curved arms from a base, a yoke, seven strings
   const lyreY = F.floor + 1.8, top = F.lyreTop, s = (top - lyreY);
   const arm = (side) => new THREE.CatmullRomCurve3([v3(side * 0.08, 0, 0), v3(side * 0.45, s * 0.15, 0), v3(side * 0.62, s * 0.45, 0), v3(side * 0.38, s * 0.7, 0), v3(side * 0.5, s * 0.92, 0), v3(side * 0.72, s, 0)]);
-  const parts = [new THREE.TubeGeometry(arm(-1), 24, 0.055, 8), new THREE.TubeGeometry(arm(1), 24, 0.055, 8),
-    new THREE.CylinderGeometry(0.04, 0.04, 1.2, 8).rotateZ(Math.PI / 2).translate(0, s * 0.86, 0),
+  const parts = [new THREE.TubeGeometry(arm(-1), 24, 0.08, 10), new THREE.TubeGeometry(arm(1), 24, 0.08, 10),
+    new THREE.CylinderGeometry(0.055, 0.055, 1.2, 8).rotateZ(Math.PI / 2).translate(0, s * 0.86, 0),
     new THREE.CylinderGeometry(0.22, 0.3, 0.16, 12).translate(0, 0.02, 0), new THREE.SphereGeometry(0.09, 10, 8).translate(-0.72, s, 0), new THREE.SphereGeometry(0.09, 10, 8).translate(0.72, s, 0)];
-  for (let i = 0; i < 7; i++) { const x = -0.3 + i * 0.1; parts.push(new THREE.CylinderGeometry(0.006, 0.006, s * 0.74, 4).translate(x, 0.1 + s * 0.37, 0)); }
-  b.add(merge(parts).rotateY(0.5).translate(cx, lyreY, cz), 'bronze', { uv: 'box', collide: false });
+  for (let i = 0; i < 7; i++) { const x = -0.3 + i * 0.1; parts.push(new THREE.CylinderGeometry(0.009, 0.009, s * 0.74, 4).translate(x, 0.1 + s * 0.37, 0)); }
+  // (it faces south-west, toward the way in from the Kursaal's steps and the café)
+  b.add(merge(parts).rotateY(-0.6).translate(cx, lyreY, cz), 'bronze', { uv: 'box', collide: false });
   // lime streaks down the rock under the mouths
   // The travertine skirt: from the rim's south-east quarter, terraced lobes step down 12 m across
   // the rails into the low corner, each with a rimstone dam 5-15 cm high and warm water on it.
@@ -835,7 +836,7 @@ function setup(b) {
   b.gi = { min: [-38, -1.2, -50], max: [52, 8, -22.6], res: [18, 4, 7] };
   b.env = { pos: [4, 1.6, -38], min: [-38, -1.3, -50], max: [52, 20, -22.6] };
   b.bake = { times: { golden: 0, dusk: 2 }, time: 0, glass: 0.6 };
-  b.lightmap.density = Math.min(b.lightmap.density || 8, 4);    // a big outdoor zone: 4 px/m until it is baked
+  b.lightmap.density = Math.min(b.lightmap.density || 8, 6);    // a big outdoor zone: 6 px/m (two pages; at 4 the rims and kerbs were 2 pixels tall)
   b.spawns.start = { pos: [0, T.perron.y + 0.05, -24.0], yaw: 0 };                // on the perron, facing the Kursaal
   b.spawns.kursaalSteps = { pos: [0, 0.05, -61.2], yaw: Math.PI };
   // A new game starts here (the story's first mission): on the street in front of the perron, Dutoit
@@ -847,7 +848,7 @@ function setup(b) {
   M.bandstand = { pos: [-1.4, T.bandstand.floor + E, -39.6], look: [1, 2.5, -60] };
   M.buvette = { pos: [13.6, Y + E, -40.6], look: [12.6, 0.4, -46.5] };
   M.buvetteInside = { pos: [14.6, T.buvette.floor + E, -44.4], look: [13.1, -0.25, -47.1] };
-  M.fountain = { pos: [20.2, -0.45 + 1.1, -31.3], look: [24.5, -1.0, -26.0] };
+  M.fountain = { pos: [16.8, -0.45 + 1.55, -29.2], look: [22, 0.9, -36] };   // the Lyre Fountain from the south-west
   M.lowCorner = { pos: [15.5, -0.95 + E, -33.2], look: [26, -1.0, -27.5] };
   M.tram = { pos: [-23.0, Y + E, -31.6], look: [-12, 0.4, -29.2] };
   M.tramInside = { pos: [-24.4, T.tram.car.floor + E, -29.1], look: [-12, 0.7, -28.9] };

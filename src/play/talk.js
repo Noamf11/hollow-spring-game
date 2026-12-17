@@ -216,8 +216,17 @@ export class Talk {
   // Who is here now: built when their zone is near, shown while their `show` holds, solid while shown.
   _presence(zone) {
     const g = this.game, near = new Set(zone ? [zone, ...((g.world.current && g.world.current.neighbors) || [])] : []);
+    // People of the zone next door only count when they are close: three.js cannot tell that a
+    // wall hides them, so from the far end of a hall the whole square's people were drawn unseen.
+    const at = g.camera ? g.camera.position : null;
+    const close = (p) => {
+      if (p.def.zone === zone) return true;
+      const z = g.world.zones ? g.world.zones.get(p.def.zone) : null;
+      if (z && z.group && z.group.visible === false) return false;      // (the square is not drawn from inside the hall: nor are its people)
+      return !at || Math.hypot(p.def.pos[0] - at.x, p.def.pos[2] - at.z) < T.nextDoor;
+    };
     for (const p of this.people.values()) {
-      const want = near.has(p.def.zone) && this.engine.shown(p.def.id);
+      const want = near.has(p.def.zone) && close(p) && this.engine.shown(p.def.id);
       if (want && !p.fig) this._build(p);
       if (want !== p.shown || (p.fig && p.fig.object.visible !== want)) {
         p.shown = want;

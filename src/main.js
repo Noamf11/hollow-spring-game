@@ -235,7 +235,7 @@ export class Game {
     // Loaded before anything is drawn: it decides which light the shaders are built with.
     progress(0.7, 'Laying the light');
     this.lightmaps = new Lightmaps(this);
-    await this.lightmaps.load([hall]);
+    await this.lightmaps.load([hall, kursaal]);
 
     // Real physics for loose things (chairs, crates, bottles, balls). If the engine cannot start
     // on this page (it is WebAssembly; ?physics=0 switches it off for testing), the game goes on
@@ -346,6 +346,10 @@ export class Game {
     if (e && !e.baked) this.gi.bakeNow(zone.name);
     this.gi.setActive([zone.name, ...zone.neighbors]);
     this.lamps.paintNow();
+    this.skyFill();            // (the reflection photo must be taken with this zone's light, not the last one's)
+    // ...and with the sun's shadows of this room: its shadow camera follows the player, and has not
+    // moved here yet, so without this the whole room is photographed as if the sun lit all of it
+    if (zone.env) this.env.update(0, new THREE.Vector3().fromArray(zone.env.pos), 0);
     this.envProbe.capture(zone);
   }
 

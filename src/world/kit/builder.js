@@ -657,7 +657,8 @@ export class ZoneBuilder {
       this.cyl(x, y - drop, z, 0.012, drop, 'brass', { seg: 5, collide: false, shadow: false });
       this.cyl(x, y - drop - 0.07, z, 0.11, 0.09, 'brass', { seg: 12, collide: false, rTop: 0.04 });
     });
-    const mesh = new THREE.Mesh(glow || new THREE.SphereGeometry(r, 20, 14), this.mats.lampOff);
+    // (plain globes of one size share their shape, so the lamp system can draw them together)
+    const mesh = new THREE.Mesh(glow || this.cached('lampGlobe:' + r, () => new THREE.SphereGeometry(r, 20, 14)), this.mats.lampOff);
     if (!glow) mesh.position.set(x, y - drop - 0.07 - r * 0.9, z);
     const at = glow ? new THREE.Vector3(x, y, z) : mesh.position;
     this._lamp(mesh, at, { color, power, range, group, id });
@@ -898,7 +899,7 @@ export class ZoneBuilder {
       m.name = `${this.name}:${mat}`; m.castShadow = false; m.receiveShadow = true;
       hg.add(m);
     }
-    for (const m of h.meshes) hg.add(m);
+    for (const m of h.meshes) { hg.add(m); m.userData.swings = true; }   // (swings: the lamp system follows it, see lamps.js _batch)
     h.object = hg;
     return hg;
   }

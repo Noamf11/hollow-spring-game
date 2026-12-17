@@ -2,7 +2,9 @@
 
 A first-person exploration and horror game that runs in a web browser (three.js, WebGL2, plain JavaScript modules, no build step).
 
-**Play the current build:** https://claude.ai/artifact/BpjDxQ8uQG5y737WHHYNRo
+**Play the current build:** https://noamf11.github.io/hollow-spring-game/
+
+**Source:** https://github.com/Noamf11/hollow-spring-game
 
 ## The game
 You are a salvage diver. A sketchy, slightly awkward company hires you to bring back precious things (props, instruments, awards, programmes) from the flooded buildings of an abandoned spa town. The pay is worth it.

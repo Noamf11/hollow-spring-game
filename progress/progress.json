@@ -1,13 +1,13 @@
 {
  "about": "Where the build of Hollow Spring stands. One file: the progress page (progress/index.html) and the terminal command (npm run progress) both read it. Update it whenever a task starts or finishes. Hours are building time, a guess: low and high. status is done, doing or todo.",
- "updated": "2026-12-16T10:38:00Z",
+ "updated": "2026-12-17T09:32:00Z",
  "started": "2026-12-14T08:47:00Z",
  "picture": {
   "file": "hall.webp",
   "caption": "The Great Thermal Hall in a test picture, with the new water"
  },
  "nextLink": {
-  "what": "a full play-through on the Mac, baked light for the Kursaal, and polish from pictures",
+  "what": "a full play-through on the Mac, baked light for the Deep, and polish from pictures",
   "hours": [
    2,
    4
@@ -203,7 +203,7 @@
     },
     {
      "t": "Baked light with lamp layers that switch; sun through the broken glass",
-     "s": "todo"
+     "s": "done"
     },
     {
      "t": "Water with mirror reflections and caustics; mirror wall in the foyer",

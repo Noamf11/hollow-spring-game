@@ -186,7 +186,10 @@ export class Dive {
     reg.name = 'regulator'; flt.name = 'float';
     grp.add(tank, stand, reg, flt);
     grp.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
-    g.scene.add(grp);
+    // In its zone's group where there is one, so a station two zones away is not drawn through
+    // the walls; a station of the Deep (its districts come and go) stays in the scene.
+    const z = g.world && g.world.zones ? g.world.zones.get(def.zone) : null;
+    (z && z.group ? z.group : g.scene).add(grp);
     return grp;
   }
   _show(group, set) {

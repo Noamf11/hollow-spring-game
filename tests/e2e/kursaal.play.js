@@ -114,7 +114,7 @@ try {
   loadSecs = (Date.now() - t0) / 1000;
   const reg = await ev(() => {
     const P = __game.game.play;
-    return { things: P.things.filter((t) => t.zone === 'kursaal' && !t.id.includes('.npc.')).map((t) => t.id).sort(), tokens: P.tokens.filter((t) => t.zone === 'kursaal' && t.kind === 'token').length,
+    return { things: P.things.filter((t) => t.zone === 'kursaal' && !t.id.includes('.npc.') && !t.id.startsWith('find.') && !t.id.startsWith('basket.'))   /* (the finds and the basket are tested in finds.js) */.map((t) => t.id).sort(), tokens: P.tokens.filter((t) => t.zone === 'kursaal' && t.kind === 'token').length,
       pages: P.tokens.filter((t) => t.zone === 'kursaal' && t.kind === 'page').length, fuse: !!P.carryables.find((c) => c.id === 'kursaal.fuse'),
       fresh: !P.state.flag('kursaal.fuseFitted') && P.state.tokenCount('kursaal.') === 0 };
   });

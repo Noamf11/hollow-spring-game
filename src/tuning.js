@@ -536,6 +536,8 @@ export const TUNING = {
     readMin: 2.4,
     readMax: 9,
     lookNear: 4,          // townsfolk turn their head and eyes to you within this distance (m)
+    nextDoor: 45,         // people of the zone next door are only drawn within this many metres of you:
+                          // from across a hall they are behind its walls, and drawing them cost 40 000 triangles
     headYaw: 1.05,        // how far a head turns left or right (radians); the chest helps beyond
     headPitch: 0.45,      // ...and up or down
     blinkEvery: [2.2, 5.5],   // seconds between two blinks

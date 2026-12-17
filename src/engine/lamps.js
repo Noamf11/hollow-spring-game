@@ -15,6 +15,11 @@ import { clamp } from '../util.js';
 
 const WARM = 0.55;          // seconds a bulb takes to warm up
 const GLOW = 9;             // globe brightness when fully on (emissive intensity of materials.lampOn)
+const _zero = new THREE.Vector3(0, 0, 0);
+const BATCH_MIN = 3;       // from this many globes of one shape on, they are drawn together (see _batch)
+const SWING_ROOM = 2.5;    // metres a swinging globe may leave its place (for the batch's bounds)
+const meshesOf = (l) => l.meshes || (l.mesh ? [l.mesh] : []);
+const WARM_TINT = new THREE.Color(0xffc36a);   // a lit globe leans to this warm white
 
 // Small deterministic noise in 0..1, so the same lamp always flickers the same way.
 const hash = (n) => { let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b) >>> 0; h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -38,6 +43,7 @@ export class Lamps {
       this.lights.push(l);
     }
     this.known = new Set();
+    this.batches = [];             // globes drawn together (see _batch)
     this._v = new THREE.Vector3();
     this._active = [];             // reused every frame (no garbage for the collector)
     this.changed = new Set();      // zones whose light changed (bounce light is re-baked when they settle)
@@ -56,11 +62,100 @@ export class Lamps {
     });
     // the one tired lamp: picked from the zone's name, so it is the same lamp every visit
     if (zone.lamps.length > 3) zone.lamps[Math.floor(hash(zn ^ 0x5bd1e995) * zone.lamps.length)].tired = true;
+    this._batch(zone);
+  }
+
+  // Lamp globes of one zone with the same glass shape (the wall lights, the hanging globes, the
+  // small globes round a chandelier) are drawn together: one draw call for all that are dark and
+  // one for all that are fully lit, where every globe alone was a draw call (62 in the Kursaal).
+  // A lamp shows its own meshes again only while its glow differs from the others': fading in a
+  // cascade, or the tired lamp's dip. A globe that swings keeps its place in the batch up to date.
+  _batch(zone) {
+    const M = this.game.mats, off = M && M.lampOff;
+    if (!off || !M.lampOn || !zone.group) return;
+    const key = (l, m) => [m.geometry.uuid, l.color.getHexString(), m.layers.mask].join(':');
+    const fits = (m) => m && m.isMesh && m.parent && m.material === off;
+    const count = new Map(), todo = [];
+    for (const l of zone.lamps) {
+      const ms = meshesOf(l);
+      if (l.seats || !ms.length || !ms.every(fits)) continue;
+      todo.push(l);
+      for (const m of ms) count.set(key(l, m), (count.get(key(l, m)) || 0) + 1);
+    }
+    const buckets = new Map();
+    for (const l of todo) {
+      const ms = meshesOf(l);
+      if (!ms.every((m) => count.get(key(l, m)) >= BATCH_MIN)) continue;   // a shape of its own: left as it is
+      l.seats = []; l.bs = 0;
+      for (const m of ms) { const k = key(l, m); if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push({ l, m }); }
+    }
+    if (!buckets.size) return;
+    zone.group.updateWorldMatrix(true, false);
+    const inv = zone.group.matrixWorld.clone().invert();
+    for (const es of buckets.values()) {
+      const m0 = es[0].m;
+      const onMat = M.lampOn.clone(); onMat.emissive.copy(es[0].l.color).lerp(WARM_TINT, 0.5); onMat.emissiveIntensity = GLOW;
+      // (in a group of their own: tools/export-zone.js takes the zone's direct meshes for geometry to bake)
+      const holder = new THREE.Group(); holder.name = 'lamps:' + zone.name;
+      const make = (mat) => {
+        const im = new THREE.InstancedMesh(m0.geometry, mat, es.length);
+        im.layers.mask = m0.layers.mask; im.castShadow = m0.castShadow; im.receiveShadow = m0.receiveShadow;
+        im.userData.detail = true; im.userData.lightmap = false;
+        holder.add(im); return im;
+      };
+      const b = { zone, off: make(off), on: make(onMat), onMat, holder, inv, nOff: es.length, nOn: 0, movers: [] };
+      es.forEach((e, i) => {
+        e.m.updateWorldMatrix(true, false);
+        const seat = { b, i, l: e.l, m: e.m, at: new THREE.Matrix4().multiplyMatrices(inv, e.m.matrixWorld), hide: new THREE.Matrix4(), seen: e.m.matrixWorld.clone() };
+        seat.hide.copy(seat.at).scale(_zero);            // (kept at its place, shrunk to nothing)
+        e.l.seats.push(seat);
+        b.off.setMatrixAt(i, seat.at); b.on.setMatrixAt(i, seat.at);
+        e.m.visible = false;
+        if (e.m.userData.swings) b.movers.push(seat);
+      });
+      // their bounds while every globe is in place (three.js works them out once and keeps them),
+      // with room for the ones that swing
+      for (const im of [b.off, b.on]) { im.computeBoundingSphere(); im.computeBoundingBox(); if (b.movers.length) { im.boundingSphere.radius += SWING_ROOM; im.boundingBox.expandByScalar(SWING_ROOM); } }
+      es.forEach((e, i) => b.on.setMatrixAt(i, e.l.seats.find((t) => t.b === b && t.i === i).hide));
+      b.on.visible = false;
+      zone.group.add(holder);
+      this.batches.push(b);
+    }
+  }
+
+  // A lamp drawn with the others: 0 dark (with the dark ones), 2 fully lit (with the lit ones),
+  // 1 in between (its own meshes, with its own glow).
+  _seat(l, s) {
+    const was = l.bs; l.bs = s;
+    for (const t of l.seats) {
+      const b = t.b;
+      if (was === 0) { b.off.setMatrixAt(t.i, t.hide); b.nOff--; } else if (was === 2) { b.on.setMatrixAt(t.i, t.hide); b.nOn--; }
+      if (s === 0) { b.off.setMatrixAt(t.i, t.at); b.nOff++; } else if (s === 2) { b.on.setMatrixAt(t.i, t.at); b.nOn++; }
+      b.off.instanceMatrix.needsUpdate = true; b.on.instanceMatrix.needsUpdate = true;
+      b.off.visible = b.nOff > 0; b.on.visible = b.nOn > 0;
+      t.m.visible = s === 1;
+    }
+  }
+
+  // The globes that swing: wherever their own (hidden) mesh has got to, the batch follows.
+  _follow() {
+    for (const b of this.batches) {
+      if (!b.movers.length || !b.zone.group.visible) continue;
+      for (const t of b.movers) {
+        t.m.updateWorldMatrix(true, false);
+        if (t.seen.equals(t.m.matrixWorld)) continue;
+        t.seen.copy(t.m.matrixWorld); t.at.multiplyMatrices(b.inv, t.seen); t.hide.copy(t.at).scale(_zero);
+        if (t.l.bs === 0) { b.off.setMatrixAt(t.i, t.at); b.off.instanceMatrix.needsUpdate = true; }
+        else if (t.l.bs === 2) { b.on.setMatrixAt(t.i, t.at); b.on.instanceMatrix.needsUpdate = true; }
+      }
+    }
   }
 
   // Forgets the lamps of a zone that was taken away (a district of the Deep left behind).
   removeZone(zone) {
-    for (const l of zone.lamps) { this.known.delete(l); if (l.onMat) l.onMat.dispose(); }
+    for (const l of zone.lamps) { this.known.delete(l); if (l.onMat) l.onMat.dispose(); l.seats = null; }
+    for (const b of this.batches) if (b.zone === zone) { if (b.holder.parent) b.holder.parent.remove(b.holder); b.off.dispose(); b.on.dispose(); b.onMat.dispose(); }
+    this.batches = this.batches.filter((b) => b.zone !== zone);
   }
 
   // The glowing globe material is first drawn when someone throws a switch. Building its shader
@@ -72,6 +167,9 @@ export class Lamps {
     this._compiled = true;
     const tmp = new THREE.Scene(), m = new THREE.Mesh(new THREE.SphereGeometry(0.1, 4, 3), this.game.mats.lampOn.clone());
     tmp.add(m);
+    // ...and as it is drawn for many lamps at once (_batch): to three.js that is another shader
+    const many = new THREE.InstancedMesh(m.geometry, m.material, 1); many.setMatrixAt(0, new THREE.Matrix4());
+    tmp.add(many);
     // Compiled while drawing into a small picture of the same kind as the HDR picture the scene is
     // really drawn into: a shader for the screen itself would differ (three.js adds the conversion
     // to screen colours, sRGB, only when drawing to the screen), and the real target does not exist
@@ -160,6 +258,7 @@ export class Lamps {
       L.position.copy(l.pos); L.color.copy(l.color);
       L.distance = l.range; L.intensity = l.power * l.shown;
     }
+    this._follow();
     // 3. When a switching wave has settled, let the bounce light catch up.
     if (this._settleAt && t > this._settleAt) {
       this._settleAt = 0;
@@ -171,10 +270,17 @@ export class Lamps {
   // The globe: shared "off" material while dark, its own glowing copy while lit (the glow level
   // differs per lamp during a cascade, so they cannot share one).
   _paint(l, level) {
-    if (level <= 0.001) { if (l.mesh.material !== l.baseMat) l.mesh.material = l.baseMat; return; }
-    if (!l.onMat) { l.onMat = this.game.mats.lampOn.clone(); l.onMat.emissive.copy(l.color).lerp(new THREE.Color(0xffc36a), 0.5); }
+    if (l.seats) { const s = level <= 0.001 ? 0 : level >= 0.999 ? 2 : 1; if (s !== l.bs) this._seat(l, s); }
+    if (level <= 0.001) { this._wear(l, l.baseMat); return; }
+    if (!l.onMat) { l.onMat = this.game.mats.lampOn.clone(); l.onMat.emissive.copy(l.color).lerp(WARM_TINT, 0.5); }
     l.onMat.emissiveIntensity = GLOW * level;
-    if (l.mesh.material !== l.onMat) l.mesh.material = l.onMat;
+    this._wear(l, l.onMat);
+  }
+  // (a chandelier's lamp has several globes: all of them glow, not only the first)
+  _wear(l, mat) {
+    if (l.mesh.material === mat) return;
+    l.mesh.material = mat;
+    if (l.meshes) for (const m of l.meshes) m.material = mat;
   }
 
   _refresh(ls) { for (const l of ls) this._paint(l, l.level); }

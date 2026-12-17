@@ -64,7 +64,7 @@ export function chandelier(b, x, y, z, { ring = 1.5, n = 8, drop = 3.2, group = 
     for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + 0.4; b.shape(new THREE.CylinderGeometry(0.012, 0.012, ring, 5), 'brass', { pos: [x + Math.cos(a) * ring / 2, y - drop, z + Math.sin(a) * ring / 2], rot: [0, -a, Math.PI / 2], uv: 'keep', proxy: false }); }
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
-      const m = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 10), b.mats.lampOff);
+      const m = new THREE.Mesh(b.cached('chandelierGlobe', () => new THREE.SphereGeometry(0.15, 14, 10)), b.mats.lampOff);   // (one shape: drawn together)
       m.position.set(x + Math.cos(a) * ring, y - drop - 0.2, z + Math.sin(a) * ring);
       m.userData.detail = true; b.extras.push(m); globes.push(m);
       b.cyl(m.position.x, y - drop - 0.07, m.position.z, 0.035, 0.07, 'brass', { seg: 8, collide: false });

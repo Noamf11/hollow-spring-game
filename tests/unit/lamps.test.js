@@ -351,3 +351,50 @@ test('edge cases: an unknown zone, no bounce-light system, no real lights at all
   assert.doesNotThrow(() => { lamps.set('nowhere', null, true); lamps.set('hall', null, true); run(f, 3); });
   assert.ok(lamps.lampsOf('hall').every((l) => l.level === 1 && l.mesh.material.emissiveIntensity === 9), 'the globes still glow without real lights');
 });
+
+// ---- globes drawn together (lamps.js _batch) ---------------------------------------------------
+const posOf = (im, i) => { const m = new THREE.Matrix4(); im.getMatrixAt(i, m); return { p: new THREE.Vector3().setFromMatrixPosition(m).toArray(), det: m.determinant() }; };
+
+test('globes of one shape are drawn together: the dark in one batch, the lit in another, a fading one alone', () => {
+  const f = fakeGame(3); f.game.mats.lampOff = offMat;
+  const z = addZone(f, 'hall', row(3));           // (3 lamps: no tired one, whose dips would make this test a matter of luck)
+  assert.equal(f.lamps.batches.length, 1);
+  const b = f.lamps.batches[0];
+  assert.equal(b.off.count, 3);
+  assert.ok(z.lamps.every((l) => l.mesh.visible === false), 'their own meshes are hidden');
+  assert.deepEqual([b.nOff, b.nOn, b.off.visible, b.on.visible], [3, 0, true, false]);
+  assert.deepEqual(posOf(b.off, 1).p, [2, 3, 0]);
+  assert.equal(posOf(b.on, 1).det, 0, 'not among the lit: shrunk to nothing there');
+  f.lamps.set('hall', null, true, { from: [0, 3, 0], stagger: 0.5 }); run(f, 0.2);
+  assert.equal(z.lamps[0].mesh.visible, true, 'while it warms up it is drawn alone, with its own glow');
+  assert.equal(posOf(b.off, 0).det, 0);
+  assert.equal(z.lamps[2].mesh.visible, false, 'the last one is still dark, with the dark ones');
+  run(f, 4);
+  assert.deepEqual([b.nOff, b.nOn, b.off.visible, b.on.visible], [0, 3, false, true]);
+  assert.ok(z.lamps.every((l) => l.mesh.visible === false && l.mesh.material !== offMat));
+  assert.deepEqual(posOf(b.on, 2).p, [4, 3, 0]);
+  assert.equal(b.on.material.emissiveIntensity, 9);
+  f.lamps.set('hall', null, false, { instant: true }); run(f, 0.1);
+  assert.deepEqual([b.nOff, b.nOn], [3, 0]);
+  f.lamps.removeZone(z);
+  assert.equal(f.lamps.batches.length, 0);
+  assert.equal(b.holder.parent, null, 'taken out of the zone with it');
+});
+
+test('a globe that swings takes its place in the batch with it; a chandelier lights all its globes', () => {
+  const f = fakeGame(3); f.game.mats.lampOff = offMat;
+  const group = new THREE.Group(); f.game.scene.add(group);
+  const mk = (x) => { const m = new THREE.Mesh(globe, offMat); m.position.set(x, 3, 0); m.userData.swings = true; group.add(m); return m; };
+  const globes = [mk(0), mk(1), mk(2)];
+  const z = { name: 'dome', group, lamps: [{ pos: new THREE.Vector3(1, 3, 0), mesh: globes[0], meshes: globes, color: new THREE.Color(0xffd29a), power: 90, range: 26, group: 'main', on: false, level: 0 }] };
+  f.game.world.zones.set('dome', z); f.lamps.addZone(z);
+  const b = f.lamps.batches[0];
+  assert.equal(b.off.count, 3); assert.equal(b.movers.length, 3);
+  globes[1].position.set(1.5, 2.8, 0.4); run(f, DT);
+  assert.deepEqual(posOf(b.off, 1).p.map((v) => +v.toFixed(3)), [1.5, 2.8, 0.4]);
+  f.lamps.set('dome', null, true, { instant: true }); run(f, 0.1);
+  assert.ok(globes.every((m) => m.material !== offMat && m.material === globes[0].material), 'every globe glows');
+  assert.deepEqual([b.nOff, b.nOn], [0, 3]);
+  globes[2].position.set(2.2, 2.9, 0); run(f, DT);
+  assert.deepEqual(posOf(b.on, 2).p.map((v) => +v.toFixed(3)), [2.2, 2.9, 0]);
+});

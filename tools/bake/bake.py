@@ -211,6 +211,39 @@ def make_materials(info, objects):
     return mats
 
 
+def join_for_bake(info, objects):
+    """Blender bakes object by object, and Cycles prepares the whole scene for ray tracing again
+    for each one: 2.6 s each in the Kursaal with its 358 baked meshes, 16 minutes a layer on a GPU
+    that traces them in seconds. Joined into one object the scene is prepared once. Every face
+    keeps its material, and with it the page it is baked into; decals stay apart (they must not
+    throw shadows, which is set per object). Only meshes with the same sets of texture
+    coordinates are joined: the bake writes along one set per object."""
+    groups = {}
+    for m in info['meshes']:
+        ob = objects.get(m['name'])
+        if ob is None or m['kind'] not in ('lm', 'decal'):
+            continue
+        groups.setdefault((m['kind'], tuple(l.name for l in ob.data.uv_layers), tuple(a.name for a in ob.data.color_attributes)), []).append(m['name'])
+    joined = 0
+    for (kind, uvs, cols), names in groups.items():
+        obs = list(dict.fromkeys(objects[n] for n in names))
+        if len(obs) < 2:
+            continue
+        bpy.ops.object.select_all(action='DESELECT')
+        for o in obs:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = obs[0]
+        bpy.ops.object.join()
+        keep = bpy.context.view_layer.objects.active
+        if len(keep.data.uv_layers) > 1:
+            keep.data.uv_layers.active_index = len(keep.data.uv_layers) - 1
+        for n in names:
+            objects[n] = keep
+        joined += len(obs) - 1
+        log(f'joined {len(obs)} {kind} meshes into one ({len(keep.data.polygons)} faces, {len(keep.data.materials)} materials)')
+    return joined
+
+
 def sky_world(info, strength):
     """Physical sky (multiple scattering) for the sun's place at the bake time, without the sun's
     disc (the sun is a separate lamp, so each can be switched on its own)."""
@@ -411,7 +444,7 @@ def bake_pages(info, objects, mats, sun, lamps, bg, sky_strength, power, samples
         for n in mat.node_tree.nodes:
             if n.name == 'bake_target':
                 n.image = imgs[key[3]]
-    obs = [objects[m['name']] for m in info['meshes'] if m['kind'] in ('lm', 'decal') and m['name'] in objects]
+    obs = list(dict.fromkeys(objects[m['name']] for m in info['meshes'] if m['kind'] in ('lm', 'decal') and m['name'] in objects))
     times = {}
     for layer in LAYERS:
         files = [os.path.join(cache, f'{layer}-{p}.npy') for p in range(pages)]
@@ -697,6 +730,7 @@ def main():
     ap.add_argument('--probe-samples', type=int, default=512)
     ap.add_argument('--ref-samples', type=int, default=256)
     ap.add_argument('--layers', default=','.join(LAYERS))
+    ap.add_argument('--no-join', action='store_true', help='bake every mesh as its own object (slow: see join_for_bake)')
     ap.add_argument('--reference', action='store_true')
     ap.add_argument('--ref-only', action='store_true')
     ap.add_argument('--force', action='store_true')
@@ -738,6 +772,8 @@ def main():
                     px = np.array(im.pixels[:], dtype=np.float32).reshape(-1, 4)[::97, :3]
                     info['_avg'][m['name']] = list(px.mean(axis=0) * np.array([1, 1, 1]))
         mats = make_materials(info, objects)
+        if not (a.no_join or a.reference or a.ref_only):
+            join_for_bake(info, objects)       # (the reference picture gives each mesh its own look: left apart)
         sun, lamps = add_lights(info)
         power = {'sun': sun.energy, 'lamps': [l.energy for l in lamps]}
         if a.sky == 'photo':
@@ -752,7 +788,7 @@ def main():
         sky_strength *= glass
         sky_report['glass'] = glass
         log(f'sky: b.bake.glass {glass:g}: the sky layer is baked at {glass:g} x the sky')
-        static = [objects[m['name']] for m in info['meshes'] if m['kind'] in ('lm', 'occluder') and m['name'] in objects]
+        static = list(dict.fromkeys(objects[m['name']] for m in info['meshes'] if m['kind'] in ('lm', 'occluder') and m['name'] in objects))
         times = {}
         if not a.ref_only:
             times = bake_pages(info, objects, mats, sun, lamps, bg, sky_strength, power, a.samples, cache, a.layers.split(','))

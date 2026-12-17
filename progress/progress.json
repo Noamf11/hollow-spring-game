@@ -1,6 +1,6 @@
 {
   "about": "Where the build of Hollow Spring stands. One file: the progress page (progress/index.html) and the terminal command (npm run progress) both read it. Update it whenever a task starts or finishes. Hours are building time, a guess: low and high. status is done, doing or todo.",
-  "updated": "2026-12-17T21:05:00Z",
+  "updated": "2026-12-17T21:50:00Z",
   "started": "2026-12-14T08:47:00Z",
   "picture": {
     "file": "hall.webp",
@@ -272,7 +272,7 @@
         },
         {
           "t": "The square: bandstand, fountain, tram, spring pavilion, the company van",
-          "s": "doing"
+          "s": "done"
         },
         {
           "t": "Shops round the square: piano shop, pâtisserie, café, garage",
@@ -288,7 +288,7 @@
         },
         {
           "t": "Places load as you come near (streaming)",
-          "s": "doing"
+          "s": "done"
         },
         {
           "t": "Time of day as baked sun layers",
@@ -316,7 +316,7 @@
         },
         {
           "t": "Mask view, dive computer, helmet lamp",
-          "s": "doing"
+          "s": "done"
         }
       ]
     },
@@ -339,7 +339,7 @@
         },
         {
           "t": "Death sequence and back to the last air station",
-          "s": "doing"
+          "s": "done"
         }
       ]
     },
@@ -358,11 +358,11 @@
         },
         {
           "t": "Opera palace district (1912)",
-          "s": "doing"
+          "s": "done"
         },
         {
           "t": "Frozen audiences, performers, music in the water",
-          "s": "doing"
+          "s": "done"
         },
         {
           "t": "Cabaret, variety, rock stage, circus, marionettes, backdrop cliffs",
@@ -370,7 +370,7 @@
         },
         {
           "t": "The last find, the city wakes, the escape",
-          "s": "doing"
+          "s": "done"
         }
       ]
     },

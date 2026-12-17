@@ -451,7 +451,10 @@ function fountain(b, rnd) {
     [r, F.rimTop - 0.04], [r, F.floor + 0.1], [r - 0.15, F.floor], [0.2, F.floor]];
   b.add(lathe(prof, 48).translate(cx, 0, cz), 'sandstoneWorn', { uv: 'box', collide: true, wet: 0.5 });
   b.water({ id: 'lyreBasin', x0: cx - r, z0: cz - r, x1: cx + r, z1: cz + r, round: true, floorY: F.floor, level: F.water, fullLevel: F.water, emptyLevel: F.floor - 0.05,
-    caustics: 1, warm: true, murk: 0.08, leaves: 14, fountain: { x: cx, z: cz, r: 1.05, y: 0.25 } });
+    caustics: 1, warm: true, murk: 0.22, leaves: 14, fountain: { x: cx, z: cz, r: 1.05, y: 0.25 } });
+  // forty-seven years of green slime on the basin floor: the water reads as an old fountain's,
+  // not a swimming pool's
+  for (let k = 0; k < 16; k++) { const a = rnd() * 6.28, d = 1.4 + rnd() * (r - 1.6); b.decal([cx + Math.cos(a) * d, F.floor + 0.004, cz + Math.sin(a) * d], UP, 1.8 + rnd() * 1.6, 1.8 + rnd() * 1.6, [2, 0], { rot: rnd() * 6 }); }
   // old coins on the basin floor, and the travertine crust inside the rim
   const coin = b.cached('tCoin', () => new THREE.CylinderGeometry(0.012, 0.012, 0.002, 10));
   for (let i = 0; i < 70; i++) {
@@ -459,15 +462,22 @@ function fountain(b, rnd) {
     b.inst(coin, rnd() < 0.6 ? 'bronze' : 'brassTap', M4().compose(v3(cx + Math.cos(a) * d, F.floor + 0.002, cz + Math.sin(a) * d), new THREE.Quaternion().setFromEuler(new THREE.Euler((rnd() - 0.5) * 0.3, rnd() * 6, (rnd() - 0.5) * 0.3)), v3(1, 1, 1)), { shadow: false });
   }
   // the rock of tufa in the middle, lumpy, grown over with lime; three mouths pour from it
-  const rock = new THREE.IcosahedronGeometry(1.3, 3), p = rock.attributes.position, R2 = rng(5);
+  // (tufa is pale and full of holes: only its foot, in the spray, is soaked dark; the pits and
+  // ledges come from small bumps on top of the big lobes, so it does not read as one smooth blob)
+  const rock = new THREE.IcosahedronGeometry(1.3, 4), p = rock.attributes.position, R2 = rng(5);
   const bumps = Array.from({ length: 9 }, () => [R2() * 6.28, (R2() - 0.3) * 1.2, 0.1 + R2() * 0.25]);
+  const pits = Array.from({ length: 40 }, () => [R2() * 6.28, (R2() - 0.4) * 1.6, (R2() - 0.55) * 0.16]);
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), zz = p.getZ(i), a = Math.atan2(zz, x);
     let k = 1; for (const [ba, by, bs] of bumps) k += bs * Math.exp(-((a - ba) ** 2 * 3 + (y / 1.3 - by) ** 2 * 4));
+    for (const [ba, by, bs] of pits) { const da = Math.atan2(Math.sin(a - ba), Math.cos(a - ba)); k += bs * Math.exp(-(da * da * 40 + (y / 1.3 - by) ** 2 * 60)); }
+    k += 0.035 * Math.sin(a * 13 + y * 9) * Math.sin(y * 17 - a * 5);
     p.setXYZ(i, x * k, y < 0 ? y * 0.6 : y * (0.75 + 0.1 * Math.sin(a * 3)), zz * k);
   }
   rock.computeVertexNormals();
-  b.add(rock.translate(cx, F.floor + 0.75, cz), 'tufa', { uv: 'box', collide: true, wet: 0.8 });
+  const rw = new Float32Array(p.count);
+  for (let i = 0; i < p.count; i++) rw[i] = clamp(0.75 - (p.getY(i) + 0.2) * 0.9, 0.12, 0.75);
+  b.add(rock.translate(cx, F.floor + 0.75, cz), 'tufa', { uv: 'box', collide: true, wet: rw });
   // the bronze lyre, the town's crest: two curved arms from a base, a yoke, seven strings
   const lyreY = F.floor + 1.8, top = F.lyreTop, s = (top - lyreY);
   const arm = (side) => new THREE.CatmullRomCurve3([v3(side * 0.08, 0, 0), v3(side * 0.45, s * 0.15, 0), v3(side * 0.62, s * 0.45, 0), v3(side * 0.38, s * 0.7, 0), v3(side * 0.5, s * 0.92, 0), v3(side * 0.72, s, 0)]);

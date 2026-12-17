@@ -26,7 +26,7 @@ export const TOWN_MATERIALS = [
   ['tramCream', 'paint_peeling', { color: 0xf0e2c0, macro: 0.6 }],
   ['tramOxblood', 'paint_peeling', { color: 0x8a3428, macro: 0.6 }],
   ['travertine', 'plaster_damaged', { color: 0xe8b680, macro: 1.0, wet: true, roughness: 0.8 }], // 47 years of lime from the warm water
-  ['tufa', 'concrete_old', { color: 0xb9a07c, macro: 0.9, wet: true }],
+  ['tufa', 'concrete_old', { color: 0xd6c8a4, macro: 1.2, wet: true }],   // pale lime rock, darker where the spray keeps it wet
   ['bronze', 'gold_worn', { color: 0x7f8a64, metal: true, roughness: 1.1, macro: 0.6 }],         // the lyre: bronze gone green
   ['bark', 'paint_peeling', { color: 0xa8a48a, macro: 0.9, roughness: 1 }],                       // plane bark flakes off in patches
   ['boards', 'planks_dark', { color: 0xb89a7a, macro: 0.7 }],                                     // the bandstand's floor, scaffold planks

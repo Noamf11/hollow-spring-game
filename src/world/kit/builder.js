@@ -137,6 +137,7 @@ export class ZoneBuilder {
     // The rooms of the zone and the doorways between them, for drawing only what can be seen
     // from where the camera stands (see cell() and portal() below, and engine/cells.js).
     this.cells = []; this.portals = [];
+    this.outside = null;   // the cell that stands for everywhere outside all cells (see engine/cells.js)
   }
 
   // A room of the zone: a box [x0, y0, z0, x1, y1, z1] (the first cell whose box holds the camera
@@ -825,7 +826,7 @@ export class ZoneBuilder {
       name: this.name, group, full, proxy, colGeo, bvh, bounds, tris, proxyTris,
       lamps: this.lamps, waters: this.waters, stains: this.stains, interact: this.interact,
       bodies: this.bodies, spawns: this.spawns, marks: this.marks, updaters: this.updaters, neighbors: [], gi: this.gi, env: this.env,
-      cells: this.cells, portals: this.portals,
+      cells: this.cells, portals: this.portals, outside: this.outside || null,
       lightmap: lm ? lm.info : null, bake: this.bake || {},
       wear: this.wear, models: this.models || [],   // CC0 model sets placed with kit/models.js (loose ones go to the physics)
       wind: new Wind({ drafts: this.drafts }), cloths: this.cloths, hangs: this.hangs,

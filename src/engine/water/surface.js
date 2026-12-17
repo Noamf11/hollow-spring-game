@@ -166,6 +166,10 @@ const FRAG = /* glsl */ `
       // surface; its outline is not a waterline, so it gets no line.)
       float pxAngle = 2.0 / (uFocal.y * uRes.y);
       float npx = h0 * max(length(V.xz), 0.25) / (dist * pxAngle);
+      // That guess assumes a wall. Where the floor rises out of the water slowly (a flooded dip
+      // in the paving, a beach), h0 stays tiny across many pixels and the line would swell into a
+      // bright white band: so also measure how fast h0 really grows from pixel to pixel.
+      npx = max(npx, h0 / max(fwidth(h0), 1e-4));
       float lip = (1.0 - smoothstep(0.5, 1.6, npx)) * smoothstep(0.95, 0.99, dB / dW);
       vec3 lipCol = textureLod(tEnvCube, hsBoxDir(normalize(vec3(R.x, R.y + 0.9, R.z)), vWorld), 2.0).rgb * uEnvScale;
       col = mix(col, max(col, lipCol), lip * 0.5);

@@ -64,6 +64,9 @@ function rooms(b) {
   // outside: the steps, the portico and the strips of street beside the foyer (whose walls and
   // the hall's end wall show from there)
   b.cell('street', [-17, -2, -86.5, 17, 40, -45], ['street', 'vestibule', 'foyerShell', 'wall', 'backOuter', 'dress:foyer'], { shadows: FRONT });
+  // From the square (or anywhere else outside the cells): the outer skin, and the doors and
+  // windows open only from the forecourt's edge (see engine/cells.js reach)
+  b.outside = { cell: 'street', regions: ['street', 'foyerShell', 'wall', 'backOuter'], far: 28 };
 
   const xq = (z, x0, x1, y0, y1) => [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]];
   const zq = (x, z0, z1, y0, y1) => [[x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0]];

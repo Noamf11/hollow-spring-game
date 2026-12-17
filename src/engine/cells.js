@@ -83,8 +83,17 @@ export function cellAt(cells, p) {
 }
 
 // The rooms reached from the camera's room: cell id -> list of screen rects (FULL for its own).
+// A camera outside every cell stands in the zone's `outside` cell when the zone names one
+// (zone.outside = { cell, regions, far }): from the town square the Kursaal is seen as from its own
+// forecourt, but only its outer skin (`regions`) is drawn as usual, and its doors and windows
+// only open within `far` metres. From further away the rooms behind them are a dark gap behind
+// grimy glass, and drawing the foyer for that would cost the square a third of its budget.
+// (A zone without `outside`: everything is drawn, as before.)
+const _q = new THREE.Vector3();
+const portalDist = (p, at) => { _q.set(0, 0, 0); for (const c of p.quad) { _q.x += c[0] / 4; _q.y += c[1] / 4; _q.z += c[2] / 4; } return _q.distanceTo(at); };
 export function reach(zone, camera) {
-  const start = cellAt(zone.cells, camera.position);
+  let start = cellAt(zone.cells, camera.position), outside = null;
+  if (!start && zone.outside) { outside = zone.outside; start = zone.cells.find((c) => c.id === outside.cell) || null; }
   if (!start) return null;
   const vp = _m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).clone();
   const seen = new Map([[start.id, [FULL]]]);
@@ -95,6 +104,7 @@ export function reach(zone, camera) {
     for (const p of zone.portals) {
       if (p === q.via || (p.a !== q.id && p.b !== q.id)) continue;
       const other = p.a === q.id ? p.b : p.a;
+      if (outside && q.depth === 0 && portalDist(p, camera.position) > outside.far) continue;
       const r0 = q.depth === 0 && inDoorway(p.quad, camera.position) ? FULL : screenRect(p.quad, vp), r = r0 && meet(r0, q.rect);
       if (!r) continue;
       const list = seen.get(other) || [];
@@ -104,7 +114,7 @@ export function reach(zone, camera) {
       queue.push({ id: other, rect: r, depth: q.depth + 1, via: p });
     }
   }
-  return { start, seen, vp };
+  return { start, seen, vp, outside };
 }
 
 // What to do with each mesh of a zone in this frame: 'shadow' (only its shadow), 'off' (neither)
@@ -114,16 +124,20 @@ export function decide(zone, camera, out = new Map()) {
   out.clear();
   const R = reach(zone, camera);
   if (!R) return out;
-  const { start, seen, vp } = R;
+  const { start, seen, vp, outside } = R;
+  const own = outside ? new Set(outside.regions) : null;   // outside: only the outer skin is drawn as usual
   const named = zone._cellRegions || (zone._cellRegions = new Set(zone.cells.flatMap((c) => c.regions)));
-  const shadows = start.shadows ? new Set(start.shadows) : null;
+  // (outside, only the outer skin's shadows can fall where the camera sees: the rooms' own fall
+  // inside their walls)
+  const shadows = own || (start.shadows ? new Set(start.shadows) : null);
   // per region: the screen rects it may show through (null = drawn as usual)
   const rects = new Map();
   for (const c of zone.cells) {
     const list = seen.get(c.id);
     if (!list) continue;
     for (const rg of c.regions) {
-      if (c === start) { rects.set(rg, null); continue; }
+      if (c === start && (!own || own.has(rg))) { rects.set(rg, null); continue; }
+      if (c === start) continue;
       if (rects.has(rg) && rects.get(rg) === null) continue;
       rects.set(rg, (rects.get(rg) || []).concat(list));
     }
@@ -164,7 +178,7 @@ export function decide(zone, camera, out = new Map()) {
   for (const o of looseOf(zone)) {
     if (!o.visible) continue;
     _box.makeEmpty().expandByObject(o);
-    if (_box.isEmpty() || _box.getSize(_size).length() > LOOSE_SIZE) continue;
+    if (_box.isEmpty() || _box.getSize(_size).length() > (zone._moving.has(o) ? MOVING_SIZE : LOOSE_SIZE)) continue;
     const c = cellAt(zone.cells, _box.getCenter(_c));
     if (!c || c === start) continue;
     const list = seen.get(c.id);
@@ -175,11 +189,19 @@ export function decide(zone, camera, out = new Map()) {
 }
 
 // The zone's own children that belong to no part (cached until children are added or removed).
+// The things that move in the wind (the 'motion' group: curtains, ropes, hanging signs) are added
+// one by one later, and that group spans the whole zone: each of them counts on its own, and as
+// a curtain hangs in one room, a bigger one still goes with its room (MOVING_SIZE).
+const MOVING_SIZE = 18;
 function looseOf(zone) {
   const kids = zone.group.children;
-  if (!zone._loose || zone._looseN !== kids.length) {
-    zone._looseN = kids.length;
-    zone._loose = kids.filter((o) => o !== zone.full && o !== zone.proxy && !has(o, (c) => c.userData.region || c.isLight));
+  const mo = zone._motion !== undefined ? zone._motion : (zone._motion = kids.find((o) => o.name === 'motion') || null);
+  const n = kids.length + (mo ? mo.children.length * 1000 : 0);
+  if (!zone._loose || zone._looseN !== n) {
+    zone._looseN = n;
+    const free = (o) => o !== zone.full && o !== zone.proxy && !has(o, (c) => c.userData.region || c.isLight);
+    zone._moving = new Set(mo ? mo.children.filter(free) : []);
+    zone._loose = kids.filter((o) => o !== mo && free(o)).concat([...zone._moving]);
   }
   return zone._loose;
 }

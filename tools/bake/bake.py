@@ -135,10 +135,10 @@ def make_materials(info, objects):
         if ob is None:
             continue
         # (lightmapped surfaces get one material per page: each page's material writes into its own picture)
-        key = (m['kind'], m['material'], m['colors'], m.get('page') if m['kind'] in ('lm', 'decal') else None)
+        key = (m['kind'], m.get('material', ''), m['colors'], m.get('page') if m['kind'] in ('lm', 'decal') else None)
         mat = mats.get(key)
         if mat is None:
-            mat = bpy.data.materials.new(f"bake:{m['kind']}:{m['material']}{':vc' if m['colors'] else ''}:{key[3]}")
+            mat = bpy.data.materials.new(f"bake:{m['kind']}:{m.get('material', '')}{':vc' if m['colors'] else ''}:{key[3]}")
             nt = mat.node_tree
             for n in list(nt.nodes):
                 nt.nodes.remove(n)

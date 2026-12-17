@@ -235,7 +235,7 @@ export class Game {
     // Loaded before anything is drawn: it decides which light the shaders are built with.
     progress(0.7, 'Laying the light');
     this.lightmaps = new Lightmaps(this);
-    await this.lightmaps.load([hall, kursaal]);
+    await this.lightmaps.load([hall, kursaal, town]);
 
     // Real physics for loose things (chairs, crates, bottles, balls). If the engine cannot start
     // on this page (it is WebAssembly; ?physics=0 switches it off for testing), the game goes on

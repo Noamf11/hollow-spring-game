@@ -58,7 +58,9 @@ const shot = async (page, name) => { if (!shotDir) return; const u = await page.
   const { page, logs, T } = await open('');
   const mode = await T(() => window.__game.physics);
   check(mode === 'rapier', 'the physics engine runs', mode);
-  await T(() => __game.step(2));
+  // The baths are seen through the open south door; the game builds their shaders while loading
+  // (warmup.js), which tests skip, so they are built here, before counting.
+  await T(() => { __game.step(2); { const G = __game.game, f = G.freeCam; __game.look([0, 1.6, 19.4], [0, 1.4, 30], 70); __game.step(1); G.freeCam = f; __game.step(1); } });
   const programs0 = await T(() => __game.info().programs);
 
   // 1. the five crates stand in a column, at rest
@@ -163,9 +165,9 @@ const shot = async (page, name) => { if (!shotDir) return; const u = await page.
 // ================================================================== with the engine switched off
 {
   const { page, logs, T } = await open('&physics=0');
-  const r = await T(() => ({ mode: window.__game.physics, carry: __game.game.play.carryables.map((c) => c.id), frozen: __game.game.play.frozen.length }));
+  const r = await T(() => ({ mode: window.__game.physics, carry: __game.game.play.carryables.map((c) => c.id).filter((id) => id.startsWith('greatHall.')), frozen: __game.game.play.frozen.filter((c) => c.id.startsWith('greatHall.')).length }));
   check(r.mode === 'fallback', 'switched off: the game says so', r.mode);
-  check(r.carry.length === 4 && r.frozen === 30, 'balls and the wheel move, 30 things stand still', `${r.carry.length} carryables, ${r.frozen} frozen`);
+  check(r.carry.length === 4 && r.frozen === 30, 'balls and the wheel move, 30 things stand still (in the hall)', `${r.carry.length} carryables, ${r.frozen} frozen`);
   // a frozen crate is still solid: the ground under its middle is its top
   const top = await T(() => { const p = __t.at('greatHall.crate1'); const f = __game.floorAt(p[0], 3, p[2]); return f ? f.y : null; });
   check(top !== null && Math.abs(top - 2.0) < 0.05, 'the crates are still solid', String(top));

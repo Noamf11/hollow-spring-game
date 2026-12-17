@@ -123,8 +123,9 @@ try {
   r = await ev(() => { const mv = window.__mv; mv.walkTo(0, 12.0, { max: 15 }); return mv.walkTo(0, 21.0, { max: 10 }); });
   check('walk out of the pool by the steps', r.ok && Math.abs(r.p.pos[1]) < 0.06, `at ${r.p.pos} after ${r.secs} s`);
 
-  // 3. the west staircase to the gallery (walked as a ramp: no bumps)
-  r = await ev(() => { const mv = window.__mv; mv.walkTo(-14.9, 21.0, { max: 15 }); return mv.walkTo(-14.9, 11.6, { max: 10 }); });
+  // 3. the west staircase to the gallery (walked as a ramp: no bumps). The south door stands open
+  //    into the hall, so the walk goes round its leaf before turning along the south wall.
+  r = await ev(() => { const mv = window.__mv; mv.walkTo(-2.6, 19.6, { max: 10 }); mv.walkTo(-14.9, 21.0, { max: 15 }); return mv.walkTo(-14.9, 11.6, { max: 10 }); });
   check('climb the west staircase', r.ok && Math.abs(r.p.pos[1] - 5) < 0.06, `feet at y ${r.p.pos[1]} at ${r.p.pos} after ${r.secs} s`);
 
   // 4. along the gallery to the south end, then over the railing onto the south ledge

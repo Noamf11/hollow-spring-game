@@ -69,7 +69,7 @@ const T = (code, a) => ev(code, a);
 await T(() => { __game.play(); __game.teleport(0, 0, 19.4, 0, 0); __t.run(2); });
 check(await T(() => !__game.game.attendant.active && !__game.game.attendant.top.visible), 'before the first token he is not in the hall');
 const reg = await T(() => ({ lockers: [...__game.game.hide.lockers.keys()], benches: __game.game.attendant.routes.get('greatHall').def.benches.map((b) => b.id), lights: __game.game.lamps.lights.length, Q: __game.game.Q.lamps }));
-check(reg.lockers.length === 3, '3 lockers registered', reg.lockers.join());
+check(reg.lockers.filter((id) => id.startsWith('greatHall.')).length === 3, '3 lockers registered in the hall', reg.lockers.join());
 check(reg.benches.includes('greatHall.benchW'), 'a bench to wake at', reg.benches.join());
 
 // 2. the first token: walk onto it (the one by the entrance)
@@ -85,6 +85,9 @@ await T(() => { const b = __game.game.attendant.brain.pos; __game.look([b.x + 3.
 const calls = await T(() => { const g = __game.game, A = g.attendant; const n = (o) => { let c = 0; o.traverse((m) => { if ((m.isMesh || m.isSprite) && m.visible) c++; }); return c; }; return { parts: n(A.top), info: __game.info() }; });
 check(calls.parts <= 4, 'the figure is at most 4 draw calls', `${calls.parts} meshes`);
 await shot('01-on-his-round');
+// The baths are seen through the open south door; the game builds their shaders while loading
+// (warmup.js), which tests skip, so they are built here, before counting.
+await T(() => { const G = __game.game, f = G.freeCam; __game.look([0, 1.6, 19.4], [0, 1.4, 30], 70); __game.step(1); G.freeCam = f; __game.step(1); });
 const programs0 = await T(() => __game.info().programs);
 await T(() => __game.play());
 

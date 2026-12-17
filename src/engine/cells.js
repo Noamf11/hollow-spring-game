@@ -31,9 +31,60 @@ import * as THREE from 'three';
 export const SHADOW_ONLY_LAYER = 5;
 const MAX_DEPTH = 6;          // doorways seen through doorways seen through...
 const SHADOW_REACH = 110;    // m: how far a shadow is followed from the thing that casts it (past the shadow map's edge)
+const SMALL_CASTER = 1.2, SMALL_FAR = 60;   // a caster under this radius (m) casts no shadow beyond this many radii from the eye
 const LOOSE_SIZE = 8;         // m: bigger things without a part (water, the fire curtain) are always drawn
 const _v = new THREE.Vector4(), _m = new THREE.Matrix4(), _s = new THREE.Matrix4(), _sph = new THREE.Sphere(), _f = new THREE.Frustum();
 const _box = new THREE.Box3(), _c = new THREE.Vector3(), _size = new THREE.Vector3();
+const CHUNK = 48;             // m: the patch of ground one shadow-only mesh covers (see shadowChunks)
+
+// The shadow maps are drawn with one draw call per mesh, and a zone's still architecture is many
+// meshes (one per material per room part): over a hundred calls a frame for the sun alone. For a
+// shadow only the shape counts, not the material, so the still, solid meshes of a zone are copied
+// once into shape-only meshes, one per room part, per kind of face culling and per CHUNK x CHUNK m
+// of ground, and those are drawn into the shadow maps in their place (Cells._chunks). They follow
+// the same rules as the meshes they stand for: a patch casts only if its room part would, and only
+// if its shadow can reach the view. They live on SHADOW_ONLY_LAYER and are hidden outside the
+// view's own passes, so light probes, reflections, the traced view and the bake never see them.
+function shadowChunks(zone) {
+  const chunks = [], members = [];
+  if (!zone.full) return { chunks, members };
+  zone.group.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(zone.group.matrixWorld).invert(), mm = new THREE.Matrix4();
+  const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], bins = new Map();
+  for (const m of zone.full.children) {
+    const mat = m.material, geo = m.geometry, pos = geo && geo.attributes.position;
+    // only the kit's merged, still, solid pieces: no cut-outs (leaves), nothing that moves
+    if (!m.isMesh || m.isInstancedMesh || m.isSkinnedMesh || !m.castShadow || !pos || geo.index || Array.isArray(mat)) continue;
+    if (!m.name.startsWith(zone.name + ':') || mat.alphaTest > 0 || mat.alphaMap || mat.alphaToCoverage || mat.transparent || mat.displacementMap || mat.clippingPlanes || m.customDepthMaterial || m.morphTargetInfluences) continue;
+    mm.multiplyMatrices(inv, m.matrixWorld);
+    members.push(m);
+    for (let i = 0; i + 2 < pos.count; i += 3) {
+      for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(pos, i + k).applyMatrix4(mm);
+      const cx = Math.floor((v[0].x + v[1].x + v[2].x) / 3 / CHUNK), cz = Math.floor((v[0].z + v[1].z + v[2].z) / 3 / CHUNK);
+      const key = `${m.userData.region || ''}|${mat.side}|${mat.shadowSide}|${cx}|${cz}`;
+      let b = bins.get(key);
+      if (!b) bins.set(key, (b = { pos: [], members: new Set(), side: mat.side, shadowSide: mat.shadowSide }));
+      for (const p of v) b.pos.push(p.x, p.y, p.z);
+      b.members.add(m);
+    }
+  }
+  const mats = new Map();
+  for (const [key, b] of bins) {
+    const g = new THREE.BufferGeometry(), attr = new THREE.BufferAttribute(new Float32Array(b.pos), 3);
+    g.setAttribute('position', attr); g.computeBoundingSphere();
+    attr.onUpload(function () { this.array = null; });   // (the graphics card keeps it; the bounds are already known)
+    const mk = b.side + '|' + b.shadowSide;
+    if (!mats.has(mk)) mats.set(mk, new THREE.MeshBasicMaterial({ side: b.side, shadowSide: b.shadowSide, colorWrite: false }));
+    const c = new THREE.Mesh(g, mats.get(mk));
+    c.name = 'shadow:' + zone.name + ':' + key;
+    c.layers.set(SHADOW_ONLY_LAYER); c.castShadow = true; c.receiveShadow = false; c.visible = false;
+    c.matrixAutoUpdate = false;
+    c.userData.shadowChunk = true; c.userData.members = [...b.members];
+    zone.group.add(c); chunks.push(c);
+  }
+  for (const m of members) m.userData.inShadowChunk = true;
+  return { chunks, members };
+}
 
 // The part of the screen ([x0, y0, x1, y1] in -1..1) a flat polygon covers, seen through the
 // matrix vp (projection x view). Corners behind the camera are first cut off at the near plane.
@@ -238,6 +289,7 @@ export class Cells {
   _apply(camera) {
     if (!this.enabled) return;
     camera.updateMatrixWorld();
+    this._cullNow = false;
     this._shadowCull(camera);
     for (const z of this.zones) {
       if (!z.group.visible) continue;
@@ -249,6 +301,37 @@ export class Cells {
         else if (how === 'off' || !m.castShadow || !m.layers.isEnabled(0)) m.visible = false;
         else m.layers.set(SHADOW_ONLY_LAYER);
       }
+    }
+    this._chunks(camera);
+  }
+
+  // Makes the shape-only stand-ins of every zone (while loading: a big zone takes a moment).
+  prepare() {
+    const world = this.game.world;
+    if (!world || !world.zones || this.chunks === false) return;
+    for (const z of world.zones.values()) if (!z._shadow) z._shadow = shadowChunks(z);
+  }
+
+  // The shape-only stand-ins (shadowChunks) take the place of their meshes in the shadow maps for
+  // this frame: a patch is drawn if any of its meshes would still cast a shadow after the rooms
+  // had their say (decide), and if its own shadow can reach the view.
+  _chunks(camera) {
+    const g = this.game, world = g.world;
+    if (!world || !world.zones || this.chunks === false) return;
+    // the flashlight's shadow camera looks at what the view draws, plus the stand-ins
+    const spot = g.player && g.player.flashlight && g.player.flashlight.light;
+    if (spot && spot.shadow) spot.shadow.camera.layers.mask = camera.layers.mask | (1 << SHADOW_ONLY_LAYER);
+    for (const z of world.zones.values()) {
+      if (!z.group.visible) continue;
+      if (!z._shadow) z._shadow = shadowChunks(z);
+      if (!z._shadow.chunks.length || (z.full && !z.full.visible)) continue;
+      for (const c of z._shadow.chunks) {
+        let on = false;
+        for (const m of c.userData.members) if (m.visible && m.castShadow) { on = true; break; }
+        if (on && this._cullNow && this._misses(c, camera)) on = false;
+        if (on) { this._done.push(c, c.layers.mask, c.visible, c.castShadow); c.visible = true; }
+      }
+      for (const m of z._shadow.members) if (m.castShadow) { this._done.push(m, m.layers.mask, m.visible, m.castShadow); m.castShadow = false; }
     }
   }
 
@@ -271,24 +354,32 @@ export class Cells {
     if (!sun || sun.y <= 0.01 || !env.sun.castShadow) return;
     _m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     _f.setFromProjectionMatrix(_m);
-    const L = SHADOW_REACH, planes = _f.planes;
+    this._sun = sun;
     for (const z of world.zones.values()) {
       if (!z.group.visible) continue;
       const n = z.group.children.length;
-      if (!z._casters || z._castersN !== n) { z._castersN = n; z._casters = []; z.group.traverse((o) => { if (o.isMesh && o.castShadow) z._casters.push(o); }); }
+      // (the meshes a shape-only stand-in draws for are left to it, see _chunks)
+      if (!z._casters || z._castersN !== n) { z._castersN = n; z._casters = []; z.group.traverse((o) => { if (o.isMesh && o.castShadow && !o.userData.inShadowChunk && !o.userData.shadowChunk) z._casters.push(o); }); }
       for (const m of z._casters) {
         if (!m.castShadow || !m.visible) continue;
-        let bs;
-        if (m.isInstancedMesh) { if (!m.boundingSphere) m.computeBoundingSphere(); bs = m.boundingSphere; }
-        else { if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); bs = m.geometry.boundingSphere; }
-        if (!bs) continue;
-        _sph.copy(bs).applyMatrix4(m.matrixWorld);
-        const r = _sph.radius, c = _sph.center;
-        _c.copy(c).addScaledVector(sun, -L);
-        let out = false;
-        for (const p of planes) { if (p.distanceToPoint(c) < -r && p.distanceToPoint(_c) < -r) { out = true; break; } }
-        if (out) { this._done.push(m, m.layers.mask, m.visible, m.castShadow); m.castShadow = false; }
+        if (this._misses(m, camera)) { this._done.push(m, m.layers.mask, m.visible, m.castShadow); m.castShadow = false; }
       }
     }
+    this._cullNow = true;
+  }
+
+  // Whether the shadow of mesh m misses the view: its ball, swept away from the sun as far as a
+  // shadow is followed, is wholly outside one side of the view; or it is small and far away.
+  _misses(m, camera) {
+    let bs;
+    if (m.isInstancedMesh) { if (!m.boundingSphere) m.computeBoundingSphere(); bs = m.boundingSphere; }
+    else { if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); bs = m.geometry.boundingSphere; }
+    if (!bs) return false;
+    _sph.copy(bs).applyMatrix4(m.matrixWorld);
+    const r = _sph.radius, c = _sph.center;
+    _c.copy(c).addScaledVector(this._sun, -SHADOW_REACH);
+    for (const p of _f.planes) { if (p.distanceToPoint(c) < -r && p.distanceToPoint(_c) < -r) return true; }
+    // a small thing far away: its shadow is a few pixels, not worth a draw
+    return r < SMALL_CASTER && c.distanceTo(camera.position) > r * SMALL_FAR;
   }
 }

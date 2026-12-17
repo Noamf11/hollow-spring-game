@@ -136,7 +136,7 @@ const info = await page.evaluate(async (zoneName) => {
     if (!e.isMesh || lampMeshes.has(e) || !e.geometry.attributes.position) continue;
     // steam over warm water is a see-through sheet in the game: in the bake it would be a solid
     // lid over the basin and its rim (the Lyre Fountain's rim came out black)
-    if (/^steam:/.test(e.name || '')) continue;
+    if (/^steam:/.test(e.name || '') || e.userData.shadowChunk) continue;
     const g = (e.geometry.index ? e.geometry.toNonIndexed() : e.geometry.clone()).applyMatrix4(e.matrixWorld);
     if (!g.attributes.normal) g.computeVertexNormals();
     const isStain = e.material && e.material.name === 'stained';

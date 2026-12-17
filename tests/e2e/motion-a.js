@@ -63,7 +63,9 @@ check(reg.cloths.includes('greatHall.arcadeCurtain') && reg.cloths.includes('gre
 check(reg.hangs === 17 && reg.lamps === 17, '14 gallery lamps and 3 chandeliers hang free', `${reg.hangs} hanging, ${reg.lamps} with lamps`);
 check(reg.drafts >= 10, 'the hall has its drafts', String(reg.drafts));
 check(reg.baked, 'the baked light still loads (nothing still was changed)');
-await T(() => { __game.play(); __game.teleport(0, 0, 19.4, 0, 0); __t.run(1); });
+// The baths are seen through the open south door; the game builds their shaders while loading
+// (warmup.js), which tests skip, so they are built here, before counting.
+await T(() => { __game.play(); __game.teleport(0, 0, 19.4, 0, 0); __t.run(1); { const G = __game.game, f = G.freeCam; __game.look([0, 1.6, 19.4], [0, 1.4, 30], 70); __game.step(1); G.freeCam = f; __game.step(1); } });
 const programs0 = await T(() => __game.info().programs);
 await T(() => { __t.prog0 = new Set(__game.game.renderer.info.programs.map((p) => p.cacheKey)); });
 
@@ -158,6 +160,7 @@ const hand = await T(() => {
 check(hand.sim && hand.worst < 0.05, 'near, the banner is simulated, starting where the shader had it', `largest gap ${(hand.worst * 100).toFixed(1)} cm after one step`);
 
 const programsHall = await T(() => __game.info().programs);
+if (programsHall !== programs0) console.log('      new in the hall: ' + (await T(() => __game.game.renderer.info.programs.filter((p) => !__t.prog0.has(p.cacheKey)).map((p) => p.name + ' ' + p.cacheKey.slice(0, 200)).join('\n      '))));
 // 5. the Kursaal (all its lamps on first: switching them on is the lamps' business, not this test's)
 await T(() => { __game.go('kursaal'); __game.game.lamps.set('kursaal', null, true, { instant: true }); __t.run(0.5); for (const m of __game.marks('kursaal')) { __game.mark('kursaal', m); __game.step(1); } });
 const programsK0 = await T(() => __game.info().programs);

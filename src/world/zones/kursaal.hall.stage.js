@@ -191,7 +191,7 @@ function organ(b, rnd) {
   const body = b.cached('pipeBody', () => new THREE.CylinderGeometry(1, 1, 1, 14, 1, true).translate(0, 0.5, 0).toNonIndexed());
   const foot = b.cached('pipeFoot', () => new THREE.CylinderGeometry(1, 0.22, 2.2, 14, 1, false).translate(0, 1.1, 0).toNonIndexed());
   const mouth = b.cached('pipeMouth', () => new THREE.BoxGeometry(1.1, 0.9, 0.2).translate(0, 0.45, 0.9).toNonIndexed());
-  const cg = b.cached('cartouche|' + b.detail, () => cartouche(0.6, 0.7, b.detail)), gg = b.cached('garland|' + b.detail, () => garland(0.72, 0.2, 0.045, b.detail));
+  const cg = b.cached('cartouche|0', () => cartouche(0.6, 0.7, 0)), gg = b.cached('garland|0', () => garland(0.72, 0.2, 0.045, 0));
   for (const f of fields) {
     const pitch = (f.x1 - f.x0) / f.n, r = Math.min(0.13, pitch * 0.42);
     let tallest = 0;

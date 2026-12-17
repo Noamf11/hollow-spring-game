@@ -191,7 +191,9 @@ function circle(b, c, rnd) {
   b.sweep(scaled(PROFILES.archivolt, 0.5), path3(P0, ys + 0.02), 'goldWorn', { up: UP, caps: true, shadow: false });
   b.sweep(PROFILES.string, path3(P0, c.yf - 0.1), 'goldWorn', { up: UP, caps: true, shadow: false });
   // cartouches every 2.3 m along the face, garlands between
-  const cg = b.cached('cartouche|' + b.detail, () => cartouche(0.6, 0.7, b.detail)), gg = b.cached('garland|' + b.detail, () => garland(0.72, 0.2, 0.045, b.detail));
+  // (cartouches and garlands have one shape at every quality: they are merged into the baked light,
+  // and a bake only fits the shape it was made for)
+  const cg = b.cached('cartouche|0', () => cartouche(0.6, 0.7, 0)), gg = b.cached('garland|0', () => garland(0.72, 0.2, 0.045, 0));
   const pts = along(P0, 2.3, { start: 1.0 }).pts;
   const ym = (ys + c.yf - 0.1) / 2 + 0.05;
   for (let i = 0; i < pts.length; i++) {
@@ -217,7 +219,7 @@ function circle(b, c, rnd) {
 // both sides of its opening; one curtain (east, upper level, middle box) has torn away.
 function boxes(b, rnd) {
   const xf = H.boxes.x, x1 = H.rect[2], zA = BOX_Z[0], zB = H.prosc.z;
-  const cg = b.cached('cartouche|' + b.detail, () => cartouche(0.6, 0.7, b.detail));
+  const cg = b.cached('cartouche|0', () => cartouche(0.6, 0.7, 0));
   for (const sx of [-1, 1]) for (const [li, L] of BOX_LEVELS.entries()) {
     const xa = sx * xf, xw = sx * x1, lo = Math.min(xa, xw), hi = Math.max(xa, xw);
     // floor (carpet on a slab) and ceiling
@@ -427,7 +429,7 @@ function proscenium(b) {
   b.add(cr.gilt.clone().applyMatrix4(cm), 'goldWorn', { collide: false, proxy: false, uv: 'box' });
   b.add(cr.stone.clone().applyMatrix4(cm), 'stucco', { collide: false, proxy: false });
   // spandrels: a big rosette and a garland each side of the arch
-  const ros = b.cached('ceilRosetteBig', () => bigRosette(0.42)), gg = b.cached('garlandBig|' + b.detail, () => garland(1.2, 0.35, 0.07, b.detail));
+  const ros = b.cached('ceilRosetteBig', () => bigRosette(0.42)), gg = b.cached('garlandBig|0', () => garland(1.2, 0.35, 0.07, 0));
   for (const sx of [-1, 1]) {
     b.inst(ros, 'goldWorn', new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(sx * 6.9, 11.2, zf + 0.02), { shadow: false });
     b.inst(gg, 'goldWorn', new THREE.Matrix4().makeTranslation(sx * 4.4, 11.9, zf + 0.1), { shadow: false });
@@ -445,7 +447,7 @@ function proscenium(b) {
   b.box(-w - 0.1, p.spring - 0.2, zf - 0.7, w + 0.1, p.spring + 1.3, zf - 0.45, 'velvetDeep', { collide: false, bevel: 0.05 });
   b.box(-w - 0.1, p.spring - 0.32, zf - 0.72, w + 0.1, p.spring - 0.2, zf - 0.43, 'goldWorn', { collide: false, bevel: 0.01, shadow: false });
   // swags along the pelmet's lower edge
-  const swag = b.cached('swag|' + b.detail, () => garland(0.9, 0.35, 0.09, b.detail));
+  const swag = b.cached('swag|0', () => garland(0.9, 0.35, 0.09, 0));
   for (let i = -3; i <= 3; i++) b.inst(swag, 'velvetDeep', new THREE.Matrix4().makeTranslation(i * 1.8, p.spring - 0.25, zf - 0.4), { shadow: false });
 }
 

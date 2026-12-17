@@ -170,10 +170,10 @@ export function consoleBracket(d = 0.32, hgt = 0.42, w = 0.16) {
 }
 
 // A gilded boss for the middle of a coffer: a lobed flower on a round foot. Faces down (-y).
-export function rosetteBoss(r = 0.13) {
+export function rosetteBoss(r = 0.13, seg = 12) {
   // (a few hundred of these hang in the hall: six profile points are enough for a small boss)
-  const g = lathe([[0.0, 0], [r * 0.8, -0.016], [r, -0.032], [r * 0.7, -0.058], [r * 0.3, -0.08], [0, -0.092]].reverse(), 12,
-    { rMod: (th, j) => 1 + 0.18 * Math.cos(th * 6) * (j > 1 && j < 5 ? 1 : 0) });
+  const g = lathe([[0.0, 0], [r * 0.8, -0.016], [r, -0.032], [r * 0.7, -0.058], [r * 0.3, -0.08], [0, -0.092]].reverse(), seg,
+    { rMod: (th, j) => 1 + 0.18 * Math.cos(th * seg / 2) * (j > 1 && j < 5 ? 1 : 0) });
   return g;
 }
 
@@ -258,7 +258,7 @@ export function coffers(b, { x0, x1, z0, z1, y, nx, nz, beam = 0.16, depth = 0.1
     const a = k === 0 ? z : z - beam / 2, c = k === nz ? z : z + beam / 2;
     b.box(xa, yb, Math.max(z0, a), xb, y, Math.min(z1, c), frameMat, { collide: false, bevel: 0, shadow: false });
   }
-  const bossGeo = b.cached('boss', () => rosetteBoss(0.12));
+  const bossGeo = b.cached('boss|' + b.detail, () => rosetteBoss(0.12, b.detail ? 12 : 8));
   for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) {
     const cx = x0 + (i + 0.5) * cw, cz = z0 + (k + 0.5) * cd;
     centers.push([cx, cz]);

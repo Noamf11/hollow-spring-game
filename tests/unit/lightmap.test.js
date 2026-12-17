@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { chartPiece, packRects, lightmapUV } from '../../src/world/kit/lightmapUV.js';
 import { boxArrays, ZoneBuilder } from '../../src/world/kit/builder.js';
 import { buildGreatHall } from '../../src/world/zones/greatHall.js';
+import { buildKursaal } from '../../src/world/zones/kursaal.js';
 
 function fakeMats() {
   return new Proxy({}, {
@@ -87,6 +88,16 @@ test('each chart keeps its margin: no corner comes closer than pad pixels to ano
     }
     k += c.sizes.length;
   }
+});
+
+// The Kursaal is built finer at high and ultra (Q.detail) than at low and medium. Whatever is merged
+// into the baked light must have the same shape at both, or the one bake (made at medium) does not
+// fit and the zone falls back to the live bounce light at high and ultra.
+test('the Kursaal has the same lightmap fingerprint at every level of detail', () => {
+  const a = buildKursaal(fakeMats(), { detail: 0 }), b = buildKursaal(fakeMats(), { detail: 1 });
+  assert.ok(a.lightmap && a.lightmap.pages >= 1);
+  assert.equal(a.lightmap.charts, b.lightmap.charts);
+  assert.equal(a.lightmap.hash, b.lightmap.hash);
 });
 
 test('the Great Hall gets the same lightmap places and fingerprint on every build', () => {

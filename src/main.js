@@ -318,6 +318,8 @@ export class Game {
     // behind the loading screen, instead of a freeze each time something is first seen (warmup.js).
     // (Tests skip it unless the address asks for it with warm=1: on a computer without a graphics
     // card it takes half a minute, and tests do not mind a stutter.)
+    // the shape-only stand-ins for the shadow maps, for every zone now rather than on first sight
+    { const t0 = performance.now(); this.world.cells.prepare(); this.timings = Object.assign(this.timings || {}, { shadowChunks: Math.round(performance.now() - t0) }); }
     if (!TEST || params.get('warm') === '1') {
       progress(0.92, 'Warming up');
       this.timings = Object.assign(this.timings || {}, { warmup: await warmUp(this, (p) => progress(0.92 + 0.05 * p, 'Warming up')) });

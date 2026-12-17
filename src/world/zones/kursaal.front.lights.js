@@ -27,8 +27,12 @@ function swag(p, q, sag, n) {
 //   where crystal hangs: drops [x, y, z] and swags (lists of bead positions)
 function chandelierParts(R = 0.85, detail = 1) {
   const metal = [], bulbs = [], drops = [], beads = [];
-  // plainer: fewer sides on the turned and bent brass (it is drawn twice, for the sun's shadow too)
-  const f = (full, plain) => (detail ? full : plain);
+  // The brass frame has the plainer shape at every quality: a chandelier that lies still (fallen
+  // in the foyer) is merged into the baked light, and the bake only fits the shape it was made
+  // for (the lightmap fingerprint): finer brass at high and ultra cost the whole Kursaal its bake.
+  // (Plainer also because the frame is drawn twice, for the sun's shadow too.)
+  const f = (full, plain) => plain;
+  void detail;
   // the stem: a turned brass column with a crown at the top and a pine-cone finial below
   metal.push(placed(lathe([[0.05, 0], [0.09, -0.06], [0.06, -0.14], [0.035, -0.2], [0.04, -0.5], [0.075, -0.62], [0.1, -0.78], [0.075, -0.92], [0.045, -1.0],
     [0.12, -1.08], [0.16, -1.16], [0.12, -1.24], [0.06, -1.3], [0.05, -1.45], [0.08, -1.55], [0.03, -1.7], [0, -1.74]].map(([r, y]) => [r, y]).reverse(), f(14, 8)), {}));

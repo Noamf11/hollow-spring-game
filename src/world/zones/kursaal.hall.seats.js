@@ -18,7 +18,9 @@ const BLOCKS = [[0.6, 12], [8.6, 4]];      // [where the block starts, how many 
 
 export function buildSeats(b) {
   const rnd = dice(1871);
-  const parts = b.cached('seatParts', () => seatParts(b.detail));
+  // (one shape at every quality: these are merged into the baked light, and a bake only fits the shape
+  // it was made for; finer ones at high and ultra cost the Kursaal its whole bake)
+  const parts = b.cached('seatParts', () => seatParts(0));
   const S = new Seats(b, parts, rnd);
   // ---- stalls
   for (let r = 0; r < ROWS; r++) {

@@ -95,7 +95,7 @@ const reg = await T(() => {
     zones: [...G.world.zones.keys()], marks: __game.marks('town'),
   };
 });
-const wantThings = ['town.buvetteDoor', 'town.closure', 'town.fountain', 'town.framedPage', 'town.hatch', 'town.pianoBench', 'town.scaffold', 'town.tap', 'town.tram'];
+const wantThings = ['town.buvetteDoor', 'town.buvetteLock', 'town.closure', 'town.fountain', 'town.framedPage', 'town.hatch', 'town.pianoBench', 'town.scaffold', 'town.tap', 'town.tram'];
 check(wantThings.every((id) => reg.things.includes(id)), 'the square’s things are registered', reg.things.join(', '));
 check(reg.door, 'the Great Hall’s north door is a thing');
 check(['town.t1', 'town.t2', 'town.t3'].every((x) => reg.tokens.includes(x)) && reg.total >= 3, 'tokens t1..t3 counted in the set "town"', `${reg.tokens.join()} (set of ${reg.total})`);
@@ -147,6 +147,8 @@ p = await T(([a, b]) => __t.prompt(a, b), [door, doorAt]);
 check(p.id === 'town.buvetteDoor', 'aiming at the buvette’s door focuses it', JSON.stringify(p));
 await T(([a, b]) => __t.aimPress(a, b), [door, doorAt]);
 check(!(await T(() => __t.flag('town.buvetteOpen'))) && (await T(() => __t.toasts.slice(-1)[0])) === 'Locked. A brass keyhole big enough for a thumb.', 'without the key it refuses', await T(() => __t.toasts.slice(-1)[0]));
+p = await T(([a, b]) => __t.prompt(a, b), [[13, 1.0, -44.0], [13, 0.5, -42.75]]);
+check(p.id === 'town.buvetteLock' && /Turn the key/.test(JSON.stringify(p)), 'from inside (up through the hatch) it can be opened', JSON.stringify(p));
 await T(() => __game.game.play.state.setFlag('story.m09.key', true));       // Odette's key (the story sets it)
 await T(([a, b]) => __t.aimPress(a, b), [door, doorAt]);
 check(await T(() => __t.flag('town.buvetteOpen')), 'with the key it opens: town.buvetteOpen');

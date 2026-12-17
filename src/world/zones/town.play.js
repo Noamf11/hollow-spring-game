@@ -5,8 +5,8 @@
 // Ids (for prompts, tests and the quest files):
 //   things   'greatHall.northDoor' (E from inside the hall draws the bolts; it swings out onto the
 //            perron), 'town.station1' (air station 1, by the van's back doors: hold E to set it
-//            up, flag 'town.station1.set'), 'town.buvetteDoor' (locked; it opens with a brass key,
-//            'story.m09.key', that nobody in the dive story hands out), 'town.tap' (hold E 1.5 s),
+//            up, flag 'town.station1.set'), 'town.buvetteDoor' (locked; it opens with the brass key
+//            'story.m09.key', or from inside: 'town.buvetteLock', the key left in the lock), 'town.tap' (hold E 1.5 s),
 //            'town.hatch', 'town.pianoBench' (old sheet music in Lucienne's back room),
 //            'town.framedPage' (the framed page above the range in Théo's kitchen), 'town.tram'
 //            (the driver's duty sheet), 'town.fountain', 'town.scaffold', 'town.closure' (the
@@ -165,7 +165,14 @@ export function playTown(play, zone, game) {
       refuse: () => { if (!flag(D.flag)) { toast('Locked. A brass keyhole big enough for a thumb.'); sound('clank', [bcx, bfl + 1, zf], 0.3); } },
       use: () => share(D.flag),
     });
-    whenFlag(D.flag, (instant) => { unsolid(); thing.prompt = () => null; swing([L1, L2], 1.5, instant); if (!instant) sound('creak', [bcx, bfl + 1.2, zf], 0.8); });
+    // the same door from inside (you came up through the hatch): the owner left the key in the lock
+    const lock = play.thing({
+      id: 'town.buvetteLock', zone: Z, pos: [bcx, bfl + 1.1, zf - 0.06], radius: 0.6,
+      prompt: () => (flag(D.flag) ? null : { key: 'E', text: 'Turn the key left in the lock' }),
+      enabled: () => !flag(D.flag),
+      use: () => share(D.flag),
+    });
+    whenFlag(D.flag, (instant) => { unsolid(); thing.prompt = () => null; lock.prompt = () => null; swing([L1, L2], 1.5, instant); if (!instant) sound('creak', [bcx, bfl + 1.2, zf], 0.8); });
   }
   // the tap: a swan-neck brass spout from its pillar over the counter's basin, a cross handle on
   // top; hold E and the warm spring runs again

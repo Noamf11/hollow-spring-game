@@ -42,7 +42,7 @@ export const GU = {
   uLmBase: { value: [0, 0, 0, 0] },
   uLmOn: { value: 0 },
   // Wear (see WEAR below and src/world/kit/wear.js). All zero: no wear, and the shader skips it.
-  uWear: { value: new THREE.Vector4(0, 0, 0, 0) },        // dust, algae at the water line, unused, unused
+  uWear: { value: new THREE.Vector4(0, 0, 0, 0) },        // dust, algae at the water line, how much darker the silt is, unused
   uDustTint: { value: new THREE.Color(0.62, 0.58, 0.52) },  // the colour of settled dust (linear)
   uTideA: { value: v4s(4) },          // per old flood line: minX, minZ, maxX, maxZ of where it is
   uTideB: { value: v4s(4) },          //   its height, how far below it the stain reaches, strength (0 = none), salt
@@ -183,7 +183,7 @@ if (uHsWearK > 0.0 && uWear.x + uWear.y + uTideB[0].z + uTideB[1].z + uTideB[2].
   vec4 hsF = texture2D(tHsNoise, hsQ * 0.83);
   vec4 hsC = texture2D(tHsNoise, hsQ * 0.11 + vec2(0.37, 0.61));
   float hsUp = smoothstep(0.4, 0.92, hsNW.y);
-  vec3 hsSilt = vec3(0.27, 0.235, 0.17);
+  vec3 hsSilt = vec3(0.27, 0.235, 0.17) * (1.0 - uWear.z);   // (uWear.z: darker silt, in the Deep)
   float hsDry = 1.0;
   for (int i = 0; i < 4; i++) {
     vec4 A = uTideA[i], B = uTideB[i];
@@ -283,7 +283,7 @@ const CAUSTICS = /* glsl */ `
 // zone's settings come from src/world/kit/wear.js). null: no wear.
 export function setWear(w) {
   const tides = (w && w.tides) || [];
-  GU.uWear.value.set(w ? w.dust || 0 : 0, w ? w.algae || 0 : 0, 0, 0);
+  GU.uWear.value.set(w ? w.dust || 0 : 0, w ? w.algae || 0 : 0, w ? w.siltDark || 0 : 0, 0);
   if (w && w.dustTint) GU.uDustTint.value.setRGB(w.dustTint[0], w.dustTint[1], w.dustTint[2]);
   else GU.uDustTint.value.setRGB(0.62, 0.58, 0.52);
   for (let i = 0; i < 4; i++) {
@@ -296,7 +296,7 @@ export function setWear(w) {
 
 let LIGHTS_BEGIN = null, LIGHTS_MAPS = null, ENV_PARS = null;
 // The material cache key: change it whenever the shader additions change.
-const KEY = 'hs-std-4';   // change it whenever the spliced shader code changes
+const KEY = 'hs-std-5';   // change it whenever the spliced shader code changes
 
 // Splices our additions into a standard material's shader.
 export function patchStandard(mat) {

@@ -1,6 +1,6 @@
 {
  "about": "Where the build of Hollow Spring stands. One file: the progress page (progress/index.html) and the terminal command (npm run progress) both read it. Update it whenever a task starts or finishes. Hours are building time, a guess: low and high. status is done, doing or todo.",
- "updated": "2026-12-17T09:32:00Z",
+ "updated": "2026-12-17T11:23:58Z",
  "started": "2026-12-14T08:47:00Z",
  "picture": {
   "file": "hall.webp",
@@ -400,10 +400,14 @@
     },
     {
      "t": "Look pass on the square and the Kursaal, from pictures",
-     "s": "todo"
+     "s": "done"
     },
     {
      "t": "Real cars made from photographs: the company van, a hatchback, a sheeted car",
+     "s": "done"
+    },
+    {
+     "t": "The Deep: stain and dark silt on every surface; faster square (the Kursaal drawn as seen from outside, shadows that cannot be seen skipped)",
      "s": "done"
     }
    ]

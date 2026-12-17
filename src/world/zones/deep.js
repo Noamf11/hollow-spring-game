@@ -48,9 +48,11 @@ export function inDeepWater(x, y, z, L = DEEP) {
 //           colour lasts: the silhouettes of the theatres against the lighter water above
 //   bloom, bloomFrom  lamps and bulbs glow with a halo in the water (from this brightness up:
 //           lower than above water, where only the sun's glints should bloom)
-//   fill    the water's own faint light on everything (a hemisphere light, teal from above)
+//   fill    the water's own faint light on everything (a hemisphere light, murky green-grey from above)
 //   silt    brightness of the floating specks in the water's own light (engine/silt.js)
-export const DEEP_EYE = { evMax: 7, fog: 0.5, base: 0.12, lift: 1.4, rays: 0.9, sil: 0.6, silK: 0.01, bloom: 0.22, bloomFrom: 0.35, fill: 0.11, silt: 3 };
+export const DEEP_EYE = { evMax: 5, fog: 0.5, base: 0.12, lift: 1.4, rays: 0.9, sil: 0.6, silK: 0.01, bloom: 0.22, bloomFrom: 0.35, fill: 0.11, silt: 3 };
+
+const DEEP_WEAR = { siltDark: 0.86, tides: [{ box: [DEEP.bounds.x0, DEEP.bounds.z0, DEEP.bounds.x1, DEEP.bounds.z1], y: -6, reach: 4, strength: 1, salt: 0 }] };
 
 export class Deep {
   constructor(game) {
@@ -131,6 +133,9 @@ export class Deep {
 
   _load(zone) {
     const g = this.game;
+    // Fifty years under water: everything is stained darker and silt has settled on whatever faces
+    // up (the shaders' flood-line wear, with the line far above, in the shaft: engine/materials.js)
+    if (!zone.wear) zone.wear = DEEP_WEAR;
     for (const l of zone.lamps) l.on = true;     // the drowned city's lamps never went out
     g.world.add(zone);
     if (g.lamps) g.lamps.addZone(zone);
@@ -189,7 +194,7 @@ export class Deep {
     const g = this.game, env = g.env, W = DEEP.water, E = DEEP_EYE;
     if (env) {
       env.sun.intensity = 0;
-      env.fill.intensity = E.fill; env.fill.color.setRGB(0.3, 0.55, 0.62); env.fill.groundColor.setRGB(0.06, 0.06, 0.05);
+      env.fill.intensity = E.fill; env.fill.color.setRGB(0.36, 0.44, 0.37); env.fill.groundColor.setRGB(0.06, 0.06, 0.05);
     }
     GU.uEnvDiffuse.value = 0;
     const fx = g.post && g.post.fx;

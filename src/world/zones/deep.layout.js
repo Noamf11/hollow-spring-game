@@ -185,7 +185,7 @@ export const DEEP = {
   // rest (docs/dive.md). density: how fast the view fades (post.js: exp(-distance x density));
   // at 0.1, a thing 30 m away keeps 5 % of its colour. colour: what the far water looks like when
   // lit (by the helmet lamp, a lamp): a deep blue-green, almost black.
-  water: { surface: -0.25, density: 0.1, colour: [0.006, 0.03, 0.034], view: 30 },
+  water: { surface: -0.25, density: 0.1, colour: [0.011, 0.024, 0.019], view: 30 },
   // Streaming (see src/world/stream.js): a zone loads within `load` m of its area, unloads beyond
   // `unload` m after `linger` seconds; cells (`cell` m squares, low and high) are drawn within
   // `draw` m, past where the fog has swallowed them. Building takes at most `sliceMs` per frame.

@@ -30,6 +30,7 @@ import * as THREE from 'three';
 // the camera does not draw and the sun's shadow camera does.
 export const SHADOW_ONLY_LAYER = 5;
 const MAX_DEPTH = 6;          // doorways seen through doorways seen through...
+const SHADOW_REACH = 110;    // m: how far a shadow is followed from the thing that casts it (past the shadow map's edge)
 const LOOSE_SIZE = 8;         // m: bigger things without a part (water, the fire curtain) are always drawn
 const _v = new THREE.Vector4(), _m = new THREE.Matrix4(), _s = new THREE.Matrix4(), _sph = new THREE.Sphere(), _f = new THREE.Frustum();
 const _box = new THREE.Box3(), _c = new THREE.Vector3(), _size = new THREE.Vector3();
@@ -215,7 +216,7 @@ const has = (o, test) => { let r = false; o.traverse((c) => { if (test(c)) r = t
 // probes and reflection photos are drawn outside it and still see the whole zone.
 export class Cells {
   constructor(game) {
-    this.game = game; this.zones = []; this.enabled = true; this._out = new Map(); this._done = [];
+    this.game = game; this.zones = []; this.enabled = true; this.shadowCull = true; this._out = new Map(); this._done = [];
     if (!game.post) return;
     const post = game.post, render = post.render.bind(post);
     post.render = (scene, camera, opts) => {
@@ -237,6 +238,7 @@ export class Cells {
   _apply(camera) {
     if (!this.enabled) return;
     camera.updateMatrixWorld();
+    this._shadowCull(camera);
     for (const z of this.zones) {
       if (!z.group.visible) continue;
       decide(z, camera, this._out);
@@ -252,7 +254,41 @@ export class Cells {
 
   _restore() {
     const d = this._done;
-    for (let i = 0; i < d.length; i += 4) { d[i].layers.mask = d[i + 1]; d[i].visible = d[i + 2]; d[i].castShadow = d[i + 3]; }
+    // backwards: a mesh changed twice (its room, then its shadow) gets its first state back last
+    for (let i = d.length - 4; i >= 0; i -= 4) { d[i].layers.mask = d[i + 1]; d[i].visible = d[i + 2]; d[i].castShadow = d[i + 3]; }
     d.length = 0;
+  }
+
+  // Shadows that cannot be seen. The sun's shadow map covers about 90 m round the player, and
+  // everything in it is drawn into it every frame: half of that lies behind the camera. A thing
+  // whose shadow (its ball, swept away from the sun as far as the map reaches) misses the view
+  // altogether is left out of the map for this frame. (The light shafts and the water's glitter
+  // only ask the map about places in view, so they lose nothing either.)
+  _shadowCull(camera) {
+    const g = this.game, env = g.env, world = g.world;
+    if (!env || !world || !world.zones || !this.shadowCull) return;
+    const sun = env.sunDir;
+    if (!sun || sun.y <= 0.01 || !env.sun.castShadow) return;
+    _m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    _f.setFromProjectionMatrix(_m);
+    const L = SHADOW_REACH, planes = _f.planes;
+    for (const z of world.zones.values()) {
+      if (!z.group.visible) continue;
+      const n = z.group.children.length;
+      if (!z._casters || z._castersN !== n) { z._castersN = n; z._casters = []; z.group.traverse((o) => { if (o.isMesh && o.castShadow) z._casters.push(o); }); }
+      for (const m of z._casters) {
+        if (!m.castShadow || !m.visible) continue;
+        let bs;
+        if (m.isInstancedMesh) { if (!m.boundingSphere) m.computeBoundingSphere(); bs = m.boundingSphere; }
+        else { if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); bs = m.geometry.boundingSphere; }
+        if (!bs) continue;
+        _sph.copy(bs).applyMatrix4(m.matrixWorld);
+        const r = _sph.radius, c = _sph.center;
+        _c.copy(c).addScaledVector(sun, -L);
+        let out = false;
+        for (const p of planes) { if (p.distanceToPoint(c) < -r && p.distanceToPoint(_c) < -r) { out = true; break; } }
+        if (out) { this._done.push(m, m.layers.mask, m.visible, m.castShadow); m.castShadow = false; }
+      }
+    }
   }
 }

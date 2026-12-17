@@ -49,6 +49,14 @@ import skyhdr
 
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 LAYERS = ['sun', 'sky', 'lamps']
+# The Deep (under water, no sun): only the water's light from above and the lamps, in the probe grid
+WATER_LAYERS = ['sky', 'lamps']
+# glowing surfaces (bulbs, neon, lit windows: exported for the Deep only) as (shader, strength):
+# they light the scene in the lamps layer only
+EMITTERS = []
+# the water's absorption (water_world), switched on for the lamps layer only: the light from the
+# surface is already the light that came down through the water
+WATER = {}
 SETTINGS_VERSION = 5          # change when the bake itself changes (forces a rebake everywhere)
 #                               5: the sky is the game's photographed sky (skyhdr.py)
 
@@ -181,6 +189,12 @@ def make_materials(info, objects):
                 nt.links.new(col, pr.inputs['Base Color'])
                 pr.inputs['Roughness'].default_value = max(0.05, float(m['roughness']))
                 pr.inputs['Metallic'].default_value = float(m['metalness'])
+                e = m.get('emit')
+                if e and max(e) > 0:
+                    k = max(e)
+                    pr.inputs['Emission Color'].default_value = (e[0] / k, e[1] / k, e[2] / k, 1)
+                    pr.inputs['Emission Strength'].default_value = k
+                    EMITTERS.append((pr, k))
                 surf = pr.outputs[0]
                 if kind in ('lm', 'decal'):
                     # the bake's own look at the surface: white, plainly diffuse
@@ -362,6 +376,51 @@ def set_layer(layer, sun, lamps, bg, sky_strength, power):
     for l, p in zip(lamps, power['lamps']):
         l.energy = p if layer == 'lamps' else 0.0
     bg.inputs['Strength'].default_value = sky_strength if layer == 'sky' else 0.0
+    for pr, k in EMITTERS:
+        pr.inputs['Emission Strength'].default_value = k if layer == 'lamps' else 0.0
+    if WATER:
+        nt, out, va = WATER['nt'], WATER['out'], WATER['va']
+        for ln in list(out.inputs['Volume'].links):
+            nt.links.remove(ln)
+        if layer == 'lamps':
+            nt.links.new(va.outputs[0], out.inputs['Volume'])
+
+
+def water_world(info):
+    """Under water (the Deep): no sun, no sky, only the faint light from the surface far above
+    coming down through the water (brightest straight up, almost none from below), and water that
+    swallows light over distance, so a lamp lights its own street and not the whole district."""
+    w = info['water']
+    sc = bpy.context.scene
+    wo = bpy.data.worlds.new('water')
+    sc.world = wo
+    nt = wo.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    out = node(nt, 'ShaderNodeOutputWorld')
+    bg = node(nt, 'ShaderNodeBackground')
+    tc = node(nt, 'ShaderNodeTexCoord')
+    sep = node(nt, 'ShaderNodeSeparateXYZ')
+    nt.links.new(tc.outputs['Generated'], sep.inputs[0])
+    # f = 0 at and below the horizon, 1 straight up (Blender's z is up)
+    mr = node(nt, 'ShaderNodeMapRange')
+    mr.inputs['From Min'].default_value = -0.1
+    mr.inputs['From Max'].default_value = 1.0
+    nt.links.new(sep.outputs['Z'], mr.inputs['Value'])
+    # colour = below + f * (above - below)
+    va_, vb_ = w['below'], w['above']
+    ma = node(nt, 'ShaderNodeVectorMath', operation='MULTIPLY_ADD')
+    nt.links.new(mr.outputs['Result'], ma.inputs[0])
+    ma.inputs[1].default_value = (vb_[0] - va_[0], vb_[1] - va_[1], vb_[2] - va_[2])
+    ma.inputs[2].default_value = (va_[0], va_[1], va_[2])
+    nt.links.new(ma.outputs['Vector'], bg.inputs['Color'])
+    bg.inputs['Strength'].default_value = 1.0
+    nt.links.new(bg.outputs[0], out.inputs['Surface'])
+    va = node(nt, 'ShaderNodeVolumeAbsorption')
+    va.inputs['Density'].default_value = float(w['absorb'])
+    va.inputs['Color'].default_value = (w['tint'][0], w['tint'][1], w['tint'][2], 1)
+    WATER.update(nt=nt, out=out, va=va)
+    return bg, {'model': 'water', 'strength': 1.0, 'water': w}
 
 
 def calibrate_sky(info, bg, sky, tmp):
@@ -494,7 +553,7 @@ def sh_basis(n):
                      0.429043 * (x * x - y * y)], axis=1)
 
 
-def bake_probes(info, sun, lamps, bg, sky_strength, power, samples, cache, depsgraph_objects):
+def bake_probes(info, sun, lamps, bg, sky_strength, power, samples, cache, depsgraph_objects, layers=LAYERS):
     """Light at every probe point: a tiny sphere at each point, invisible to everything, is baked
     to its corners (one value per corner = the light arriving from the way that corner faces), and
     the values are fitted with spherical harmonics. Points buried inside walls or floors are
@@ -539,11 +598,13 @@ def bake_probes(info, sun, lamps, bg, sky_strength, power, samples, cache, depsg
     sc.cycles.samples = samples
     sc.render.bake.target = 'VERTEX_COLORS'
     sc.render.bake.use_pass_color = False
-    result = np.zeros((len(LAYERS), len(pts), 9, 3), dtype=np.float32)
-    for li, layer in enumerate(LAYERS):
+    result = np.zeros((len(layers), len(pts), 9, 3), dtype=np.float32)
+    for li, layer in enumerate(layers):
         set_layer(layer, sun, lamps, bg, sky_strength, power)
-        # things lit by probes also get the live sun and the nearest live lamps directly
-        sc.render.bake.use_pass_direct = layer == 'sky'
+        # things lit by probes also get the live sun and the nearest live lamps directly; in the
+        # Deep only a few of its many lamps and none of its bulbs are live, so there the probes
+        # hold the lamps' direct light too
+        sc.render.bake.use_pass_direct = layer == 'sky' or (layer == 'lamps' and bool(info.get('underwater')))
         sc.render.bake.use_pass_indirect = True
         bpy.ops.object.select_all(action='DESELECT')
         ob.select_set(True)
@@ -575,7 +636,7 @@ def bake_probes(info, sun, lamps, bg, sky_strength, power, samples, cache, depsg
                 back += 1
         bad[i] = back >= 4
     res = gi['res']
-    grid = result.reshape(len(LAYERS), res[2], res[1], res[0], 9, 3)
+    grid = result.reshape(len(layers), res[2], res[1], res[0], 9, 3)
     ok = (~bad).reshape(res[2], res[1], res[0])
     for _ in range(12):
         if ok.all():
@@ -593,7 +654,7 @@ def bake_probes(info, sun, lamps, bg, sky_strength, power, samples, cache, depsg
                         new_ok[iz, iy, ix] = True
         ok = new_ok
     log(f'probes: {int(bad.sum())} of {len(pts)} points were inside walls or floors and took their neighbours\' light')
-    result = grid.reshape(len(LAYERS), len(pts), 9, 3)
+    result = grid.reshape(len(layers), len(pts), 9, 3)
     np.save(f, result)
     bpy.data.objects.remove(ob)
     return result
@@ -743,8 +804,12 @@ def main():
     src = os.path.join(ROOT, 'tools', 'bake', 'cache', a.zone)
     info = json.load(open(os.path.join(src, 'scene.json')))
     lm = info['lightmap']
+    # The Deep's districts have no lightmap pages: only their probe grid is baked (sky = the water's
+    # light from above, lamps = the lamps and the glowing bulbs), keyed by their lamps' places
+    water = bool(info.get('underwater'))
+    layers = WATER_LAYERS if water else LAYERS
     glass = float(info.get('bakeGlass', 1.0))
-    key = (f"{lm['hash']}-v{SETTINGS_VERSION}-s{a.samples}-p{a.probe_samples}" + ('-physical' if a.sky == 'physical' else '')
+    key = (f"{lm['hash'] if lm else info['probeKey']}-v{SETTINGS_VERSION}-s{a.samples}-p{a.probe_samples}" + ('-physical' if a.sky == 'physical' else '')
            + (f'-g{glass:g}' if glass != 1 else ''))
     cache = os.path.join(src, key)
     os.makedirs(cache, exist_ok=True)
@@ -772,11 +837,14 @@ def main():
                     px = np.array(im.pixels[:], dtype=np.float32).reshape(-1, 4)[::97, :3]
                     info['_avg'][m['name']] = list(px.mean(axis=0) * np.array([1, 1, 1]))
         mats = make_materials(info, objects)
-        if not (a.no_join or a.reference or a.ref_only):
+        if lm and not (a.no_join or a.reference or a.ref_only):
             join_for_bake(info, objects)       # (the reference picture gives each mesh its own look: left apart)
         sun, lamps = add_lights(info)
         power = {'sun': sun.energy, 'lamps': [l.energy for l in lamps]}
-        if a.sky == 'photo':
+        if water:
+            bg, sky_report = water_world(info)
+            sky, sky_strength = None, 1.0
+        elif a.sky == 'photo':
             bg, sky_report = photo_world(info)
             sky, sky_strength = None, sky_report['strength']
         else:
@@ -791,12 +859,13 @@ def main():
         static = list(dict.fromkeys(objects[m['name']] for m in info['meshes'] if m['kind'] in ('lm', 'occluder') and m['name'] in objects))
         times = {}
         if not a.ref_only:
-            times = bake_pages(info, objects, mats, sun, lamps, bg, sky_strength, power, a.samples, cache, a.layers.split(','))
+            times = bake_pages(info, objects, mats, sun, lamps, bg, sky_strength, power, a.samples, cache, a.layers.split(',')) if lm else {}
             t0 = time.time()
             if not os.path.exists(os.path.join(cache, 'probes.npy')):
-                bake_probes(info, sun, lamps, bg, sky_strength, power, a.probe_samples, cache, static)
+                bake_probes(info, sun, lamps, bg, sky_strength, power, a.probe_samples, cache, static, layers)
             times['probes'] = time.time() - t0
-            complete = all(os.path.exists(os.path.join(cache, f'{l}-{p}.npy')) for l in LAYERS for p in range(info['lightmap']['pages']))
+            complete = (all(os.path.exists(os.path.join(cache, f'{l}-{p}.npy')) for l in LAYERS for p in range(lm['pages'])) if lm
+                        else os.path.exists(os.path.join(cache, 'probes.npy')))
             if complete:
                 json.dump({'sky_strength': sky_strength, 'sky': sky_report, 'times': times, 'seconds': time.time() - t_start,
                            'samples': a.samples, 'probe_samples': a.probe_samples, 'version': SETTINGS_VERSION}, open(done, 'w'), indent=1)
@@ -808,7 +877,11 @@ def main():
         log(f'nothing changed since the last bake ({key}): using the cached results')
     if not a.no_encode and os.path.exists(done):
         meta = json.load(open(done))
-        encode.write_zone(info, cache, os.path.join(ROOT, 'assets', 'lightmaps', a.zone), LAYERS, meta, probe_points(info['gi']))
+        out = os.path.join(ROOT, 'assets', 'lightmaps', a.zone)
+        if lm:
+            encode.write_zone(info, cache, out, LAYERS, meta, probe_points(info['gi']))
+        else:
+            encode.write_probes(info, cache, out, layers, meta)
     log(f'done in {time.time() - t_start:.0f} s')
 
 

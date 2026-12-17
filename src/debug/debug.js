@@ -51,6 +51,8 @@ export function installDebug(game) {
       if (game.deep && z.deep) { game.deep.settle(m.pos[0], m.pos[1], m.pos[2]); game.world.setCurrent(zoneName); game.world.refreshColliders(); }
       return Object.keys(z.marks);
     },
+    // Resolves when the baked light of every district streamed in so far is loaded.
+    settled() { return game.lightmaps ? game.lightmaps.settled() : Promise.resolve(); },
     // A zone by name; a district of the Deep is built first if it is not there yet.
     _zone(name) {
       if (!game.world.zones.has(name) && game.deep && game.deep.streamer.entries.has(name)) game.deep.load(name);

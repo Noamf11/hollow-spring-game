@@ -45,6 +45,8 @@ if (st.ready) {
   const list = marks === 'none' ? [] : marks === 'all' ? await page.evaluate((z) => window.__game.marks(z), zone) : marks.split(',');
   for (const m of list) {
     const t1 = Date.now();
+    // (a district of the Deep loads its baked light as it streams in: wait for it)
+    await page.evaluate(async ([z, mk]) => { window.__game.mark(z, mk); if (window.__game.settled) await window.__game.settled(); }, [zone, m]);
     const url = await page.evaluate(([z, mk, n]) => { window.__game.mark(z, mk); window.__game.step(n); window.__game.game.post.snapAdapt = true; window.__game.step(1); return window.__game.shot(); }, [zone, m, steps]);
     const file = path.join(out, `${zone}-${m}${tag ? '-' + tag : ''}.png`);
     fs.writeFileSync(file, Buffer.from(url.split(',')[1], 'base64'));

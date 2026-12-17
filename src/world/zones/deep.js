@@ -51,6 +51,10 @@ export function inDeepWater(x, y, z, L = DEEP) {
 //   fill    the water's own faint light on everything (a hemisphere light, murky green-grey from above)
 //   silt    brightness of the floating specks in the water's own light (engine/silt.js)
 export const DEEP_EYE = { evMax: 5, fog: 0.5, base: 0.12, lift: 1.4, rays: 0.9, sil: 0.6, silK: 0.01, bloom: 0.22, bloomFrom: 0.35, fill: 0.11, silt: 3 };
+// A district with baked light (its probe grid: the water's light from above with its shadows, and
+// every lamp and bulb shining on what is near it; see deep.sets.js): the live fill, which has no
+// shadows, is turned down to this share there, and the baked layers count this much.
+export const DEEP_BAKED = { fill: 0.35, sky: 0.2, lamps: 1 };
 
 const DEEP_WEAR = { siltDark: 0.86, growth: 1, tides: [{ box: [DEEP.bounds.x0, DEEP.bounds.z0, DEEP.bounds.x1, DEEP.bounds.z1], y: -6, reach: 4, strength: 1, salt: 0 }] };
 
@@ -140,6 +144,11 @@ export class Deep {
     g.world.add(zone);
     if (g.lamps) g.lamps.addZone(zone);
     this.loaded.push(zone.name);
+    // its baked light, once the file is in (the grids that light the scene are picked again then)
+    if (g.lightmaps) g.lightmaps.loadProbes(zone, DEEP_BAKED).then((ok) => {
+      const cur = g.world.current;
+      if (ok && g.gi && cur && cur.deep) g.gi.setActive([cur.name, ...cur.neighbors]);
+    });
     zone.neighbors = this.loaded;                // (one shared list: see the top of this file)
     const cur = g.world.current;
     zone.group.visible = !!(cur && cur.deep);
@@ -149,6 +158,7 @@ export class Deep {
   _unload(zone) {
     const g = this.game;
     if (g.lamps) g.lamps.removeZone(zone);
+    if (g.lightmaps) g.lightmaps.dropProbes(zone);
     g.world.remove(zone.name);
     this.loaded.splice(this.loaded.indexOf(zone.name), 1);
     zone.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
@@ -194,7 +204,8 @@ export class Deep {
     const g = this.game, env = g.env, W = DEEP.water, E = DEEP_EYE;
     if (env) {
       env.sun.intensity = 0;
-      env.fill.intensity = E.fill; env.fill.color.setRGB(0.36, 0.44, 0.37); env.fill.groundColor.setRGB(0.06, 0.06, 0.05);
+      const cur = g.world.current, baked = !!(cur && g.lightmaps && g.lightmaps.probeZones.has(cur.name));
+      env.fill.intensity = E.fill * (baked ? DEEP_BAKED.fill : 1); env.fill.color.setRGB(0.36, 0.44, 0.37); env.fill.groundColor.setRGB(0.06, 0.06, 0.05);
     }
     GU.uEnvDiffuse.value = 0;
     const fx = g.post && g.post.fx;

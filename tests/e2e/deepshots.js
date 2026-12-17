@@ -53,6 +53,7 @@ for (const zone of (only ? only.split(',') : ZONES)) {
   }
   const marks = await ev((z) => window.__game.marks(z), zone);
   for (const m of marks) {
+    await ev(async ([z, mk]) => { const g = window.__game; g.mark(z, mk); if (g.settled) await g.settled(); }, [zone, m]);
     const out = await ev(([z, mk]) => { const g = window.__game; g.mark(z, mk); g.step(3); g.game.post.snapAdapt = true; g.step(1); const i = g.info(), s = g.stats(); return { url: g.shot(), calls: i.calls, tris: i.tris, mean: s.mean, dark: s.dark }; }, [zone, m]);
     save(`${zone}-${m}`, out); judge(`bookmark ${zone} ${m}`, out);
   }

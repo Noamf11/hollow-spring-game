@@ -73,6 +73,15 @@ export class GI {
     return e;
   }
 
+  // A zone streamed out (the Deep's districts): its grid goes, and with it its picture.
+  removeZone(name) {
+    const e = this.grids.get(name);
+    if (!e) return;
+    this.game.scene.remove(e.grid);
+    if (e.grid.texture && e.grid.texture.dispose) e.grid.texture.dispose();
+    this.grids.delete(name); this.pending.delete(name);
+  }
+
   // Baked probes for a zone (from lightmaps.js): probes = { min, max, res, data }, where data holds
   // per light layer, per probe (x fastest, then y, then z), 9 coefficients of r, g, b.
   // Call while loading, before anything is drawn (it may replace the zone's live grid).

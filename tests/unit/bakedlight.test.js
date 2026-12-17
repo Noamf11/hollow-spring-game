@@ -10,6 +10,7 @@ import { Lightmaps, checkManifest, layerWeights, lampLevel, LM_LOADED, LM_SLOTS,
 import fs from 'node:fs';
 import { GU } from '../../src/engine/materials.js';
 import { GI } from '../../src/engine/gi.js';
+import { probeGrid, probeKey } from '../../src/world/zones/deep.sets.js';
 
 const lum = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 
@@ -191,6 +192,39 @@ test('dusk: the golden and dusk layers cross-fade with the clock, and a zone bak
   assert.ok(GU.uLmW.value[0].x > 0);
   assert.equal(LM_SLOTS, 5);
   GU.uLmOn.value = 0; GU.uLmN.value[0] = 3;
+});
+
+test('the Deep: a district is baked into its probe grid only, loaded as it streams in and dropped as it goes', async () => {
+  // the grid: about 6 m apart across, 4 m up; a huge district gets a coarser one, capped
+  const g = probeGrid({ x0: -42, x1: 42, y0: -46, y1: -12, z0: -240, z1: -98 });
+  assert.deepEqual(g.res, [14, 9, 24]);
+  const big = probeGrid({ x0: -300, x1: 300, y0: -92, y1: -12, z0: -420, z1: -372 });
+  assert.ok(big.res[0] * big.res[1] * big.res[2] <= 9000, JSON.stringify(big.res));
+  // the key follows the lamps, not the level of detail
+  const lamp = (x) => ({ pos: new THREE.Vector3(x, -20, -100), power: 10 });
+  const zone = { name: 'deep.test', cells: [1, 2], lamps: [lamp(1), lamp(2)], probeGrid: { min: [0, 0, 0], max: [2, 2, 3], res: [2, 2, 3] } };
+  zone.probeKey = probeKey(zone);
+  assert.equal(probeKey({ ...zone, lamps: [lamp(1), lamp(2)] }), zone.probeKey);
+  assert.notEqual(probeKey({ ...zone, lamps: [lamp(1), lamp(3)] }), zone.probeKey);
+  const man = { version: 1, encoding: 'probes-only', probeKey: zone.probeKey, probes: { file: 'probes.json', min: [0, 0, 0], max: [2, 2, 3], res: [2, 2, 3], layers: ['sky', 'lamps'] } };
+  const urls = [], set = [], mixed = [], removed = [];
+  const game = { test: true, lmWanted: true, Q: { lm: 1 }, world: { zones: new Map([['deep.test', zone]]) },
+    gi: { on: true, setBaked: (z, p) => set.push([z.name, p.data.length]), mixBaked: (n, w) => mixed.push(w), removeZone: (n) => removed.push(n) } };
+  const warnings = [];
+  const lm = new Lightmaps(game, { fetchJSON: async (u) => { urls.push(u); return man; }, fetchBin: async () => new Float32Array(2 * 12 * 27).fill(1), warn: (t) => warnings.push(t) });
+  const p = lm.loadProbes(zone, { sky: 0.2, lamps: 1 });
+  await lm.settled();
+  assert.equal(await p, true);
+  assert.match(urls[0], /lightmaps\/deep_test\/lightmap\.json$/, 'a dot in the name becomes _ in the folder');
+  assert.deepEqual(set, [['deep.test', 2 * 12 * 27]]);
+  assert.deepEqual(mixed[0], [[0.2, 0.2, 0.2], [1, 1, 1]]);
+  assert.ok(lm.probeZones.has('deep.test'));
+  lm.dropProbes(zone);
+  assert.deepEqual(removed, ['deep.test']); assert.ok(!lm.probeZones.has('deep.test'));
+  // a bake for other lamps is refused, with one warning
+  const lm2 = new Lightmaps(game, { fetchJSON: async () => ({ ...man, probeKey: 'ffffffff' }), warn: (t) => warnings.push(t) });
+  assert.equal(await lm2.loadProbes(zone, { sky: 1, lamps: 1 }), false);
+  assert.match(warnings[0], /other lamps/);
 });
 
 test('baked probes go where three.js reads them (7 sub-volumes, one spare slice each side)', () => {

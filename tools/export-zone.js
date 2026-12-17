@@ -49,7 +49,10 @@ if (!(await page.evaluate(() => window.__game.ready))) fail('the game did not st
 const info = await page.evaluate(async ([zoneName, timeOverride]) => {
   const THREE = await import('three');
   const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
-  const G = window.__game.game, z = G.world.zones.get(zoneName);
+  const G = window.__game.game;
+  // a district of the Deep is streamed in only when you swim near it: build it now
+  if (!G.world.zones.get(zoneName) && G.deep) G.deep.load(zoneName);
+  const z = G.world.zones.get(zoneName);
   if (!z) throw new Error('no zone ' + zoneName);
   z.group.updateMatrixWorld(true);
   const lin = (c) => [c.r, c.g, c.b];
@@ -91,7 +94,9 @@ const info = await page.evaluate(async ([zoneName, timeOverride]) => {
     const name = 'm' + (k++);
     const mesh = new THREE.Mesh(geo, plain(material, extra.matName || material.name || 'mat'));
     mesh.name = name; scene.add(mesh);
-    meshes.push(Object.assign({ name, kind, material: material.name, albedo: albedo(material), roughness: material.roughness ?? 1, metalness: material.metalness ?? 0, tris: geo.attributes.position.count / 3, colors: !!geo.attributes.color }, extra));
+    // In the Deep, glowing surfaces (bulbs, neon, lit windows) light the bake too, in the lamps layer
+    const emit = z.deep && material.emissive && material.emissive.getHex() ? lin(material.emissive).map((v) => v * (material.emissiveIntensity ?? 1)) : undefined;
+    meshes.push(Object.assign({ name, kind, material: material.name, albedo: albedo(material), roughness: material.roughness ?? 1, metalness: material.metalness ?? 0, tris: geo.attributes.position.count / 3, colors: !!geo.attributes.color, emit }, extra));
   };
   // a subset of a non-indexed geometry: the triangles for which keep(t) is true
   const subset = (g, keep, uvFromLm = false, pageOf = null) => {
@@ -112,12 +117,15 @@ const info = await page.evaluate(async ([zoneName, timeOverride]) => {
     return out;
   };
   const kindOf = (m) => m.name === 'glass' ? 'glass' : m.name === 'paintedGlass' ? 'paintedGlass' : m.name === 'decal' ? 'decal' : 'occluder';
-  for (const m of z.full.children) {
+  // (a district of the Deep is made of cells, each with its own still meshes)
+  const still = z.deep ? z.cells.flatMap((c) => (c.group.getObjectByName('full') || c.group).children) : z.full.children;
+  const placed = (m) => !m.matrixWorld.equals(new THREE.Matrix4());
+  for (const m of still) {
     if (!m.isMesh) continue;
     if (m.isInstancedMesh) {
       // every copy written out in place: they block and bounce light like everything else
       const g0 = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, parts = [], M = new THREE.Matrix4();
-      for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); const g = g0.clone(); g.applyMatrix4(M); parts.push(g); }
+      for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); if (placed(m)) M.premultiply(m.matrixWorld); const g = g0.clone(); g.applyMatrix4(M); parts.push(g); }
       const n = parts.reduce((s, p) => s + p.attributes.position.count, 0), geo = new THREE.BufferGeometry();
       for (const name of ['position', 'normal', 'uv']) {
         const s = name === 'uv' ? 2 : 3, arr = new Float32Array(n * s); let o = 0;
@@ -132,13 +140,17 @@ const info = await page.evaluate(async ([zoneName, timeOverride]) => {
       const pages = new Set(), n = g.attributes.position.count / 3, pg = new Int32Array(n);
       for (let t = 0; t < n; t++) { pg[t] = Math.floor(lm.array[t * 9]); pages.add(pg[t]); }
       for (const p of [...pages].sort((a, b) => a - b)) add(subset(g, (t) => pg[t] === p, true, p), m.material, m.material.name === 'decal' ? 'decal' : 'lm', { page: p, from: m.name });
-    } else add(subset(g, () => true), m.material, kindOf(m.material), { from: m.name });
+    } else {
+      const geo = subset(g, () => true);
+      if (placed(m)) geo.applyMatrix4(m.matrixWorld);
+      add(geo, m.material, kindOf(m.material), { from: m.name });
+    }
   }
   // separate objects of the zone: stained windows (coloured glass); lamp globes are left out (the
   // lamps' light starts inside them)
   const lampMeshes = new Set(); for (const l of z.lamps) { lampMeshes.add(l.mesh); for (const g of l.meshes || []) lampMeshes.add(g); }
   for (const e of z.group.children) {
-    if (!e.isMesh || lampMeshes.has(e) || !e.geometry.attributes.position) continue;
+    if (!e.isMesh || e.isInstancedMesh || lampMeshes.has(e) || !e.geometry.attributes.position) continue;
     // steam over warm water is a see-through sheet in the game: in the bake it would be a solid
     // lid over the basin and its rim (the Lyre Fountain's rim came out black)
     if (/^steam:/.test(e.name || '') || e.userData.shadowChunk) continue;
@@ -152,14 +164,15 @@ const info = await page.evaluate(async ([zoneName, timeOverride]) => {
   const env = G.env, keep = env.time, t = timeOverride ?? ((z.bake && z.bake.time) || 0);
   env.apply(t);
   const o = env.sample(t);
-  const sun = { dir: env.sunDir.toArray(), color: lin(env.sun.color), intensity: env.sun.intensity, elevation: o.elev, turn: o.turn, turbidity: o.turb, isMoon: env.isMoon };
+  // (no sun reaches the Deep)
+  const sun = { dir: env.sunDir.toArray(), color: lin(env.sun.color), intensity: z.deep ? 0 : env.sun.intensity, elevation: o.elev, turn: o.turn, turbidity: o.turb, isMoon: env.isMoon };
   const fill = { color: lin(env.fill.color), intensity: o.fillI, ground: lin(env.fill.groundColor) };
   // The photographed sky exactly as the game draws it at that time (skydome.js): which picture(s),
   // how far each is turned and how bright, the haze below the horizon. The bake lights the zone
   // with this same sky (tools/bake/skyhdr.py), so the shadows take the colour of the sky you see.
   let sky = null;
   const dome = env.dome && env.dome.ready ? env.dome : null;
-  if (dome) {
+  if (dome && !z.deep) {
     const u = dome.material.uniforms;
     const pic = (tex, turn, gain) => {
       const [name, s] = Object.entries(dome.skies).find(([, x]) => x.equirect === tex);
@@ -183,7 +196,9 @@ const info = await page.evaluate(async ([zoneName, timeOverride]) => {
     zone: zoneName, glbBytes: glb.byteLength, meshes, lamps, sun, fill, sky, bakeTime: t,
     // (b.bake.glass in the zone file: the share of the sky's light the grimy glass lets in)
     bakeGlass: z.bake && z.bake.glass != null ? z.bake.glass : 1,
-    gi: z.gi, env: z.env, marks: z.marks, fov: G.settings.fov, lightmap: z.lightmap, bounds: [z.bounds.min.toArray(), z.bounds.max.toArray()],
+    gi: z.deep ? z.probeGrid : z.gi, env: z.env, marks: z.marks,
+    // the Deep: under water, baked into its probe grid only (see tools/bake/bake.py, water_world)
+    underwater: !!z.deep, water: z.bakeWater || null, probeKey: z.probeKey || null, fov: G.settings.fov, lightmap: z.lightmap, bounds: [z.bounds.min.toArray(), z.bounds.max.toArray()],
     exposure: o.exp, quality: G.Q.name,
     waters: z.waters.map((w) => ({ id: w.id, x0: w.x0, z0: w.z0, x1: w.x1, z1: w.z1, level: w.level })),
   };

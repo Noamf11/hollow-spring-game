@@ -102,8 +102,42 @@ export class Cells {
     zone.group.traverse((o) => { if (o.isInstancedMesh && o.geometry.userData.figure) kinds.add(o.geometry.userData.figure); });
     for (const k of kinds) { figureGeo(k, 'near'); yield; }
     crowd(zone, this.mats.figure, { near: (k) => figureGeo(k, 'near'), tints: figureTints, watches: figureWatches });
+    // Where its baked light is kept: a grid of points through the district's water, lit offline
+    // by all its lamps and bulbs and by the faint light from the surface (tools/export-zone.js,
+    // tools/bake/bake.py; loaded by engine/lightmaps.js, loadProbes), and a key that changes when
+    // its lamps move, so an old bake is not used.
+    zone.probeGrid = probeGrid(this.area);
+    zone.probeKey = probeKey(zone);
+    zone.bakeWater = BAKE_WATER;
     return zone;
   }
+}
+
+// The water as the bake sees it (tools/bake/bake.py, water_world): the light coming down from the
+// surface (linear colour, straight up; the colour of the water's own fill light in deep.js) and
+// from below (the silt, almost nothing), and how fast the water swallows a lamp's light: about
+// half of it every 12 m, the red first (tint: the share of each colour that the water lets through).
+export const BAKE_WATER = { above: [0.36, 0.44, 0.37], below: [0.02, 0.024, 0.02], absorb: 0.06, tint: [0.55, 0.85, 0.8] };
+
+// The district's light grid: about 6 m between points across and 4 m up, coarser in the biggest
+// districts (at most about 9000 points: a few MB of numbers each).
+export function probeGrid(a, step = 6, ystep = 4, cap = 9000) {
+  const size = [a.x1 - a.x0, a.y1 - a.y0, a.z1 - a.z0];
+  let s = step, res;
+  do {
+    res = [Math.max(2, Math.round(size[0] / s)), Math.max(2, Math.round(size[1] / ystep)), Math.max(2, Math.round(size[2] / s))];
+    s *= 1.1;
+  } while (res[0] * res[1] * res[2] > cap);
+  return { min: [a.x0, a.y0, a.z0], max: [a.x1, a.y1, a.z1], res };
+}
+
+// The same at every level of detail (the lamps and the cells do not change with it).
+export function probeKey(zone) {
+  let h = 2166136261 >>> 0;
+  const mix = (v) => { h = Math.imul(h ^ Math.round(v * 100), 16777619) >>> 0; };
+  mix(zone.cells.length);
+  for (const l of zone.lamps) { mix(l.pos.x); mix(l.pos.y); mix(l.pos.z); mix(l.power); }
+  return h.toString(16).padStart(8, '0');
 }
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
 

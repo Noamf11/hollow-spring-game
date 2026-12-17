@@ -1,0 +1,57 @@
+{
+ "version": 1,
+ "zone": "deep.marionette",
+ "probeKey": "c20ab544",
+ "encoding": "probes-only",
+ "bake": {
+  "water": {
+   "above": [
+    0.36,
+    0.44,
+    0.37
+   ],
+   "below": [
+    0.02,
+    0.024,
+    0.02
+   ],
+   "absorb": 0.06,
+   "tint": [
+    0.55,
+    0.85,
+    0.8
+   ]
+  },
+  "samples": 512,
+  "seconds": 16,
+  "date": "2026-12-17",
+  "lamps": 13,
+  "meaning": {
+   "sky": "the water's light from the surface, direct and bounced",
+   "lamps": "all lamps and glowing bulbs, neon and windows, direct and bounced, through the water"
+  }
+ },
+ "probes": {
+  "file": "probes.json",
+  "min": [
+   -75,
+   -42,
+   -95
+  ],
+  "max": [
+   75,
+   -14,
+   115
+  ],
+  "res": [
+   25,
+   7,
+   35
+  ],
+  "layers": [
+   "sky",
+   "lamps"
+  ],
+  "layout": "float32 [layer][probe: x fastest, then y, then z][9 coefficients][r, g, b]"
+ }
+}

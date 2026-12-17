@@ -134,6 +134,13 @@ A first-person exploration game that runs in a browser. You restore an abandoned
 - Time of day: a zone can also be baked at dusk (`--time 2 --as <zone>Dusk`, then
   `tools/bake/dusk.py`; docs/town.md section 9). The game cross-fades the golden and dusk sun and
   sky layers as the clock runs. Rebake both after a change to the zone. The town has it.
+- The Deep's districts are baked as probe grids only (no lightmap pages): the water light from
+  above and every lamp and glowing bulb, through absorbing water (`BAKE_WATER` in
+  `src/world/zones/deep.sets.js`). Per district: `node tools/export-zone.js --zone deep.opera
+  --as deep_opera --port 8174`, then `node tools/bake/remote.js --zone deep_opera --max-usd 0.5`
+  (about 1.5 minutes and $0.02). The grid loads when the district streams in (`Deep._load`);
+  `DEEP_BAKED` in `deep.js` sets how much of each layer is used. A bake only loads if its
+  `probeKey` (the district's lamps) matches; rebake after moving, adding or recolouring a lamp.
 - Materials opt out with `userData.lightmap = false` (glass, leaves) or ask for fewer pixels
   with `userData.lmScale` (hidden concrete). Small repeated props get their light from the baked
   probe grid. Keep a zone's pages under about 12 MB.

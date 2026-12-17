@@ -48,6 +48,30 @@ def layer_range(pages):
     return float(max(1e-3, np.percentile(vals, 99.95) * 1.1))
 
 
+def write_probes(info, cache, out, layers, meta):
+    """A zone baked into its probe grid only (the Deep's districts): lightmap.json and probes.json,
+    no pages. The game checks `probeKey` against the zone it builds (deep.sets.js)."""
+    os.makedirs(out, exist_ok=True)
+    for f in os.listdir(out):
+        if f.endswith('.webp') or f in ('probes.bin', 'probes.json', 'lightmap.json'):
+            os.remove(os.path.join(out, f))
+    import base64
+    pr = np.load(os.path.join(cache, 'probes.npy')).astype('<f4')      # (layers, points, 9, 3)
+    json.dump({'encoding': 'base64 of little-endian float32', 'count': int(pr.size),
+               'data': base64.b64encode(pr.tobytes()).decode('ascii')}, open(os.path.join(out, 'probes.json'), 'w'))
+    manifest = {
+        'version': 1, 'zone': info['zone'], 'probeKey': info['probeKey'], 'encoding': 'probes-only',
+        'bake': {'water': info.get('water'), 'samples': meta['probe_samples'], 'seconds': round(meta['seconds']),
+                 'date': time.strftime('%Y-%m-%d'), 'lamps': len(info['lamps']),
+                 'meaning': {'sky': "the water's light from the surface, direct and bounced",
+                             'lamps': 'all lamps and glowing bulbs, neon and windows, direct and bounced, through the water'}},
+        'probes': {'file': 'probes.json', 'min': info['gi']['min'], 'max': info['gi']['max'], 'res': info['gi']['res'],
+                   'layers': layers, 'layout': 'float32 [layer][probe: x fastest, then y, then z][9 coefficients][r, g, b]'},
+    }
+    json.dump(manifest, open(os.path.join(out, 'lightmap.json'), 'w'), indent=1)
+    print(f"[encode] wrote {out}: probes only, {pr.shape[1]} points, {os.path.getsize(os.path.join(out, 'probes.json')) / 1048576:.2f} MB", flush=True)
+
+
 def write_zone(info, cache, out, layers, meta, probe_pts, rgb_quality=92):
     from PIL import Image
     os.makedirs(out, exist_ok=True)

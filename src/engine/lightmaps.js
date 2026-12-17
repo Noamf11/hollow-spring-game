@@ -110,7 +110,44 @@ export class Lightmaps {
     this.opts = opts;
     this.scale = game.Q && game.Q.lm ? game.Q.lm : 1;   // 0.5: half-size pages (low quality, a quarter of the memory)
     this._w = [];                    // last weights per zone, to skip work when nothing changed
+    this.probeZones = new Set();     // the Deep's districts whose baked probe grid is in use
+    this.pending = new Set();        // their loads under way (settled() waits for them)
   }
+
+  // The Deep's districts are baked into their probe grid only, no pages: the water's light from
+  // the surface ('sky') and every lamp and glowing bulb, neon tube and lit window ('lamps'), seen
+  // through the water. They are streamed in and out as you swim, so this runs then, not at the
+  // start. weights: { sky, lamps } how much each layer counts (deep.js). The Deep's light never
+  // changes (its lamps never went out), so the grid is mixed once.
+  loadProbes(zone, weights) {
+    const p = this._loadProbes(zone, weights).catch((e) => { this._warn(`${zone.name}: ${e && e.message || e}`); return false; });
+    this.pending.add(p); p.finally(() => this.pending.delete(p));
+    return p;
+  }
+
+  async _loadProbes(zone, weights) {
+    const gi = this.game.gi;
+    if (!this.enabled || !zone.probeGrid || !gi || !gi.on) return false;
+    let man = null;
+    try { man = await this._json(this._url(zone.name, 'lightmap.json')); } catch (e) { man = null; }
+    if (!man || man.encoding !== 'probes-only' || !man.probes) { this._warn(`${zone.name}: no baked light found (bake it: see AGENTS.md, "Baked light")`); return false; }
+    if (man.probeKey !== zone.probeKey) { this._warn(`${zone.name}: the baked light is for other lamps (bake ${man.probeKey}, zone now ${zone.probeKey}): bake again`); return false; }
+    const pr = man.probes, count = pr.res[0] * pr.res[1] * pr.res[2];
+    const raw = await this._bin(this._url(zone.name, pr.file));
+    if (raw.length !== pr.layers.length * count * 27) throw new Error(`${pr.file}: ${raw.length} numbers, expected ${pr.layers.length * count * 27}`);
+    if (!this.game.world.zones.has(zone.name)) return false;    // streamed out again meanwhile
+    gi.setBaked(zone, { min: pr.min, max: pr.max, res: pr.res, data: raw });
+    gi.mixBaked(zone.name, pr.layers.map((n) => { const w = weights[n] ?? 0; return [w, w, w]; }));
+    this.probeZones.add(zone.name);
+    return true;
+  }
+
+  dropProbes(zone) {
+    if (this.probeZones.delete(zone.name) && this.game.gi) this.game.gi.removeZone(zone.name);
+  }
+
+  // Resolves once every district's baked light that was asked for is in (tests and pictures).
+  settled() { return Promise.all([...this.pending]); }
 
   _warn(text) {
     // one warning, in test mode only: a player cannot do anything about it, a developer can
@@ -119,7 +156,8 @@ export class Lightmaps {
     (this.opts.warn || console.warn)(`Hollow Spring: baked light not used, live bounce light instead. ${text}`);
   }
 
-  _url(zoneName, file) { return new URL(`../../assets/lightmaps/${zoneName}/${file}`, import.meta.url).href; }
+  // (a district of the Deep, 'deep.opera', keeps its bake in assets/lightmaps/deep_opera/)
+  _url(zoneName, file) { return new URL(`../../assets/lightmaps/${zoneName.replace(/\./g, '_')}/${file}`, import.meta.url).href; }
 
   async _json(url) {
     if (this.opts.fetchJSON) return this.opts.fetchJSON(url);

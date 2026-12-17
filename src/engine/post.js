@@ -214,7 +214,10 @@ export class Post {
           vec3 p = uCamPos + dir * (float(i) + dither) * stepLen;
           vec4 sc = uShadowMatrix * vec4(p, 1.0); sc.xyz /= sc.w;
           if (sc.x > 0.0 && sc.x < 1.0 && sc.y > 0.0 && sc.y < 1.0 && sc.z < 1.0) {
-            float vis = texture(tShadow, vec3(sc.xy, sc.z - 0.0015));
+            // Almost no bias: these points are air, not a surface, so there is no shadow acne to
+            // hide. (A surface's bias, 0.0015 of the map's 220 m depth, lit a third of a metre of
+            // air behind every wall facing the sun: indoors that sheet glowed as white blocks.)
+            float vis = texture(tShadow, vec3(sc.xy, sc.z - 0.00005));
             if (vis > 0.0) sun += vis * sunTint(p);
           }
           vec3 L = p - uSpotPos; float dl = length(L);

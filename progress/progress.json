@@ -1,6 +1,6 @@
 {
   "about": "Where the build of Hollow Spring stands. One file: the progress page (progress/index.html) and the terminal command (npm run progress) both read it. Update it whenever a task starts or finishes. Hours are building time, a guess: low and high. status is done, doing or todo.",
-  "updated": "2026-12-17T17:18:40Z",
+  "updated": "2026-12-17T17:43:00Z",
   "started": "2026-12-14T08:47:00Z",
   "picture": {
     "file": "hall.webp",
@@ -436,6 +436,14 @@
         },
         {
           "t": "Old test failures fixed (staircase walk, attendant, physics, motion): every browser test passes",
+          "s": "done"
+        },
+        {
+          "t": "The town no longer ends in an empty plain: rows of distant houses, a far town and wooded hills all round the square",
+          "s": "done"
+        },
+        {
+          "t": "The Lyre Fountain's water is cloudy mineral water, no longer swimming-pool blue",
           "s": "done"
         }
       ]

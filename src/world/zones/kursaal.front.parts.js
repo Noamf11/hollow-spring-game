@@ -115,7 +115,7 @@ export function balusterGeometry(h = BAL_H - PLINTH - RAIL, detail = 1) {
   // plainer: the same vase and neck, with the small steps of the foot and the top left out and
   // six sides instead of ten (there are hundreds of them; this is most of the foyer's triangles)
   const prof = detail ? [[0.045, 0], [0.045, 0.04], [0.032, 0.06], [0.03, 0.08], [0.05, 0.17], [0.062, 0.27], [0.055, 0.36], [0.034, 0.46], [0.024, 0.54], [0.03, 0.6], [0.04, 0.64], [0.04, 0.7], [0.046, 0.72], [0.046, 0.74]]
-    : [[0.045, 0], [0.045, 0.04], [0.03, 0.08], [0.062, 0.27], [0.034, 0.46], [0.024, 0.54], [0.04, 0.64], [0.046, 0.72], [0.046, 0.74]];
+    : [[0.045, 0], [0.03, 0.08], [0.062, 0.27], [0.024, 0.54], [0.046, 0.72], [0.046, 0.74]];   // (60 triangles: the vase, the neck, the cap)
   return lathe(prof.map(([r, y]) => [r, y * k]), detail ? 10 : 6);
 }
 export function balustrade(b, points, { h = BAL_H, mat = 'giltLeaf', plinthMat = 'marble', pitch = 0.21, posts = true, solid = true } = {}) {

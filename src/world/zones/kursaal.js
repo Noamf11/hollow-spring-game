@@ -30,7 +30,7 @@ export function buildKursaal(mats, { dress = true, detail = 1 } = {}) {
   zone.title = 'the Kursaal';
   // The air in the hall is still and clean (no steam, as in the baths): the sun's shafts through
   // the boards and the broken laylight are a faint haze, not smoke (world.js sets it per zone).
-  zone.haze = 0.012;
+  zone.haze = 0.007;
   // parts that move by themselves or on cue (the fire curtain, the chandelier), by id. (Not
   // zone.movers: that is the physics' list of loose things you can stand on.)
   zone.parts = b.parts || {};

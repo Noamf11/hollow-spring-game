@@ -1,6 +1,6 @@
 {
   "about": "Where the build of Hollow Spring stands. One file: the progress page (progress/index.html) and the terminal command (npm run progress) both read it. Update it whenever a task starts or finishes. Hours are building time, a guess: low and high. status is done, doing or todo.",
-  "updated": "2026-12-17T21:50:00Z",
+  "updated": "2026-12-17T22:20:00Z",
   "started": "2026-12-14T08:47:00Z",
   "picture": {
     "file": "hall.webp",
@@ -207,7 +207,7 @@
         },
         {
           "t": "Water with mirror reflections and caustics; mirror wall in the foyer",
-          "s": "todo"
+          "s": "done"
         },
         {
           "t": "The puzzle: fuse, work lights, winch, the fire curtain, the organ; tokens and score pages",

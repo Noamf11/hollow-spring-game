@@ -16,6 +16,7 @@
 // (shared when playing together), notes 'hotel.note.register', 'hotel.note.photo'.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { T, inBox } from './town.layout.js';
 import { materials } from './greatHall.play.js';
 import { HOTEL_PLACES } from './hotel.js';
@@ -50,11 +51,14 @@ export function playHotel(play, zone, game) {
     pane: new THREE.PlaneGeometry(WING.len - 0.1, WING.h - 0.3).translate(WING.len / 2, WING.h / 2 + 0.08, 0),
     back: new THREE.PlaneGeometry(WING.len - 0.1, WING.h - 0.3).rotateY(Math.PI).translate(WING.len / 2, WING.h / 2 + 0.08, 0),
   };
+  // one mesh per material per wing: the frame's six bars were six draw calls each, and the four
+  // wings with their glass cost the street view 33 calls of a dozen triangles
+  const frameGeo = mergeGeometries(wingGeo.frame), paneGeo = mergeGeometries([wingGeo.pane, wingGeo.back]);
   const wings = JAMMED.map((s, i) => {
     const w = new THREE.Group();
-    for (const g of wingGeo.frame) { const m = new THREE.Mesh(g, M.brass); m.castShadow = true; m.receiveShadow = true; w.add(m); }
+    const fr = new THREE.Mesh(frameGeo, M.brass); fr.castShadow = true; fr.receiveShadow = true; w.add(fr);
     // one wing's pane is cracked across: it took the cart
-    w.add(new THREE.Mesh(wingGeo.pane, glass), new THREE.Mesh(wingGeo.back, glass));
+    w.add(new THREE.Mesh(paneGeo, glass));
     if (i === 1) { const crack = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.006, 0.052).rotateZ(0.35).translate(0.5, 1.3, 0), M.iron); w.add(crack); }
     drum.add(w);
     return w;
@@ -98,6 +102,16 @@ export function playHotel(play, zone, game) {
       const s = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); s.position.set(x, y, 0); s.rotation.y = rot; s.castShadow = true; s.receiveShadow = true; cart.add(s);
     }
     const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.2, 18), M.porcelain); hat.position.set(-0.25, 0.63, 0.05); hat.castShadow = true; cart.add(hat);
+    // then one mesh per material: its fourteen pieces were fourteen draw calls
+    const byMat = new Map();
+    for (const m of [...cart.children]) {
+      m.updateMatrix();
+      const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrix);
+      for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k);
+      if (!byMat.has(m.material)) byMat.set(m.material, []);
+      byMat.get(m.material).push(g); cart.remove(m);
+    }
+    for (const [mat, gs] of byMat) { const mm = new THREE.Mesh(mergeGeometries(gs), mat); mm.castShadow = true; mm.receiveShadow = true; cart.add(mm); }
   }
   let cartBVH = null;
   const cartOwn = [];     // (its own solid never hides it from your aim)

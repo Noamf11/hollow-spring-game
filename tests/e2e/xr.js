@@ -60,6 +60,13 @@ try {
   check(Number.isFinite(ev) && ev > 0.05 && ev !== 1, 'the exposure follows the light', String(ev));
   await page.screenshot({ path: path.resolve(root, shotDir, 'headset.png'), timeout: 120000 });
 
+  // the lamps glow in the headset: switched on, every lit globe of the loaded zones gets its halo
+  const lit = await T(() => { const G = window.__game.game; let n = 0; for (const z of G.world.zones.keys()) { const ls = G.lamps.lampsOf(z); if (ls.length) { G.lamps.set(z, null, true, { instant: true }); n += ls.length; } } return n; });
+  await frames(6);
+  const gl = await T(() => { const X = window.__game.game.xr; return { count: X.glowCount || 0, inScene: !!(X.glow && X.glow.parent) }; });
+  check(lit > 0 && gl.inScene && gl.count > 0 && gl.count <= lit, 'lit lamps glow in the headset', `${gl.count} halos for ${lit} lamps`);
+  await page.screenshot({ path: path.resolve(root, shotDir, 'glow.png'), timeout: 120000 });
+
   // left stick forward: the body walks where the head looks
   const p0 = await T(() => { const G = window.__game.game; return { pos: G.player.position.toArray(), yaw: G.player.yaw }; });
   await T(() => window.__xrdev.controllers.left.updateAxes('thumbstick', 0, -1));
@@ -139,8 +146,8 @@ try {
   await T(() => window.__game.game.xr.exit());
   await page.waitForFunction(() => !window.__game.game.xr.active, null, { timeout: 30000 });
   await wait(1500);
-  const s2 = await T(() => { const G = window.__game.game; return { paused: G.paused, letGo: G.player.input.letGo, stick: G.player.input.stick, w: G.post.w, panel: !!G.xr.panel }; });
-  check(s2.paused && !s2.letGo && !s2.stick && !s2.panel && s2.w > 0, 'leaving VR pauses on the screen, as it was', JSON.stringify(s2));
+  const s2 = await T(() => { const G = window.__game.game; return { paused: G.paused, letGo: G.player.input.letGo, stick: G.player.input.stick, w: G.post.w, panel: !!G.xr.panel, glow: !!G.xr.glow }; });
+  check(s2.paused && !s2.letGo && !s2.stick && !s2.panel && !s2.glow && s2.w > 0, 'leaving VR pauses on the screen, as it was', JSON.stringify(s2));
   check(logs.length === 0, 'console clean', logs.length ? logs.slice(0, 5).join('\n') : 'no errors or warnings');
 } catch (e) {
   check(false, 'ran to the end', String(e && e.stack || e).slice(0, 800));

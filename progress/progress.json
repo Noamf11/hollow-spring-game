@@ -1,6 +1,6 @@
 {
   "about": "Where the build of Hollow Spring stands. One file: the progress page (progress/index.html) and the terminal command (npm run progress) both read it. Update it whenever a task starts or finishes. Hours are building time, a guess: low and high. status is done, doing or todo.",
-  "updated": "2026-12-18T18:45:42Z",
+  "updated": "2026-12-18T19:19:04Z",
   "started": "2026-12-14T08:47:00Z",
   "picture": {
     "file": "hall.webp",
@@ -597,6 +597,10 @@
         },
         {
           "t": "Photo mode saves pictures: Enter writes the path-traced view as a PNG (where downloads are allowed); tests/e2e/photo.js",
+          "s": "done"
+        },
+        {
+          "t": "VR: lit lamps get a soft halo in the headset, in place of the screen's bloom",
           "s": "done"
         },
         {

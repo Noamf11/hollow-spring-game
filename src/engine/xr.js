@@ -6,7 +6,7 @@
 //     and the exposure move into the materials instead: three.js applies them when it draws to the
 //     headset. The exposure still follows the light, like the eye's: every half second a tiny
 //     picture (32 x 16) is taken from the head and its average brightness read back two frames
-//     later, when it is long done.
+//     later, when it is long done. The bloom's halo around lit lamps is drawn instead (_drawGlow).
 //   - The body still walks, swims, climbs and collides as on a screen. The headset only says where
 //     the head looks: the room's floor is laid at the body's feet, turned by the right stick.
 //   - The screen's text (objective, place, what the trigger does, the air) is drawn on a small
@@ -34,6 +34,10 @@ import { patchStandard } from './materials.js';
 const SNAP = (30 * Math.PI) / 180;   // one turn of the right stick
 const DEAD = 0.18;                   // stick travel ignored (sticks never rest exactly at 0)
 const PROBE_EVERY = 0.5;             // seconds between exposure readings
+// The glow around lit lamps, drawn in the headset in place of the screen's bloom (see _drawGlow):
+// how wide the soft disc is (metres), how bright its middle (times the lamp's colour), and how
+// many lamps can glow at once.
+const GLOW = { size: 1.6, strength: 0.9, max: 256 };
 const PANEL = { w: 1024, h: 320, metres: 0.84, dist: 1.25, drop: 0.42, follow: 2.5 };
 
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1);
@@ -97,7 +101,7 @@ export class XR {
       this.yaw = g.player.yaw; g.player.input.stick = this.axes;
       s.addEventListener('end', () => this._ended());
       if (g.dynres) g.dynres.setEnabled(false);   // the headset sets its own size
-      this._buildPanel(); this._buildHands();
+      this._buildPanel(); this._buildHands(); this._buildGlow();
       this.pending = false;
       g.events.emit('xr', { supported: true, active: true });
       return true;
@@ -121,6 +125,7 @@ export class XR {
       for (const m of this.handMesh) { g.scene.remove(m); m.geometry.dispose(); }
       this.handMesh[0].material.dispose(); this.handMesh = null;
     }
+    if (this.glow) { g.scene.remove(this.glow); this.glow.geometry.dispose(); this.glow.material.dispose(); this.glow = null; }
     this.hands = { left: newHand(), right: newHand() };
     if (g.dynres) g.dynres.setEnabled(g.settings.dynres !== false);
     g.camera.fov = g.settings.fov; g.resize();
@@ -192,6 +197,7 @@ export class XR {
     if (this._probeT >= PROBE_EVERY && !(this.probe && this.probe.wait >= 0)) { this._probeT = 0; this._probe(scene); }
     this._updatePanel(g.dt || 1 / 72);
     this._drawHands();
+    this._drawGlow();
     const tm = r.toneMapping, tme = r.toneMappingExposure, cs = r.outputColorSpace;
     r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = this.ev * (g.settings.exposure || 1);   // (the setting is already a multiplier)
     r.outputColorSpace = THREE.SRGBColorSpace;
@@ -304,6 +310,58 @@ export class XR {
   }
 
   // ---- the floating panel: the screen's words, where a headset can show them -----------------
+  // Lamps glow in the headset too. On the screen the bloom pass gives every lit globe a soft halo;
+  // the headset has no post effects (see the top), so the halos are drawn here instead: a soft disc
+  // per lit lamp, all in ONE draw call, added on top of the picture. The disc sits at the globe's
+  // middle and the globe's own front hides its centre, so it shows as a ring of light around the
+  // glass, and a wall in between hides it like it would hide the lamp.
+  _buildGlow() {
+    const n = GLOW.max, geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('aColor', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    geo.setDrawRange(0, 0);
+    // Our own small shader, not PointsMaterial: in the emulated headset PointsMaterial drew nothing
+    // (the cause was not found), while this one does. The disc's size follows the eye's own
+    // projection, its picture height and the distance. The soft edge is in the alpha, so the tone
+    // mapping sees the lamp's colour and the disc only fades it.
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { uSize: { value: GLOW.size }, uHalf: { value: 900 } },
+      vertexShader: `attribute vec3 aColor; uniform float uSize, uHalf; varying vec3 vColor;
+        void main() { vColor = aColor; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
+          gl_PointSize = min(uSize * abs(projectionMatrix[1][1]) * uHalf / max(-mv.z, 0.05), 1000.0); }`,
+      fragmentShader: `varying vec3 vColor;
+        void main() { vec2 d = gl_PointCoord * 2.0 - 1.0; float r2 = dot(d, d); if (r2 > 1.0) discard;
+          gl_FragColor = vec4(vColor, exp(-3.4 * sqrt(r2)) * (1.0 - r2));
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+      transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    this.glow = new THREE.Points(geo, mat);
+    this.glow.name = 'xr.glow'; this.glow.frustumCulled = false; this.glow.renderOrder = 999;
+    this.game.scene.add(this.glow);
+  }
+
+  _drawGlow() {
+    const G = this.glow, lamps = this.game.lamps; if (!G || !lamps) return;
+    const pos = G.geometry.attributes.position, col = G.geometry.attributes.aColor;
+    // (half the height of one eye's picture, in pixels: the disc's size on screen depends on it)
+    const eyes = this.game.renderer.xr.getCamera().cameras;
+    if (eyes.length && eyes[0].viewport.w > 0) G.material.uniforms.uHalf.value = eyes[0].viewport.w / 2;
+    let n = 0;
+    for (const l of lamps.known) {
+      if (n >= GLOW.max) break;
+      const k = l.shown || 0;
+      if (k < 0.01 || !l.mesh.parent || l.mesh.parent.visible === false) continue;
+      pos.setXYZ(n, l.pos.x, l.pos.y, l.pos.z);
+      // (the lamp's colour, leaning warm like its globe; a flickering lamp's halo flickers with it)
+      col.setXYZ(n, (l.color.r * 0.5 + 0.5) * k * GLOW.strength, (l.color.g * 0.5 + 0.38) * k * GLOW.strength, (l.color.b * 0.5 + 0.21) * k * GLOW.strength);
+      n++;
+    }
+    G.geometry.setDrawRange(0, n);
+    if (n) { pos.needsUpdate = true; col.needsUpdate = true; }
+    this.glowCount = n;
+  }
+
   _buildPanel() {
     const c = document.createElement('canvas'); c.width = PANEL.w; c.height = PANEL.h;
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;

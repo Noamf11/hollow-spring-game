@@ -98,8 +98,9 @@ string). Results: `docs/evidence/gpu-a4000-2026-12-18.*.json`. The pod cost abou
 
 ## Where Hollow Spring trails
 
-- VR drawn without the screen's post effects (no ambient occlusion,
-  haze shafts, bloom or film look in the headset); checked in an emulated headset only.
+- VR drawn without the screen's post effects (no ambient occlusion, haze shafts or film look in
+  the headset; since 18 Dec 2026 lit lamps get a drawn halo in place of the bloom); checked in an
+  emulated headset only.
 - It renders with WebGPU where the browser has it; Hollow Spring uses WebGL2 only.
 - No separate performance mode (Lowest and the automatic resolution stand in for it); motion blur only from the
   camera's own movement (things that move on their own are not smeared, and temporal smoothing

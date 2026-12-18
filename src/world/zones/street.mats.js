@@ -26,8 +26,9 @@ export const STREET_SURFACES = {
   houseDamp: ['plaster_damaged', 1.85, { vertexColors: true, macro: 0.8 }],
   brickRed: ['brick_red', 1.0, { color: 0xd2b8a6, roughness: 0.95, macro: 0.85 }],
   dressStone: ['marble_white', 1.5, { color: 0xd8c8a8, roughness: 0.95, macro: 0.9 }],
-  // the shopfronts' timber and the shutters: peeling paint, each in its own colour
-  shopWood: ['wood_peeling', 0.9, { vertexColors: true, roughness: 0.9, macro: 0.5 }],
+  // the shopfronts' timber and the shutters: old painted boards, each in its own colour. (The
+  // peeling-paint photo, tinted, read as camouflage: half of it is bare wood in wavy streaks.)
+  shopWood: ['planks_dark', 1.2, { vertexColors: true, roughness: 0.9, macro: 0.5 }],
   // iron: the shops' roll shutters, the fire brigade's fence, the bottle-green ironwork
   rollShutter: ['shutter_rusty', 1.9, { color: 0x9a8e82, metal: true, roughness: 0.95, macro: 0.6 }],
   fenceIron: ['corrugated_iron', 1.8, { color: 0xb8b0a4, metal: true, roughness: 0.9, macro: 0.7 }],

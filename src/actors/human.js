@@ -461,16 +461,67 @@ export function buildBody(look = {}, seed = 1, { detail = 1, drowned = false, pr
 
   // ---- extras
   if (extra.has('apron')) {
-    // a work apron: a skirt of linen from the waist to below the knees, and a bib up the chest
-    const ap = new THREE.CylinderGeometry(0.182 * W, 0.215 * W, 0.52, q(16, 6), q(4, 2), true, Math.PI / 2 + 0.3, Math.PI - 0.6);
-    ap.scale(1, 1, 0.72).translate(0, 0.76, -0.004);
-    add(ap, (x, y) => mul(C.linen, 0.85 + 0.15 * between(y, 0.5, 1.0)), null, (x, y) => {
+    // A work apron of linen, greyed with use: a skirt from the waist to below the knees, gathered
+    // at the waistband into soft folds that open toward the hem, with a pocket; a bib that lies on
+    // the chest (shaped to the torso below, not a flat board), on a strap round the neck; the
+    // ties hanging at the back. Darker toward the hem, where hands are wiped.
+    const L = mul(C.linen, 0.84);
+    const fold = (x, z) => Math.sin(Math.atan2(x, -z / 0.72) * 9 + 0.7);
+    const ap = new THREE.CylinderGeometry(0.182 * W, 0.224 * W, 0.52, q(30, 8), q(6, 2), true, Math.PI / 2 + 0.3, Math.PI - 0.6);
+    {
+      const P = ap.attributes.position;
+      for (let i = 0; i < P.count; i++) {
+        const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = Math.atan2(x, -z), d = (0.26 - y) / 0.52;   // d: 0 at the waist, 1 at the hem
+        const k = 1 + d * (0.04 * Math.sin(a * 9 + 0.7) + 0.012 * Math.sin(a * 23 + 2.1));
+        P.setX(i, x * k); P.setZ(i, z * k);
+      }
+    }
+    ap.scale(1, 1, 0.72).translate(0, 0.76, -0.004); ap.computeVertexNormals();
+    add(ap, (x, y, z) => {
+      if (y > 0.985) return mul(L, 0.8);                                                   // the waistband
+      const d = between(1.0, y, 0.5), ax = Math.abs(x);
+      let c = mul(L, (0.8 + 0.2 * between(y, 0.5, 0.98)) * (1 - 0.1 * d * (0.5 - 0.5 * fold(x, z))));
+      if (y > 0.76 && y < 0.88 && ax < 0.075 && (y > 0.868 || ax > 0.063)) c = mul(c, 0.78);   // the pocket's seams
+      return c;
+    }, null, (x, y) => {
       if (y > 0.92) return [[hi, 1]];
       const w = clamp((0.92 - y) / 0.4, 0, 1) * 0.85, side = clamp(x / (0.18 * W), -1, 1);
       return [[hi, 1 - w], [ti, w * (0.5 + 0.5 * side)], [tl, w * (0.5 - 0.5 * side)]];
     });
-    const front = 0.166 * W * 0.64 * (build === 'heavy' ? 1.12 : 1) + 0.006;
-    add(new THREE.BoxGeometry(0.2 * W, 0.24, 0.008).translate(0, 1.15, -front), mul(C.linen, 0.95), null, (x, y) => (y < 1.2 ? [[si, 1]] : [[ci, 1]]));
+    // the bib: a grid laid on the front of the torso (the same profile and flattening as above)
+    const front = (x, y) => {
+      let k = 1; while (k < prof.length - 1 && prof[k][1] < y) k++;
+      const [r0, y0] = prof[k - 1], [r1, y1] = prof[k], r = (r0 + (r1 - r0) * clamp((y - y0) / (y1 - y0), 0, 1)) * W;
+      let z = Math.sqrt(Math.max(r * r - x * x, 0)) * 0.64;
+      if (build === 'heavy') z *= 1 + 0.32 * Math.exp(-(((y - 1.08) / 0.11) ** 2));
+      if (fem) z *= 1 + 0.28 * Math.exp(-(((y - 1.24) / 0.065) ** 2));
+      return z;
+    };
+    const bib = new THREE.PlaneGeometry(1, 1, q(6, 2), q(8, 2)).rotateY(Math.PI), BP = bib.attributes.position;   // (facing -z, out of the chest)
+    for (let i = 0; i < BP.count; i++) {
+      const u = BP.getX(i), v = BP.getY(i) + 0.5, y = 1.02 + v * 0.27, x = u * W * (0.2 - 0.03 * v);   // narrower toward the top
+      BP.setXYZ(i, x, y, -(front(x, y) + 0.007));
+    }
+    bib.computeVertexNormals();
+    add(bib, (x, y) => mul(L, 1.04 - 0.08 * between(y, 1.25, 1.05)), null, (x, y) => (y < 1.2 ? [[si, 1]] : [[ci, 1]]));
+    if (midD) {
+      // the strap from the bib's corners round the back of the neck, and the ties at the back
+      const band = (a, b, w, color, bone) => {
+        const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), len = d.length();
+        const g = new THREE.BoxGeometry(w, len, 0.005).translate(0, len / 2, 0);
+        g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate(A.x, A.y, A.z);
+        add(g, color, bone);
+      };
+      for (const sx of [-1, 1]) {
+        const x0 = sx * 0.085 * W;
+        // up the chest on its surface, over the collarbone, round the back of the neck
+        const x1 = sx * 0.07 * W, x2 = sx * 0.06;
+        const pts = [[x0, 1.285, -(front(x0, 1.285) + 0.006)], [x1, 1.39, -(front(x1, 1.39) + 0.006)], [x2, 1.445, -0.035], [x2 + sx * 0.004, 1.455, 0.02], [sx * 0.025, 1.44, 0.064]];
+        for (let k = 0; k + 1 < pts.length; k++) band(pts[k], pts[k + 1], 0.02, mul(L, 0.92), chest);
+        band([sx * 0.02, 1.0, 0.11 * W], [sx * 0.05, 0.72, 0.125 * W], 0.024, mul(L, 0.9), hips);
+      }
+      add(sph([0.03, 0.02, 0.012], 8, 5).translate(0, 1.0, 0.112 * W), mul(L, 0.85), hips);   // the knot
+    }
   }
   if (extra.has('bag')) {
     add(new THREE.BoxGeometry(0.07, 0.18, 0.22).translate(-0.205 * W, 0.94, 0.02), C.leather, hips);

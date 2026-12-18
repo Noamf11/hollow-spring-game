@@ -22,7 +22,9 @@ if (shotDir) fs.mkdirSync(path.resolve(root, shotDir), { recursive: true });
 
 const server = spawn(process.execPath, [path.join(root, 'tools/serve.js'), String(port)], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 400));
-const browser = await chromium.launch({ args: ['--use-gl=angle', (process.env.HS_ANGLE || '--use-angle=swiftshader'), '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });
+// HS_ANGLE, HS_CHANNEL and HS_GPU_ARGS: a real graphics chip (tools/gpu/play.js); SwiftShader otherwise
+const browser = await chromium.launch({ channel: process.env.HS_CHANNEL || undefined, args: ['--use-gl=angle', (process.env.HS_ANGLE || '--use-angle=swiftshader'), '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl',
+  ...(process.env.HS_GPU_ARGS ? process.env.HS_GPU_ARGS.split(' ') : [])] });
 const page = await browser.newPage({ viewport: { width: W, height: H } });
 const logs = [];
 // (the Great Hall's bake is older than its geometry on master: the live bounce light stands in, as in play.js)

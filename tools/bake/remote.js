@@ -7,6 +7,9 @@
 //
 //   node tools/bake/remote.js --zone greatHall [--gpu 4090] [--max-usd 1.00] [--samples 32]
 //        [--probe-samples 512] [--force] [--reference] [--cloud ALL|COMMUNITY|SECURE]
+//   node tools/bake/remote.js --play [--q medium,ultra] [--w 1920] [--h 1080] [--max-usd 0.5]
+//        the game itself on the pod's GPU, in a browser: frame times at every bookmark and the
+//        whole story played through (tools/gpu/play.js); results in shots/gpu/
 //   node tools/bake/remote.js --price       the GPUs available now, with their prices
 //   node tools/bake/remote.js --cleanup     terminate every pod whose name starts with hollow-spring-
 //
@@ -30,6 +33,10 @@ const APT = ['libx11-6', 'libxrender1', 'libxfixes3', 'libxi6', 'libxkbcommon0',
   'libxxf86vm1', 'libgl1', 'libgomp1'];
 // the same versions as tools/bake/.venv (read from it when it exists, so they cannot drift apart)
 const PIP_DEFAULT = { bpy: '5.3.1', numpy: '2.5.5', pillow: '13.0.0' };
+// --play: Node from PyPI (the image has Python only), the same Playwright as this machine, and the
+// libraries through which the browser reaches the NVIDIA driver (Vulkan, EGL)
+const PLAY_SETUP = 'apt=libvulkan1,libegl1,libgl1,libgles2;pip=nodejs-wheel-binaries==24.19.0;npm=playwright@1.63.0';
+const PLAY_FILES = ['package.json', 'tools/serve.js', 'tools/gpu/play.js', 'tests/e2e/gpuperf.js', 'tests/e2e/story.js'];
 // cheap GPUs with at least 16 GB, in the order we try them
 const GPUS = ['NVIDIA GeForce RTX 4090', 'NVIDIA RTX A5000', 'NVIDIA GeForce RTX 3090', 'NVIDIA L4',
   'NVIDIA A40', 'NVIDIA RTX A4500', 'NVIDIA RTX A4000', 'NVIDIA RTX 4000 Ada Generation', 'NVIDIA RTX A6000'];
@@ -147,7 +154,7 @@ export class JobClient {
 /** A result path from the pod, made local; refuses anything outside the places a bake writes. */
 export function safeLocal(root, rel) {
   const norm = path.normalize(rel);
-  if (path.isAbsolute(norm) || norm.startsWith('..') || !/^(assets\/lightmaps|tools\/bake\/cache|shots\/bake)\//.test(norm)) {
+  if (path.isAbsolute(norm) || norm.startsWith('..') || !/^(assets\/lightmaps|tools\/bake\/cache|shots\/bake|shots\/gpu)\//.test(norm)) {
     throw new Error(`refusing result path ${rel}`);
   }
   return path.join(root, norm);
@@ -232,6 +239,10 @@ function args(argv) {
     else if (k === '--reference') a.reference = true;
     else if (k === '--price') a.price = true;
     else if (k === '--cleanup') a.cleanup = true;
+    else if (k === '--play') a.play = true;
+    else if (k === '--q') a.q = v();
+    else if (k === '--w') a.w = Number(v());
+    else if (k === '--h') a.h = Number(v());
     else throw new Error(`unknown option ${k}`);
   }
   if (!(a.maxUsd > 0)) throw new Error('--max-usd must be a positive number');
@@ -288,7 +299,17 @@ async function rent(a, env, name) {
   throw new Error('no GPU could be rented now; try again later or another --gpu');
 }
 
+// --play: what goes to the pod is the published game (the list publish-check writes) and its tests
+function playUploads() {
+  const list = path.join(ROOT, 'shots', 'publish-files.json');
+  if (!fs.existsSync(list)) throw new Error('no shots/publish-files.json: run npm run publish-check first');
+  const files = JSON.parse(fs.readFileSync(list, 'utf8')).map((f) => [path.relative(ROOT, f.path), f.as]);
+  return [...files, ...PLAY_FILES.map((f) => [f, f])];
+}
+
 async function bake(a) {
+  if (a.play) return run(a, { uploads: playUploads(), setup: PLAY_SETUP, mode: 'play', label: 'play',
+    start: { q: a.q || 'medium,ultra', w: a.w || 1920, h: a.h || 1080 }, results: 'gpu' });
   const exp = path.join(ROOT, 'tools', 'bake', 'cache', a.zone);
   for (const f of ['scene.glb', 'scene.json']) {
     if (!fs.existsSync(path.join(exp, f))) throw new Error(`no export: run node tools/export-zone.js --zone ${a.zone} first`);
@@ -305,12 +326,24 @@ async function bake(a) {
     if (!local) throw new Error(`no picture of the sky ${p.name}`);
     skyFiles.push([local, `tools/bake/cache/skies/${p.name}${path.extname(local)}`]);
   }
+  const opts = { zone: a.zone };
+  if (a.samples) opts.samples = a.samples;
+  if (a.probeSamples) opts.probeSamples = a.probeSamples;
+  if (a.force) opts.force = true;
+  if (a.reference) opts.reference = true;
+  return run(a, { uploads: [...uploads.map((r) => [r, r]), ...skyFiles], setup: `apt=${APT.join(',')};pip=${pipVersions().join(',')}`,
+    mode: 'bake', label: a.zone, start: opts, results: a.zone });
+}
+
+// Rents a pod, sends the files, waits for the installs, runs the job, brings the results back;
+// the pod is terminated whatever happens.
+async function run(a, job0) {
+  const { uploads } = job0;
   const token = crypto.randomBytes(24).toString('hex');
   const server = zlib.deflateSync(fs.readFileSync(path.join(HERE, 'jobserver.py'))).toString('base64');
-  const pip = pipVersions();
-  const env = { HS_TOKEN: token, HS_SERVER: server, HS_PORT: String(PORT), HS_WORK: '/work', HS_DEVICE: 'gpu',
-    HS_SETUP: `apt=${APT.join(',')};pip=${pip.join(',')}`, NVIDIA_DRIVER_CAPABILITIES: 'all' };
-  const name = `${POD_PREFIX}${a.zone}-${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}`;
+  const env = { HS_TOKEN: token, HS_SERVER: server, HS_PORT: String(PORT), HS_WORK: '/work', HS_DEVICE: 'gpu', HS_MODE: job0.mode,
+    HS_SETUP: job0.setup, NVIDIA_DRIVER_CAPABILITIES: 'all' };
+  const name = `${POD_PREFIX}${job0.label}-${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}`;
   const t0 = Date.now();
   let pod = null, ended = null;
 
@@ -366,28 +399,24 @@ async function bake(a) {
       await sleep(5000);
     }
     const tUp = Date.now();
-    let sent = 0;
-    for (const [local, rel] of [...uploads.map((r) => [r, r]), ...skyFiles]) {
-      const n = await job.upload(path.join(ROOT, local), rel);
-      sent += n;
-    }
-    say(`sent ${uploads.length + skyFiles.length} files (${(sent / 1e6).toFixed(1)} MB) in ${((Date.now() - tUp) / 1000).toFixed(0)} s`);
+    let sent = 0, next = 0;
+    // a few files at a time: the game is hundreds of small files, each a short request or two
+    const worker = async () => { while (next < uploads.length) { const [local, rel] = uploads[next++]; sent += await job.upload(path.join(ROOT, local), rel); } };
+    await Promise.all(Array.from({ length: Math.min(6, uploads.length) }, worker));
+    say(`sent ${uploads.length} files (${(sent / 1e6).toFixed(1)} MB) in ${((Date.now() - tUp) / 1000).toFixed(0)} s`);
     // the installs run on the pod while we upload; wait for them, showing their log
     const show = (t) => process.stdout.write(t.replace(/^(?=.)/gm, '  | '));
     let { st, off } = await job.follow(show, { stop: (s) => s.setup !== 'running' });
     if (st.setup !== 'done') throw new Error('the setup on the pod failed (see the log above)');
     const tBake = Date.now();
-    const opts = { zone: a.zone };
-    if (a.samples) opts.samples = a.samples;
-    if (a.probeSamples) opts.probeSamples = a.probeSamples;
-    if (a.force) opts.force = true;
-    if (a.reference) opts.reference = true;
-    await job.start(opts);
+    await job.start(job0.start);
     ({ st } = await job.follow(show, { from: off, every: 4000 }));
-    if (st.job !== 'done') throw new Error(`the bake failed on the pod (exit ${st.code})`);
+    // a play run that found problems still brings back what it measured
+    if (st.job !== 'done' && job0.mode !== 'play') throw new Error(`the bake failed on the pod (exit ${st.code})`);
+    if (st.job !== 'done') say(`the play run ended with exit ${st.code}: bringing back what it wrote`);
     const bakeS = (Date.now() - tBake) / 1000;
     const tDown = Date.now();
-    const files = await job.results(a.zone);
+    const files = await job.results(job0.results);
     let got = 0;
     for (const f of files) { await job.download(f, ROOT); got += f.size; }
     say(`brought back ${files.length} files (${(got / 1e6).toFixed(1)} MB) in ${((Date.now() - tDown) / 1000).toFixed(0)} s`);

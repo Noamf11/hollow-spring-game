@@ -1,0 +1,2476 @@
+{
+ "angle": "--use-angle=vulkan",
+ "size": [
+  1920,
+  1080
+ ],
+ "frames": 60,
+ "runs": {
+  "medium": {
+   "chip": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA RTX A4000 (0x000024B0)), NVIDIA)",
+   "loadS": 62.824,
+   "rows": [
+    {
+     "zone": "greatHall",
+     "mark": "nave",
+     "mean": 15.675000001986822,
+     "p95": 17.799999952316284,
+     "max": 28.5,
+     "calls": 194,
+     "tris": 480526,
+     "within": true
+    },
+    {
+     "zone": "greatHall",
+     "mark": "poolside",
+     "mean": 17.083333333333332,
+     "p95": 20.100000023841858,
+     "max": 22.100000023841858,
+     "calls": 181,
+     "tris": 473324,
+     "within": true
+    },
+    {
+     "zone": "greatHall",
+     "mark": "gallery",
+     "mean": 21.506666666269304,
+     "p95": 22.59999990463257,
+     "max": 23.40000009536743,
+     "calls": 193,
+     "tris": 482457,
+     "within": true
+    },
+    {
+     "zone": "greatHall",
+     "mark": "vault",
+     "mean": 19.273333336909612,
+     "p95": 20.700000047683716,
+     "max": 21.200000047683716,
+     "calls": 123,
+     "tris": 462363,
+     "within": true
+    },
+    {
+     "zone": "greatHall",
+     "mark": "aisle",
+     "mean": 24.07333333293597,
+     "p95": 31.399999976158142,
+     "max": 32.700000047683716,
+     "calls": 185,
+     "tris": 475242,
+     "within": true
+    },
+    {
+     "zone": "greatHall",
+     "mark": "dais",
+     "mean": 17.631666666269304,
+     "p95": 19.799999952316284,
+     "max": 25.299999952316284,
+     "calls": 132,
+     "tris": 426976,
+     "within": true
+    },
+    {
+     "zone": "greatHall",
+     "mark": "high",
+     "mean": 20.738333334525425,
+     "p95": 23,
+     "max": 23.399999976158142,
+     "calls": 209,
+     "tris": 483369,
+     "within": true
+    },
+    {
+     "zone": "greatHall",
+     "mark": "cafe",
+     "mean": 21.363333334525425,
+     "p95": 22.59999990463257,
+     "max": 22.899999976158142,
+     "calls": 194,
+     "tris": 479534,
+     "within": true
+    },
+    {
+     "zone": "greatHall",
+     "mark": "floats",
+     "mean": 18.92833333214124,
+     "p95": 21.399999976158142,
+     "max": 25.5,
+     "calls": 181,
+     "tris": 479829,
+     "within": true
+    },
+    {
+     "zone": "greatHall",
+     "mark": "trio",
+     "mean": 18.331666666269303,
+     "p95": 20.700000047683716,
+     "max": 22.699999928474426,
+     "calls": 173,
+     "tris": 481725,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "portico",
+     "mean": 17.94833333293597,
+     "p95": 19.300000071525574,
+     "max": 24.699999928474426,
+     "calls": 289,
+     "tris": 584798,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "vestibule",
+     "mean": 20.85,
+     "p95": 26,
+     "max": 33.59999990463257,
+     "calls": 288,
+     "tris": 521480,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "foyer",
+     "mean": 17.458333333333332,
+     "p95": 19.699999928474426,
+     "max": 23.399999976158142,
+     "calls": 223,
+     "tris": 476457,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "stair",
+     "mean": 18.25,
+     "p95": 19.59999990463257,
+     "max": 20.899999976158142,
+     "calls": 210,
+     "tris": 439201,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "doors",
+     "mean": 18.07833333214124,
+     "p95": 20.5,
+     "max": 21.5,
+     "calls": 210,
+     "tris": 473437,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "stalls",
+     "mean": 23.788333332538606,
+     "p95": 32.200000047683716,
+     "max": 37.200000047683716,
+     "calls": 194,
+     "tris": 312006,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "fromStage",
+     "mean": 18.293333331743877,
+     "p95": 20.899999976158142,
+     "max": 30.700000047683716,
+     "calls": 236,
+     "tris": 456234,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "dressCircle",
+     "mean": 16.786666665474574,
+     "p95": 18.399999976158142,
+     "max": 22.100000023841858,
+     "calls": 203,
+     "tris": 328340,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "laylight",
+     "mean": 17.351666663090388,
+     "p95": 23,
+     "max": 25.399999976158142,
+     "calls": 158,
+     "tris": 289840,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "pit",
+     "mean": 25.705000001192094,
+     "p95": 34.299999952316284,
+     "max": 41.10000002384186,
+     "calls": 191,
+     "tris": 317877,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "flyGrid",
+     "mean": 19.113333332538605,
+     "p95": 23.799999952316284,
+     "max": 24.600000023841858,
+     "calls": 216,
+     "tris": 327641,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "organ",
+     "mean": 20.238333334525425,
+     "p95": 25.299999952316284,
+     "max": 29.899999976158142,
+     "calls": 136,
+     "tris": 265923,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "smBox",
+     "mean": 18.29000000158946,
+     "p95": 20.299999952316284,
+     "max": 21.5,
+     "calls": 202,
+     "tris": 317102,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "stallsBack",
+     "mean": 16.25499999920527,
+     "p95": 18.800000071525574,
+     "max": 21.5,
+     "calls": 213,
+     "tris": 338200,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "upperCircle",
+     "mean": 18.256666668256123,
+     "p95": 20.699999928474426,
+     "max": 23.100000023841858,
+     "calls": 210,
+     "tris": 332538,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "wings",
+     "mean": 18.016666666666666,
+     "p95": 23.700000047683716,
+     "max": 31.699999928474426,
+     "calls": 127,
+     "tris": 121975,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "booth",
+     "mean": 25.536666669448216,
+     "p95": 28.100000023841858,
+     "max": 29.5,
+     "calls": 218,
+     "tris": 405786,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "kursaalSteps",
+     "mean": 19.29333333571752,
+     "p95": 22.899999976158142,
+     "max": 31,
+     "calls": 237,
+     "tris": 452435,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "bandstand",
+     "mean": 34.28333333134651,
+     "p95": 38.199999928474426,
+     "max": 45.39999997615814,
+     "calls": 285,
+     "tris": 608090,
+     "within": false
+    },
+    {
+     "zone": "town",
+     "mark": "buvette",
+     "mean": 33.436666669448215,
+     "p95": 35.39999997615814,
+     "max": 38.700000047683716,
+     "calls": 266,
+     "tris": 586470,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "buvetteInside",
+     "mean": 25.463333332538603,
+     "p95": 27.600000023841858,
+     "max": 29.09999990463257,
+     "calls": 283,
+     "tris": 566603,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "fountain",
+     "mean": 32.36499999761581,
+     "p95": 35.199999928474426,
+     "max": 36.800000071525574,
+     "calls": 251,
+     "tris": 500244,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "lowCorner",
+     "mean": 21.580000001192094,
+     "p95": 27.200000047683716,
+     "max": 31.09999990463257,
+     "calls": 169,
+     "tris": 405854,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "tram",
+     "mean": 21.3,
+     "p95": 23.5,
+     "max": 26.699999928474426,
+     "calls": 277,
+     "tris": 540446,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "tramInside",
+     "mean": 26.83166666428248,
+     "p95": 34.299999952316284,
+     "max": 48.09999990463257,
+     "calls": 294,
+     "tris": 564044,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "colonnade",
+     "mean": 20.214999999602636,
+     "p95": 26.600000023841858,
+     "max": 27.700000047683716,
+     "calls": 208,
+     "tris": 424425,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "cafe",
+     "mean": 18.07833333214124,
+     "p95": 24.5,
+     "max": 24.899999976158142,
+     "calls": 111,
+     "tris": 242463,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "pianoShop",
+     "mean": 17.75333333412806,
+     "p95": 18.899999976158142,
+     "max": 21.100000023841858,
+     "calls": 138,
+     "tris": 347171,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "backRoom",
+     "mean": 14.083333331346513,
+     "p95": 15.899999976158142,
+     "max": 16.300000071525574,
+     "calls": 83,
+     "tris": 176191,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "rueDuParc",
+     "mean": 15.363333332538605,
+     "p95": 19.899999976158142,
+     "max": 22.399999976158142,
+     "calls": 81,
+     "tris": 172596,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "garage",
+     "mean": 14.661666665474574,
+     "p95": 16.100000023841858,
+     "max": 21.899999976158142,
+     "calls": 108,
+     "tris": 269215,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "patisserie",
+     "mean": 17.97000000079473,
+     "p95": 20.5,
+     "max": 21.700000047683716,
+     "calls": 147,
+     "tris": 385812,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "backStair",
+     "mean": 25.363333332538605,
+     "p95": 32.59999990463257,
+     "max": 36.799999952316284,
+     "calls": 297,
+     "tris": 565548,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "upstairs",
+     "mean": 15.728333334128061,
+     "p95": 17.100000023841858,
+     "max": 24.100000023841858,
+     "calls": 115,
+     "tris": 285158,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "northDoor",
+     "mean": 18.908333331346512,
+     "p95": 20.200000047683716,
+     "max": 21.5,
+     "calls": 259,
+     "tris": 534283,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "colonnadeRoof",
+     "mean": 19.92166666587194,
+     "p95": 21.899999976158142,
+     "max": 22.700000047683716,
+     "calls": 191,
+     "tris": 415017,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "square",
+     "mean": 19.058333333333334,
+     "p95": 20.5,
+     "max": 28.399999976158142,
+     "calls": 293,
+     "tris": 567567,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "van",
+     "mean": 17.75,
+     "p95": 22.699999928474426,
+     "max": 28.700000047683716,
+     "calls": 192,
+     "tris": 417782,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "airStation1",
+     "mean": 18.75166666507721,
+     "p95": 20.5,
+     "max": 31.899999976158142,
+     "calls": 170,
+     "tris": 399579,
+     "within": true
+    },
+    {
+     "zone": "baths",
+     "mark": "steamRoof",
+     "mean": 24.9,
+     "p95": 27.399999976158142,
+     "max": 33.39999997615814,
+     "calls": 209,
+     "tris": 484935,
+     "within": true
+    },
+    {
+     "zone": "baths",
+     "mark": "dome",
+     "mean": 14.994999998807907,
+     "p95": 16.399999976158142,
+     "max": 20.399999976158142,
+     "calls": 149,
+     "tris": 368588,
+     "within": true
+    },
+    {
+     "zone": "baths",
+     "mark": "ledge",
+     "mean": 14.629999999205271,
+     "p95": 16.299999952316284,
+     "max": 24.300000071525574,
+     "calls": 178,
+     "tris": 423079,
+     "within": true
+    },
+    {
+     "zone": "baths",
+     "mark": "chimney",
+     "mean": 11.720000000794728,
+     "p95": 13.700000047683716,
+     "max": 15.800000071525574,
+     "calls": 117,
+     "tris": 273477,
+     "within": true
+    },
+    {
+     "zone": "baths",
+     "mark": "lane",
+     "mean": 17.725,
+     "p95": 19.899999976158142,
+     "max": 20.199999928474426,
+     "calls": 196,
+     "tris": 455073,
+     "within": true
+    },
+    {
+     "zone": "baths",
+     "mark": "tank",
+     "mean": 23.22833333214124,
+     "p95": 26.5,
+     "max": 27.600000023841858,
+     "calls": 126,
+     "tris": 294296,
+     "within": true
+    },
+    {
+     "zone": "bathsEntrance",
+     "mark": "ticketHall",
+     "mean": 17.65166666706403,
+     "p95": 18.899999976158142,
+     "max": 20.40000009536743,
+     "calls": 249,
+     "tris": 561208,
+     "within": true
+    },
+    {
+     "zone": "bathsEntrance",
+     "mark": "cloakroom",
+     "mean": 17.964999997615813,
+     "p95": 19.800000071525574,
+     "max": 20.100000023841858,
+     "calls": 231,
+     "tris": 554548,
+     "within": true
+    },
+    {
+     "zone": "bathsEntrance",
+     "mark": "dome",
+     "mean": 16.243333333730696,
+     "p95": 21.300000071525574,
+     "max": 23.100000023841858,
+     "calls": 108,
+     "tris": 220654,
+     "within": true
+    },
+    {
+     "zone": "bathsEntrance",
+     "mark": "southDoor",
+     "mean": 18.22666666507721,
+     "p95": 23.100000023841858,
+     "max": 24.5,
+     "calls": 240,
+     "tris": 559020,
+     "within": true
+    },
+    {
+     "zone": "street",
+     "mark": "street",
+     "mean": 17.761666671435037,
+     "p95": 19.799999952316284,
+     "max": 21,
+     "calls": 256,
+     "tris": 501154,
+     "within": true
+    },
+    {
+     "zone": "street",
+     "mark": "bridge",
+     "mean": 13.819999998807907,
+     "p95": 16.5,
+     "max": 18.299999952316284,
+     "calls": 138,
+     "tris": 326526,
+     "within": true
+    },
+    {
+     "zone": "street",
+     "mark": "bridgeDown",
+     "mean": 18.836666667461394,
+     "p95": 24.5,
+     "max": 25,
+     "calls": 203,
+     "tris": 455428,
+     "within": true
+    },
+    {
+     "zone": "street",
+     "mark": "bathFront",
+     "mean": 16.0183333337307,
+     "p95": 17.100000023841858,
+     "max": 17.600000023841858,
+     "calls": 160,
+     "tris": 314599,
+     "within": true
+    },
+    {
+     "zone": "street",
+     "mark": "hotelFront",
+     "mean": 18.788333334525426,
+     "p95": 25.799999952316284,
+     "max": 27.399999976158142,
+     "calls": 178,
+     "tris": 313006,
+     "within": true
+    },
+    {
+     "zone": "street",
+     "mark": "pharmacy",
+     "mean": 13.670000000794728,
+     "p95": 15.100000023841858,
+     "max": 17.700000047683716,
+     "calls": 106,
+     "tris": 290795,
+     "within": true
+    },
+    {
+     "zone": "street",
+     "mark": "flood",
+     "mean": 12.449999998013178,
+     "p95": 14.799999952316284,
+     "max": 17.399999976158142,
+     "calls": 104,
+     "tris": 294841,
+     "within": true
+    },
+    {
+     "zone": "street",
+     "mark": "side",
+     "mean": 18.29500000079473,
+     "p95": 20.399999976158142,
+     "max": 21,
+     "calls": 262,
+     "tris": 513683,
+     "within": true
+    },
+    {
+     "zone": "hotel",
+     "mark": "lobby",
+     "mean": 14.966666666666667,
+     "p95": 17.100000023841858,
+     "max": 19,
+     "calls": 136,
+     "tris": 287307,
+     "within": true
+    },
+    {
+     "zone": "hotel",
+     "mark": "lodge",
+     "mean": 14.17666666507721,
+     "p95": 15.199999928474426,
+     "max": 17.09999990463257,
+     "calls": 118,
+     "tris": 243808,
+     "within": true
+    },
+    {
+     "zone": "hotel",
+     "mark": "gallery",
+     "mean": 15.418333331743876,
+     "p95": 17,
+     "max": 17.200000047683716,
+     "calls": 165,
+     "tris": 323700,
+     "within": true
+    },
+    {
+     "zone": "hotel",
+     "mark": "elevator",
+     "mean": 15.894999998807908,
+     "p95": 17.799999952316284,
+     "max": 18.5,
+     "calls": 126,
+     "tris": 260621,
+     "within": true
+    },
+    {
+     "zone": "hotel",
+     "mark": "bridgeDoor",
+     "mean": 16.759999998410542,
+     "p95": 23.799999952316284,
+     "max": 27.40000009536743,
+     "calls": 128,
+     "tris": 273203,
+     "within": true
+    },
+    {
+     "zone": "deep.shaft",
+     "mark": "trap",
+     "mean": 13.830000001192094,
+     "p95": 16.799999952316284,
+     "max": 22.40000009536743,
+     "calls": 169,
+     "tris": 289367,
+     "within": true
+    },
+    {
+     "zone": "deep.shaft",
+     "mark": "understage",
+     "mean": 13.02000000079473,
+     "p95": 15,
+     "max": 18.399999976158142,
+     "calls": 106,
+     "tris": 127965,
+     "within": true
+    },
+    {
+     "zone": "deep.opera",
+     "mark": "arrival",
+     "mean": 15.708333331346513,
+     "p95": 19.800000071525574,
+     "max": 26.5,
+     "calls": 191,
+     "tris": 344734,
+     "within": true
+    },
+    {
+     "zone": "deep.opera",
+     "mark": "landing",
+     "mean": 14,
+     "p95": 15.799999952316284,
+     "max": 16.600000023841858,
+     "calls": 190,
+     "tris": 330183,
+     "within": true
+    },
+    {
+     "zone": "deep.opera",
+     "mark": "street",
+     "mean": 14.343333331743876,
+     "p95": 17.100000023841858,
+     "max": 18.100000023841858,
+     "calls": 211,
+     "tris": 455361,
+     "within": true
+    },
+    {
+     "zone": "deep.opera",
+     "mark": "boxes",
+     "mean": 14.39666666785876,
+     "p95": 17.09999990463257,
+     "max": 25.5,
+     "calls": 218,
+     "tris": 380268,
+     "within": true
+    },
+    {
+     "zone": "deep.opera",
+     "mark": "chandelier",
+     "mean": 17.283333333333335,
+     "p95": 19.700000047683716,
+     "max": 21.899999976158142,
+     "calls": 243,
+     "tris": 460458,
+     "within": true
+    },
+    {
+     "zone": "deep.opera",
+     "mark": "stalls",
+     "mean": 20.641666666666666,
+     "p95": 23.299999952316284,
+     "max": 23.600000023841858,
+     "calls": 154,
+     "tris": 360120,
+     "within": true
+    },
+    {
+     "zone": "deep.opera",
+     "mark": "aisle",
+     "mean": 15.181666666269303,
+     "p95": 18.800000071525574,
+     "max": 21.200000047683716,
+     "calls": 169,
+     "tris": 432050,
+     "within": true
+    },
+    {
+     "zone": "deep.opera",
+     "mark": "rows",
+     "mean": 14.629999999205271,
+     "p95": 18.5,
+     "max": 19.700000047683716,
+     "calls": 186,
+     "tris": 522690,
+     "within": true
+    },
+    {
+     "zone": "deep.opera",
+     "mark": "stage",
+     "mean": 19.65499999920527,
+     "p95": 25.600000023841858,
+     "max": 32.60000002384186,
+     "calls": 145,
+     "tris": 201918,
+     "within": true
+    },
+    {
+     "zone": "deep.opera",
+     "mark": "soprano",
+     "mean": 21.12666666507721,
+     "p95": 28.200000047683716,
+     "max": 29.5,
+     "calls": 180,
+     "tris": 205491,
+     "within": true
+    },
+    {
+     "zone": "deep.opera",
+     "mark": "faces",
+     "mean": 14.004999999205271,
+     "p95": 15.300000071525574,
+     "max": 15.700000047683716,
+     "calls": 234,
+     "tris": 566872,
+     "within": true
+    },
+    {
+     "zone": "deep.opera",
+     "mark": "conductor",
+     "mean": 14.460000000397365,
+     "p95": 24.90000009536743,
+     "max": 25.700000047683716,
+     "calls": 203,
+     "tris": 264598,
+     "within": true
+    },
+    {
+     "zone": "deep.opera",
+     "mark": "pit",
+     "mean": 15.52000000079473,
+     "p95": 17.699999928474426,
+     "max": 18,
+     "calls": 147,
+     "tris": 349953,
+     "within": true
+    },
+    {
+     "zone": "deep.cabaret",
+     "mark": "arrival",
+     "mean": 18.536666669448216,
+     "p95": 20.699999928474426,
+     "max": 21.800000071525574,
+     "calls": 201,
+     "tris": 165608,
+     "within": true
+    },
+    {
+     "zone": "deep.cabaret",
+     "mark": "lane",
+     "mean": 19.016666666666666,
+     "p95": 22.5,
+     "max": 29,
+     "calls": 184,
+     "tris": 195377,
+     "within": true
+    },
+    {
+     "zone": "deep.cabaret",
+     "mark": "square",
+     "mean": 20.2316666662693,
+     "p95": 24,
+     "max": 27.799999952316284,
+     "calls": 189,
+     "tris": 160354,
+     "within": true
+    },
+    {
+     "zone": "deep.cabaret",
+     "mark": "dancers",
+     "mean": 19.40499999920527,
+     "p95": 22.799999952316284,
+     "max": 27.5,
+     "calls": 156,
+     "tris": 108405,
+     "within": true
+    },
+    {
+     "zone": "deep.cabaret",
+     "mark": "drinkers",
+     "mean": 13.698333336909611,
+     "p95": 16.699999928474426,
+     "max": 17.5,
+     "calls": 162,
+     "tris": 159692,
+     "within": true
+    },
+    {
+     "zone": "deep.cabaret",
+     "mark": "tables",
+     "mean": 15.381666666269302,
+     "p95": 21.899999976158142,
+     "max": 24.300000071525574,
+     "calls": 215,
+     "tris": 177589,
+     "within": true
+    },
+    {
+     "zone": "deep.variety",
+     "mark": "arrival",
+     "mean": 12.963333336512248,
+     "p95": 15.900000095367432,
+     "max": 16.899999976158142,
+     "calls": 160,
+     "tris": 470486,
+     "within": true
+    },
+    {
+     "zone": "deep.variety",
+     "mark": "marquee",
+     "mean": 12.718333333730698,
+     "p95": 17.100000023841858,
+     "max": 21.700000047683716,
+     "calls": 166,
+     "tris": 466797,
+     "within": true
+    },
+    {
+     "zone": "deep.variety",
+     "mark": "stalls",
+     "mean": 14.875,
+     "p95": 19.199999928474426,
+     "max": 19.5,
+     "calls": 143,
+     "tris": 482671,
+     "within": true
+    },
+    {
+     "zone": "deep.variety",
+     "mark": "band",
+     "mean": 13.093333333730698,
+     "p95": 16.200000047683716,
+     "max": 17.699999928474426,
+     "calls": 96,
+     "tris": 149805,
+     "within": true
+    },
+    {
+     "zone": "deep.variety",
+     "mark": "row",
+     "mean": 11.301666667064032,
+     "p95": 15.200000047683716,
+     "max": 16,
+     "calls": 113,
+     "tris": 58309,
+     "within": true
+    },
+    {
+     "zone": "deep.rock",
+     "mark": "arrival",
+     "mean": 13.806666666269303,
+     "p95": 16.200000047683716,
+     "max": 18,
+     "calls": 154,
+     "tris": 421681,
+     "within": true
+    },
+    {
+     "zone": "deep.rock",
+     "mark": "crowd",
+     "mean": 12.3,
+     "p95": 14,
+     "max": 17,
+     "calls": 135,
+     "tris": 368505,
+     "within": true
+    },
+    {
+     "zone": "deep.rock",
+     "mark": "stage",
+     "mean": 15.815000001589457,
+     "p95": 20.200000047683716,
+     "max": 21.600000023841858,
+     "calls": 81,
+     "tris": 196389,
+     "within": true
+    },
+    {
+     "zone": "deep.rock",
+     "mark": "stacks",
+     "mean": 12.913333334525426,
+     "p95": 14.799999952316284,
+     "max": 16.600000023841858,
+     "calls": 111,
+     "tris": 299744,
+     "within": true
+    },
+    {
+     "zone": "deep.rock",
+     "mark": "rig",
+     "mean": 13.048333334922791,
+     "p95": 17.600000023841858,
+     "max": 18.600000023841858,
+     "calls": 150,
+     "tris": 412681,
+     "within": true
+    },
+    {
+     "zone": "deep.circus",
+     "mark": "arrival",
+     "mean": 18.868333333730696,
+     "p95": 20.5,
+     "max": 23.300000071525574,
+     "calls": 128,
+     "tris": 194583,
+     "within": true
+    },
+    {
+     "zone": "deep.circus",
+     "mark": "ring",
+     "mean": 12.89666666785876,
+     "p95": 14.399999976158142,
+     "max": 16.399999976158142,
+     "calls": 137,
+     "tris": 425630,
+     "within": true
+    },
+    {
+     "zone": "deep.circus",
+     "mark": "bleachers",
+     "mean": 12.196666667858759,
+     "p95": 12.800000071525574,
+     "max": 14.100000023841858,
+     "calls": 181,
+     "tris": 464493,
+     "within": true
+    },
+    {
+     "zone": "deep.circus",
+     "mark": "wagons",
+     "mean": 12.556666666269303,
+     "p95": 14,
+     "max": 17,
+     "calls": 135,
+     "tris": 257391,
+     "within": true
+    },
+    {
+     "zone": "deep.circus",
+     "mark": "carousel",
+     "mean": 15.560000000397364,
+     "p95": 19.600000023841858,
+     "max": 20.600000023841858,
+     "calls": 177,
+     "tris": 419059,
+     "within": true
+    },
+    {
+     "zone": "deep.circus",
+     "mark": "roof",
+     "mean": 16.673333332935968,
+     "p95": 17.899999976158142,
+     "max": 18.100000023841858,
+     "calls": 132,
+     "tris": 439972,
+     "within": true
+    },
+    {
+     "zone": "deep.marionette",
+     "mark": "arrival",
+     "mean": 10.140000001589458,
+     "p95": 11,
+     "max": 12.400000095367432,
+     "calls": 113,
+     "tris": 131981,
+     "within": true
+    },
+    {
+     "zone": "deep.marionette",
+     "mark": "steps",
+     "mean": 10.433333333333334,
+     "p95": 11.600000023841858,
+     "max": 11.799999952316284,
+     "calls": 71,
+     "tris": 40960,
+     "within": true
+    },
+    {
+     "zone": "deep.marionette",
+     "mark": "square",
+     "mean": 12.004999999205271,
+     "p95": 13,
+     "max": 16.299999952316284,
+     "calls": 147,
+     "tris": 175242,
+     "within": true
+    },
+    {
+     "zone": "deep.marionette",
+     "mark": "puppets",
+     "mean": 10.983333331346511,
+     "p95": 11.700000047683716,
+     "max": 13.600000023841858,
+     "calls": 65,
+     "tris": 53510,
+     "within": true
+    },
+    {
+     "zone": "deep.cliffs",
+     "mark": "arrival",
+     "mean": 14.903333336114883,
+     "p95": 16.5,
+     "max": 18.799999952316284,
+     "calls": 105,
+     "tris": 62528,
+     "within": true
+    },
+    {
+     "zone": "deep.cliffs",
+     "mark": "stage",
+     "mean": 11.186666667461395,
+     "p95": 12.399999976158142,
+     "max": 14.099999904632568,
+     "calls": 63,
+     "tris": 35592,
+     "within": true
+    },
+    {
+     "zone": "deep.cliffs",
+     "mark": "cliffs",
+     "mean": 12.610000000397365,
+     "p95": 13.699999928474426,
+     "max": 16.800000071525574,
+     "calls": 79,
+     "tris": 39925,
+     "within": true
+    },
+    {
+     "zone": "deep.cliffs",
+     "mark": "painted",
+     "mean": 11.689999999602636,
+     "p95": 13,
+     "max": 13.699999928474426,
+     "calls": 52,
+     "tris": 13116,
+     "within": true
+    },
+    {
+     "zone": "deep.crossing",
+     "mark": "arrival",
+     "mean": 12.463333336512248,
+     "p95": 14.899999976158142,
+     "max": 17.100000023841858,
+     "calls": 178,
+     "tris": 201038,
+     "within": true
+    },
+    {
+     "zone": "deep.crossing",
+     "mark": "pit",
+     "mean": 12.186666667461395,
+     "p95": 13.300000071525574,
+     "max": 16.100000023841858,
+     "calls": 178,
+     "tris": 187970,
+     "within": true
+    },
+    {
+     "zone": "deep.crossing",
+     "mark": "singers",
+     "mean": 18.17666666706403,
+     "p95": 21.59999990463257,
+     "max": 21.899999976158142,
+     "calls": 148,
+     "tris": 177713,
+     "within": true
+    },
+    {
+     "zone": "deep.crossing",
+     "mark": "descent",
+     "mean": 15.45,
+     "p95": 16.90000009536743,
+     "max": 18.799999952316284,
+     "calls": 65,
+     "tris": 19927,
+     "within": true
+    }
+   ],
+   "summary": {
+    "views": 121,
+    "medianMs": 17.283333333333335,
+    "worst": {
+     "zone": "town",
+     "mark": "bandstand",
+     "mean": 34.28333333134651,
+     "p95": 38.199999928474426,
+     "max": 45.39999997615814,
+     "calls": 285,
+     "tris": 608090,
+     "within": false
+    },
+    "under16": 56,
+    "consoleLines": 0
+   },
+   "console": []
+  },
+  "ultra": {
+   "chip": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA RTX A4000 (0x000024B0)), NVIDIA)",
+   "loadS": 74.057,
+   "rows": [
+    {
+     "zone": "greatHall",
+     "mark": "nave",
+     "mean": 21.533333337306978,
+     "p95": 25.300000071525574,
+     "max": 32.200000047683716,
+     "calls": 330,
+     "tris": 960331,
+     "within": true
+    },
+    {
+     "zone": "greatHall",
+     "mark": "poolside",
+     "mean": 23.888333336512247,
+     "p95": 33,
+     "max": 34.5,
+     "calls": 312,
+     "tris": 951223,
+     "within": true
+    },
+    {
+     "zone": "greatHall",
+     "mark": "gallery",
+     "mean": 27.354999999205273,
+     "p95": 31.09999990463257,
+     "max": 34.59999990463257,
+     "calls": 326,
+     "tris": 968827,
+     "within": true
+    },
+    {
+     "zone": "greatHall",
+     "mark": "vault",
+     "mean": 19.145000000794727,
+     "p95": 21.799999952316284,
+     "max": 23.5,
+     "calls": 125,
+     "tris": 550207,
+     "within": true
+    },
+    {
+     "zone": "greatHall",
+     "mark": "aisle",
+     "mean": 28.31999999880791,
+     "p95": 31.700000047683716,
+     "max": 34.800000071525574,
+     "calls": 304,
+     "tris": 952763,
+     "within": true
+    },
+    {
+     "zone": "greatHall",
+     "mark": "dais",
+     "mean": 25.013333332538604,
+     "p95": 27.299999952316284,
+     "max": 29.600000023841858,
+     "calls": 213,
+     "tris": 866194,
+     "within": true
+    },
+    {
+     "zone": "greatHall",
+     "mark": "high",
+     "mean": 27.17333333094915,
+     "p95": 31.200000047683716,
+     "max": 33.60000002384186,
+     "calls": 332,
+     "tris": 963876,
+     "within": true
+    },
+    {
+     "zone": "greatHall",
+     "mark": "cafe",
+     "mean": 26.58499999841054,
+     "p95": 28.09999990463257,
+     "max": 29.200000047683716,
+     "calls": 330,
+     "tris": 959339,
+     "within": true
+    },
+    {
+     "zone": "greatHall",
+     "mark": "floats",
+     "mean": 28.894999998807908,
+     "p95": 31.899999976158142,
+     "max": 35.5,
+     "calls": 306,
+     "tris": 968645,
+     "within": true
+    },
+    {
+     "zone": "greatHall",
+     "mark": "trio",
+     "mean": 27.23333333134651,
+     "p95": 30.199999928474426,
+     "max": 31,
+     "calls": 289,
+     "tris": 967363,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "portico",
+     "mean": 18.80333333015442,
+     "p95": 23.100000023841858,
+     "max": 26.699999928474426,
+     "calls": 298,
+     "tris": 911107,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "vestibule",
+     "mean": 26.741666664679844,
+     "p95": 29.299999952316284,
+     "max": 32.700000047683716,
+     "calls": 503,
+     "tris": 1377768,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "foyer",
+     "mean": 23.238333332538605,
+     "p95": 24.5,
+     "max": 32.200000047683716,
+     "calls": 385,
+     "tris": 1220918,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "stair",
+     "mean": 21.375000001986823,
+     "p95": 22.799999952316284,
+     "max": 23.799999952316284,
+     "calls": 345,
+     "tris": 1131182,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "doors",
+     "mean": 23.498333332935967,
+     "p95": 25.5,
+     "max": 26.600000023841858,
+     "calls": 367,
+     "tris": 1212409,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "stalls",
+     "mean": 32.83999999960263,
+     "p95": 38.39999997615814,
+     "max": 47.300000071525574,
+     "calls": 319,
+     "tris": 633147,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "fromStage",
+     "mean": 25.95166666507721,
+     "p95": 27.799999952316284,
+     "max": 29.59999990463257,
+     "calls": 399,
+     "tris": 1128141,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "dressCircle",
+     "mean": 22.77333333492279,
+     "p95": 24.300000071525574,
+     "max": 24.90000009536743,
+     "calls": 329,
+     "tris": 649297,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "laylight",
+     "mean": 16.02333333293597,
+     "p95": 17.600000023841858,
+     "max": 22.199999928474426,
+     "calls": 163,
+     "tris": 316839,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "pit",
+     "mean": 22.29666666587194,
+     "p95": 29.5,
+     "max": 31.700000047683716,
+     "calls": 202,
+     "tris": 341342,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "flyGrid",
+     "mean": 26.395000000794727,
+     "p95": 29.100000023841858,
+     "max": 30.299999952316284,
+     "calls": 320,
+     "tris": 633216,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "organ",
+     "mean": 19.383333331346513,
+     "p95": 21.899999976158142,
+     "max": 24.09999990463257,
+     "calls": 147,
+     "tris": 287480,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "smBox",
+     "mean": 26.006666666269304,
+     "p95": 29.100000023841858,
+     "max": 29.300000071525574,
+     "calls": 328,
+     "tris": 631109,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "stallsBack",
+     "mean": 24.313333332538605,
+     "p95": 26.200000047683716,
+     "max": 26.800000071525574,
+     "calls": 346,
+     "tris": 667999,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "upperCircle",
+     "mean": 28.521666665871937,
+     "p95": 37.700000047683716,
+     "max": 38.5,
+     "calls": 336,
+     "tris": 655067,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "wings",
+     "mean": 15.129999999205271,
+     "p95": 16.40000009536743,
+     "max": 18.199999928474426,
+     "calls": 134,
+     "tris": 139520,
+     "within": true
+    },
+    {
+     "zone": "kursaal",
+     "mark": "booth",
+     "mean": 22.161666665474574,
+     "p95": 24.799999952316284,
+     "max": 25.699999928474426,
+     "calls": 329,
+     "tris": 807777,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "kursaalSteps",
+     "mean": 21.330000001192094,
+     "p95": 23.700000047683716,
+     "max": 24.200000047683716,
+     "calls": 247,
+     "tris": 595822,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "bandstand",
+     "mean": 31.784999998410544,
+     "p95": 34.5,
+     "max": 43,
+     "calls": 298,
+     "tris": 913620,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "buvette",
+     "mean": 25.34833333094915,
+     "p95": 27.699999928474426,
+     "max": 28.699999928474426,
+     "calls": 281,
+     "tris": 887828,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "buvetteInside",
+     "mean": 29.32833333214124,
+     "p95": 31.199999928474426,
+     "max": 32.60000002384186,
+     "calls": 296,
+     "tris": 875389,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "fountain",
+     "mean": 41.67666666507721,
+     "p95": 51.10000002384186,
+     "max": 52,
+     "calls": 401,
+     "tris": 1027237,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "lowCorner",
+     "mean": 26.125,
+     "p95": 27.800000071525574,
+     "max": 31.399999976158142,
+     "calls": 296,
+     "tris": 869552,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "tram",
+     "mean": 22.071666665871938,
+     "p95": 23.59999990463257,
+     "max": 24.299999952316284,
+     "calls": 287,
+     "tris": 708543,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "tramInside",
+     "mean": 23.689999997615814,
+     "p95": 34.09999990463257,
+     "max": 41.39999997615814,
+     "calls": 305,
+     "tris": 756349,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "colonnade",
+     "mean": 22.221666669845582,
+     "p95": 24.299999952316284,
+     "max": 31.40000009536743,
+     "calls": 214,
+     "tris": 564836,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "cafe",
+     "mean": 17.991666666666667,
+     "p95": 19.700000047683716,
+     "max": 21.100000023841858,
+     "calls": 116,
+     "tris": 412716,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "pianoShop",
+     "mean": 18.591666668653488,
+     "p95": 20.299999952316284,
+     "max": 22.200000047683716,
+     "calls": 141,
+     "tris": 475915,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "backRoom",
+     "mean": 15.538333332538604,
+     "p95": 18.100000023841858,
+     "max": 18.800000071525574,
+     "calls": 85,
+     "tris": 222983,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "rueDuParc",
+     "mean": 18.05,
+     "p95": 19.5,
+     "max": 20.700000047683716,
+     "calls": 83,
+     "tris": 215683,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "garage",
+     "mean": 17.631666668256123,
+     "p95": 19.5,
+     "max": 20.100000023841858,
+     "calls": 110,
+     "tris": 344983,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "patisserie",
+     "mean": 20.45166666507721,
+     "p95": 22.300000071525574,
+     "max": 25.100000023841858,
+     "calls": 155,
+     "tris": 528102,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "backStair",
+     "mean": 26.406666666269302,
+     "p95": 31.300000071525574,
+     "max": 36.699999928474426,
+     "calls": 317,
+     "tris": 762665,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "upstairs",
+     "mean": 17.041666664679845,
+     "p95": 18.799999952316284,
+     "max": 19.40000009536743,
+     "calls": 131,
+     "tris": 456828,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "northDoor",
+     "mean": 20.42666666507721,
+     "p95": 22.700000047683716,
+     "max": 24.5,
+     "calls": 279,
+     "tris": 729401,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "colonnadeRoof",
+     "mean": 19.786666665474574,
+     "p95": 21,
+     "max": 26.300000071525574,
+     "calls": 197,
+     "tris": 555428,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "square",
+     "mean": 23.708333331346513,
+     "p95": 25.899999976158142,
+     "max": 27.90000009536743,
+     "calls": 310,
+     "tris": 765266,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "van",
+     "mean": 20.10333333214124,
+     "p95": 21.700000047683716,
+     "max": 22.09999990463257,
+     "calls": 198,
+     "tris": 558205,
+     "within": true
+    },
+    {
+     "zone": "town",
+     "mark": "airStation1",
+     "mean": 21.028333336114883,
+     "p95": 23,
+     "max": 24.200000047683716,
+     "calls": 175,
+     "tris": 536285,
+     "within": true
+    },
+    {
+     "zone": "baths",
+     "mark": "steamRoof",
+     "mean": 17.135000000397365,
+     "p95": 18.399999976158142,
+     "max": 23.299999952316284,
+     "calls": 212,
+     "tris": 659567,
+     "within": true
+    },
+    {
+     "zone": "baths",
+     "mark": "dome",
+     "mean": 17.0683333337307,
+     "p95": 19.59999990463257,
+     "max": 20.100000023841858,
+     "calls": 152,
+     "tris": 555000,
+     "within": true
+    },
+    {
+     "zone": "baths",
+     "mark": "ledge",
+     "mean": 18.906666668256126,
+     "p95": 20.299999952316284,
+     "max": 20.800000071525574,
+     "calls": 182,
+     "tris": 512405,
+     "within": true
+    },
+    {
+     "zone": "baths",
+     "mark": "chimney",
+     "mean": 13.659999998410543,
+     "p95": 14.900000095367432,
+     "max": 15.900000095367432,
+     "calls": 119,
+     "tris": 351445,
+     "within": true
+    },
+    {
+     "zone": "baths",
+     "mark": "lane",
+     "mean": 20.021666665871937,
+     "p95": 21.700000047683716,
+     "max": 23.5,
+     "calls": 199,
+     "tris": 629705,
+     "within": true
+    },
+    {
+     "zone": "baths",
+     "mark": "tank",
+     "mean": 17.463333334525426,
+     "p95": 18.800000071525574,
+     "max": 19.100000023841858,
+     "calls": 128,
+     "tris": 364494,
+     "within": true
+    },
+    {
+     "zone": "bathsEntrance",
+     "mark": "ticketHall",
+     "mean": 23.851666669050854,
+     "p95": 25.699999928474426,
+     "max": 27.200000047683716,
+     "calls": 359,
+     "tris": 1104371,
+     "within": true
+    },
+    {
+     "zone": "bathsEntrance",
+     "mark": "cloakroom",
+     "mean": 19.419999998807906,
+     "p95": 22.09999990463257,
+     "max": 24.300000071525574,
+     "calls": 240,
+     "tris": 688641,
+     "within": true
+    },
+    {
+     "zone": "bathsEntrance",
+     "mark": "dome",
+     "mean": 16.02833333412806,
+     "p95": 18.5,
+     "max": 19,
+     "calls": 111,
+     "tris": 353795,
+     "within": true
+    },
+    {
+     "zone": "bathsEntrance",
+     "mark": "southDoor",
+     "mean": 20.9816666662693,
+     "p95": 22.399999976158142,
+     "max": 23,
+     "calls": 250,
+     "tris": 693753,
+     "within": true
+    },
+    {
+     "zone": "street",
+     "mark": "street",
+     "mean": 20.541666668653487,
+     "p95": 25.100000023841858,
+     "max": 32.5,
+     "calls": 273,
+     "tris": 610649,
+     "within": true
+    },
+    {
+     "zone": "street",
+     "mark": "bridge",
+     "mean": 16.42666666507721,
+     "p95": 18.600000023841858,
+     "max": 18.899999976158142,
+     "calls": 145,
+     "tris": 414737,
+     "within": true
+    },
+    {
+     "zone": "street",
+     "mark": "bridgeDown",
+     "mean": 19.389999999602637,
+     "p95": 20.90000009536743,
+     "max": 21.299999952316284,
+     "calls": 218,
+     "tris": 568573,
+     "within": true
+    },
+    {
+     "zone": "street",
+     "mark": "bathFront",
+     "mean": 18.686666665474572,
+     "p95": 20.399999976158142,
+     "max": 20.700000047683716,
+     "calls": 162,
+     "tris": 413808,
+     "within": true
+    },
+    {
+     "zone": "street",
+     "mark": "hotelFront",
+     "mean": 18.92833333214124,
+     "p95": 21.299999952316284,
+     "max": 22.09999990463257,
+     "calls": 186,
+     "tris": 403327,
+     "within": true
+    },
+    {
+     "zone": "street",
+     "mark": "pharmacy",
+     "mean": 18.39666666785876,
+     "p95": 20.100000023841858,
+     "max": 20.5,
+     "calls": 186,
+     "tris": 554704,
+     "within": true
+    },
+    {
+     "zone": "street",
+     "mark": "flood",
+     "mean": 18.72333333293597,
+     "p95": 25.700000047683716,
+     "max": 31.600000023841858,
+     "calls": 180,
+     "tris": 593880,
+     "within": true
+    },
+    {
+     "zone": "street",
+     "mark": "side",
+     "mean": 19.62833333412806,
+     "p95": 21.700000047683716,
+     "max": 22.699999928474426,
+     "calls": 281,
+     "tris": 632700,
+     "within": true
+    },
+    {
+     "zone": "hotel",
+     "mark": "lobby",
+     "mean": 16.776666665077208,
+     "p95": 18.700000047683716,
+     "max": 20.600000023841858,
+     "calls": 143,
+     "tris": 346911,
+     "within": true
+    },
+    {
+     "zone": "hotel",
+     "mark": "lodge",
+     "mean": 15.99833333492279,
+     "p95": 17.700000047683716,
+     "max": 24.5,
+     "calls": 123,
+     "tris": 303108,
+     "within": true
+    },
+    {
+     "zone": "hotel",
+     "mark": "gallery",
+     "mean": 17.32666666905085,
+     "p95": 19.299999952316284,
+     "max": 20.100000023841858,
+     "calls": 177,
+     "tris": 391382,
+     "within": true
+    },
+    {
+     "zone": "hotel",
+     "mark": "elevator",
+     "mean": 15.47333333492279,
+     "p95": 17,
+     "max": 17.299999952316284,
+     "calls": 130,
+     "tris": 318517,
+     "within": true
+    },
+    {
+     "zone": "hotel",
+     "mark": "bridgeDoor",
+     "mean": 14.864999999602636,
+     "p95": 16.899999976158142,
+     "max": 17.700000047683716,
+     "calls": 134,
+     "tris": 332575,
+     "within": true
+    },
+    {
+     "zone": "deep.shaft",
+     "mark": "trap",
+     "mean": 13.836666669448217,
+     "p95": 17.200000047683716,
+     "max": 20.09999990463257,
+     "calls": 171,
+     "tris": 289369,
+     "within": true
+    },
+    {
+     "zone": "deep.shaft",
+     "mark": "understage",
+     "mean": 14.026666667064031,
+     "p95": 16.199999928474426,
+     "max": 24.200000047683716,
+     "calls": 108,
+     "tris": 127967,
+     "within": true
+    },
+    {
+     "zone": "deep.opera",
+     "mark": "arrival",
+     "mean": 17.743333333730696,
+     "p95": 20.199999928474426,
+     "max": 25.200000047683716,
+     "calls": 193,
+     "tris": 344736,
+     "within": true
+    },
+    {
+     "zone": "deep.opera",
+     "mark": "landing",
+     "mean": 16.218333333730698,
+     "p95": 18,
+     "max": 22.899999976158142,
+     "calls": 192,
+     "tris": 330185,
+     "within": true
+    },
+    {
+     "zone": "deep.opera",
+     "mark": "street",
+     "mean": 16.246666667858758,
+     "p95": 18,
+     "max": 20.200000047683716,
+     "calls": 215,
+     "tris": 455431,
+     "within": true
+    },
+    {
+     "zone": "deep.opera",
+     "mark": "boxes",
+     "mean": 15.275,
+     "p95": 16.799999952316284,
+     "max": 17,
+     "calls": 220,
+     "tris": 380270,
+     "within": true
+    },
+    {
+     "zone": "deep.opera",
+     "mark": "chandelier",
+     "mean": 18.071666665871938,
+     "p95": 19.399999976158142,
+     "max": 21.100000023841858,
+     "calls": 247,
+     "tris": 460528,
+     "within": true
+    },
+    {
+     "zone": "deep.opera",
+     "mark": "stalls",
+     "mean": 14.151666667064031,
+     "p95": 15.400000095367432,
+     "max": 15.600000023841858,
+     "calls": 156,
+     "tris": 360122,
+     "within": true
+    },
+    {
+     "zone": "deep.opera",
+     "mark": "aisle",
+     "mean": 15.418333333730697,
+     "p95": 17.299999952316284,
+     "max": 18.40000009536743,
+     "calls": 171,
+     "tris": 432052,
+     "within": true
+    },
+    {
+     "zone": "deep.opera",
+     "mark": "rows",
+     "mean": 15.00166666706403,
+     "p95": 17.5,
+     "max": 19,
+     "calls": 190,
+     "tris": 522760,
+     "within": true
+    },
+    {
+     "zone": "deep.opera",
+     "mark": "stage",
+     "mean": 14.796666665871937,
+     "p95": 16,
+     "max": 16.5,
+     "calls": 149,
+     "tris": 201988,
+     "within": true
+    },
+    {
+     "zone": "deep.opera",
+     "mark": "soprano",
+     "mean": 15.165000001589457,
+     "p95": 18.899999976158142,
+     "max": 21.09999990463257,
+     "calls": 182,
+     "tris": 205493,
+     "within": true
+    },
+    {
+     "zone": "deep.opera",
+     "mark": "faces",
+     "mean": 15.964999999602636,
+     "p95": 17.200000047683716,
+     "max": 18.199999928474426,
+     "calls": 238,
+     "tris": 566942,
+     "within": true
+    },
+    {
+     "zone": "deep.opera",
+     "mark": "conductor",
+     "mean": 16.92500000198682,
+     "p95": 20.200000047683716,
+     "max": 24.100000023841858,
+     "calls": 207,
+     "tris": 264668,
+     "within": true
+    },
+    {
+     "zone": "deep.opera",
+     "mark": "pit",
+     "mean": 18.16500000158946,
+     "p95": 21.199999928474426,
+     "max": 26.5,
+     "calls": 149,
+     "tris": 349955,
+     "within": true
+    },
+    {
+     "zone": "deep.cabaret",
+     "mark": "arrival",
+     "mean": 16.07666666507721,
+     "p95": 18,
+     "max": 22.799999952316284,
+     "calls": 203,
+     "tris": 165610,
+     "within": true
+    },
+    {
+     "zone": "deep.cabaret",
+     "mark": "lane",
+     "mean": 13.845000000794728,
+     "p95": 15,
+     "max": 21.200000047683716,
+     "calls": 186,
+     "tris": 195379,
+     "within": true
+    },
+    {
+     "zone": "deep.cabaret",
+     "mark": "square",
+     "mean": 12.545000000794728,
+     "p95": 13.5,
+     "max": 15.199999928474426,
+     "calls": 191,
+     "tris": 160356,
+     "within": true
+    },
+    {
+     "zone": "deep.cabaret",
+     "mark": "dancers",
+     "mean": 14.591666666666667,
+     "p95": 16.700000047683716,
+     "max": 17.200000047683716,
+     "calls": 156,
+     "tris": 108339,
+     "within": true
+    },
+    {
+     "zone": "deep.cabaret",
+     "mark": "drinkers",
+     "mean": 16.156666666269302,
+     "p95": 17.600000023841858,
+     "max": 18.700000047683716,
+     "calls": 164,
+     "tris": 159694,
+     "within": true
+    },
+    {
+     "zone": "deep.cabaret",
+     "mark": "tables",
+     "mean": 15.586666667461396,
+     "p95": 17.299999952316284,
+     "max": 17.399999976158142,
+     "calls": 217,
+     "tris": 177591,
+     "within": true
+    },
+    {
+     "zone": "deep.variety",
+     "mark": "arrival",
+     "mean": 16.70333333412806,
+     "p95": 23.699999928474426,
+     "max": 24.600000023841858,
+     "calls": 162,
+     "tris": 470488,
+     "within": true
+    },
+    {
+     "zone": "deep.variety",
+     "mark": "marquee",
+     "mean": 14.775000001986822,
+     "p95": 18,
+     "max": 19.5,
+     "calls": 168,
+     "tris": 466799,
+     "within": true
+    },
+    {
+     "zone": "deep.variety",
+     "mark": "stalls",
+     "mean": 14.431666666269303,
+     "p95": 16.5,
+     "max": 17.09999990463257,
+     "calls": 145,
+     "tris": 482673,
+     "within": true
+    },
+    {
+     "zone": "deep.variety",
+     "mark": "band",
+     "mean": 13.256666666269302,
+     "p95": 15.5,
+     "max": 17.799999952316284,
+     "calls": 98,
+     "tris": 149807,
+     "within": true
+    },
+    {
+     "zone": "deep.variety",
+     "mark": "row",
+     "mean": 20,
+     "p95": 25,
+     "max": 25.899999976158142,
+     "calls": 117,
+     "tris": 58379,
+     "within": true
+    },
+    {
+     "zone": "deep.rock",
+     "mark": "arrival",
+     "mean": 13.47666666507721,
+     "p95": 15.599999904632568,
+     "max": 16.90000009536743,
+     "calls": 156,
+     "tris": 421683,
+     "within": true
+    },
+    {
+     "zone": "deep.rock",
+     "mark": "crowd",
+     "mean": 11.405000001192093,
+     "p95": 12.699999928474426,
+     "max": 20.399999976158142,
+     "calls": 137,
+     "tris": 368507,
+     "within": true
+    },
+    {
+     "zone": "deep.rock",
+     "mark": "stage",
+     "mean": 12.475,
+     "p95": 14.5,
+     "max": 15.199999928474426,
+     "calls": 83,
+     "tris": 196391,
+     "within": true
+    },
+    {
+     "zone": "deep.rock",
+     "mark": "stacks",
+     "mean": 13.323333332935968,
+     "p95": 14.699999928474426,
+     "max": 14.899999976158142,
+     "calls": 113,
+     "tris": 299746,
+     "within": true
+    },
+    {
+     "zone": "deep.rock",
+     "mark": "rig",
+     "mean": 13.62333333293597,
+     "p95": 15,
+     "max": 15.199999928474426,
+     "calls": 152,
+     "tris": 412683,
+     "within": true
+    },
+    {
+     "zone": "deep.circus",
+     "mark": "arrival",
+     "mean": 13.045000000794728,
+     "p95": 14.100000023841858,
+     "max": 15.399999976158142,
+     "calls": 130,
+     "tris": 194585,
+     "within": true
+    },
+    {
+     "zone": "deep.circus",
+     "mark": "ring",
+     "mean": 13.071666667858759,
+     "p95": 14.799999952316284,
+     "max": 18.90000009536743,
+     "calls": 139,
+     "tris": 425632,
+     "within": true
+    },
+    {
+     "zone": "deep.circus",
+     "mark": "bleachers",
+     "mean": 15.84666666785876,
+     "p95": 22.300000071525574,
+     "max": 24.800000071525574,
+     "calls": 183,
+     "tris": 464495,
+     "within": true
+    },
+    {
+     "zone": "deep.circus",
+     "mark": "wagons",
+     "mean": 15.079999999205272,
+     "p95": 21.200000047683716,
+     "max": 21.699999928474426,
+     "calls": 139,
+     "tris": 257461,
+     "within": true
+    },
+    {
+     "zone": "deep.circus",
+     "mark": "carousel",
+     "mean": 23.2,
+     "p95": 28.600000023841858,
+     "max": 31.300000071525574,
+     "calls": 179,
+     "tris": 419061,
+     "within": true
+    },
+    {
+     "zone": "deep.circus",
+     "mark": "roof",
+     "mean": 13.118333331743877,
+     "p95": 17.09999990463257,
+     "max": 18.5,
+     "calls": 134,
+     "tris": 439974,
+     "within": true
+    },
+    {
+     "zone": "deep.marionette",
+     "mark": "arrival",
+     "mean": 11.00166666706403,
+     "p95": 12.5,
+     "max": 13,
+     "calls": 115,
+     "tris": 131983,
+     "within": true
+    },
+    {
+     "zone": "deep.marionette",
+     "mark": "steps",
+     "mean": 14.311666665474574,
+     "p95": 16.299999952316284,
+     "max": 18.199999928474426,
+     "calls": 73,
+     "tris": 40962,
+     "within": true
+    },
+    {
+     "zone": "deep.marionette",
+     "mark": "square",
+     "mean": 14.928333332141241,
+     "p95": 17.399999976158142,
+     "max": 18.100000023841858,
+     "calls": 149,
+     "tris": 175244,
+     "within": true
+    },
+    {
+     "zone": "deep.marionette",
+     "mark": "puppets",
+     "mean": 13.336666669448217,
+     "p95": 14.5,
+     "max": 15.100000023841858,
+     "calls": 67,
+     "tris": 53512,
+     "within": true
+    },
+    {
+     "zone": "deep.cliffs",
+     "mark": "arrival",
+     "mean": 16.266666666666666,
+     "p95": 21,
+     "max": 21.899999976158142,
+     "calls": 107,
+     "tris": 62530,
+     "within": true
+    },
+    {
+     "zone": "deep.cliffs",
+     "mark": "stage",
+     "mean": 11.776666667064031,
+     "p95": 13.799999952316284,
+     "max": 14.400000095367432,
+     "calls": 67,
+     "tris": 35662,
+     "within": true
+    },
+    {
+     "zone": "deep.cliffs",
+     "mark": "cliffs",
+     "mean": 13.908333335320155,
+     "p95": 17,
+     "max": 20.59999990463257,
+     "calls": 81,
+     "tris": 39927,
+     "within": true
+    },
+    {
+     "zone": "deep.cliffs",
+     "mark": "painted",
+     "mean": 13.35166666706403,
+     "p95": 16.100000023841858,
+     "max": 16.899999976158142,
+     "calls": 54,
+     "tris": 13118,
+     "within": true
+    },
+    {
+     "zone": "deep.crossing",
+     "mark": "arrival",
+     "mean": 13.740000001589458,
+     "p95": 16.299999952316284,
+     "max": 16.90000009536743,
+     "calls": 182,
+     "tris": 201108,
+     "within": true
+    },
+    {
+     "zone": "deep.crossing",
+     "mark": "pit",
+     "mean": 17.189999999602637,
+     "p95": 20.200000047683716,
+     "max": 23,
+     "calls": 182,
+     "tris": 188040,
+     "within": true
+    },
+    {
+     "zone": "deep.crossing",
+     "mark": "singers",
+     "mean": 14.966666664679845,
+     "p95": 19.799999952316284,
+     "max": 21.59999990463257,
+     "calls": 150,
+     "tris": 177715,
+     "within": true
+    },
+    {
+     "zone": "deep.crossing",
+     "mark": "descent",
+     "mean": 11.393333333730698,
+     "p95": 13,
+     "max": 14,
+     "calls": 67,
+     "tris": 19929,
+     "within": true
+    }
+   ],
+   "summary": {
+    "views": 121,
+    "medianMs": 17.743333333730696,
+    "worst": {
+     "zone": "town",
+     "mark": "fountain",
+     "mean": 41.67666666507721,
+     "p95": 51.10000002384186,
+     "max": 52,
+     "calls": 401,
+     "tris": 1027237,
+     "within": true
+    },
+    "under16": 50,
+    "consoleLines": 0
+   },
+   "console": []
+  }
+ }
+}

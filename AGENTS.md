@@ -127,6 +127,10 @@ A first-person exploration game that runs in a browser. You restore an abandoned
     if a run was killed hard, e.g. `kill -9`, which no program can catch).
   - The Runpod key is added by this machine's network proxy to requests to api.runpod.io; the
     code never reads or prints it. Only api.runpod.io (GraphQL) and `*.proxy.runpod.net` are used.
+  - `node tools/bake/remote.js --play [--q medium,ultra] [--max-usd 0.3]` runs the game itself on
+    a rented GPU instead: frame times at every bookmark (`tests/e2e/gpuperf.js`) and the whole
+    story (`tests/e2e/story.js`) in Chrome on the pod's NVIDIA chip (`tools/gpu/play.js`);
+    results in `shots/gpu/`. About 15 minutes and $0.06 on an RTX A4000 (18 Dec 2026).
   - `tools/bake/compare.py A B --png out.png` compares two bakes page by page (MAD, PSNR) and
     puts page 0 of each layer side by side.
   `tools/bake/.venv` is made once with `uv venv` and the `bpy` wheel (Blender as a Python module),

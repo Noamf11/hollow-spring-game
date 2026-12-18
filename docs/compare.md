@@ -4,8 +4,9 @@ What the game that inspired Hollow Spring offers, from its own public page (read
 next to what Hollow Spring has, measured in this repository on 18 Dec 2026. The inspiration
 is not named here and its rooms are not listed (AGENTS.md: it is a quality bar only).
 
-"Ours" figures come from the files and tests named in the last column. Nothing on this page was
-measured on a real graphics chip: this machine draws in software (SwiftShader).
+"Ours" figures come from the files and tests named in the last column. Most were measured on
+this machine, which draws in software (SwiftShader); the frame times and the play-through under
+"On a real graphics chip" ran on a rented NVIDIA RTX A4000.
 
 ## What a player gets
 
@@ -50,6 +51,29 @@ measured on a real graphics chip: this machine draws in software (SwiftShader).
 - The published copy loads with nothing missing and no outside requests
   (`npm run publish-check`).
 
+## On a real graphics chip (18 Dec 2026)
+
+`node tools/bake/remote.js --play` rents a GPU pod, puts the published game and its tests on it,
+and runs them in Chrome on the pod's NVIDIA chip (WebGL through Vulkan, checked by the renderer
+string). Results: `docs/evidence/gpu-a4000-2026-12-18.*.json`. The pod cost about $0.06.
+
+- The whole story, from the van in the square through the Kursaal and the Deep and back to the
+  van, played by `tests/e2e/story.js` at ultra quality: every check passed in 91 s, console
+  clean.
+- Frame times at 1920x1080, all 121 bookmarks of every zone, 60 frames each after 20 of
+  warm-up. Each frame is timed until the chip has finished it, so CPU and GPU work do not
+  overlap as they do in a normal browser frame; a player's frame rate is at least this.
+
+| Quality | Median frame | Views at 60 fps or better | Views at 30 fps or better | Slowest |
+|---|---|---|---|---|
+| Medium | 17.3 ms | 56 of 121 | 119 of 121 | 34.3 ms (town, bandstand) |
+| Ultra | 17.7 ms | 50 of 121 | 120 of 121 | 41.7 ms (town, fountain) |
+
+  The Deep's districts run at 11-23 ms; the slowest views are on the town square. Medium and
+  ultra are close, so most of a frame here is fixed work per frame, not pixels.
+- One view was over the medium budget there: the bandstand, 608 000 triangles, because the
+  Kursaal's foyer was drawn through its far front door. Fixed the same day: 488 000.
+
 ## Where Hollow Spring trails
 
 - No VR.
@@ -64,9 +88,9 @@ measured on a real graphics chip: this machine draws in software (SwiftShader).
 
 - How bright the highlights really get on a MacBook Pro's HDR panel: the test above checks
   everything up to the panel, not the panel. Needs the real Mac.
-- Frame rate on a real graphics chip (target: 60 frames a second at ultra on an M5 Pro). Needs
-  the real Mac.
-- A full play-through by a person, start to end, on a real graphics chip.
+- Frame rate on the target machine (60 frames a second at ultra on an M5 Pro). Measured above on
+  an RTX A4000 instead, a chip of roughly that class; the Mac itself is still to do.
+- A full play-through by a person. The automated one on a real chip passed (above).
 
 "Better than the original" is a claim about what a player feels, so it stays a claim until those
 three are done. What the tables show is that Hollow Spring is a different and larger kind of

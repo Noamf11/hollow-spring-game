@@ -70,7 +70,11 @@ function rooms(b) {
   // The seats are 106 000 triangles (1300 of them, instanced). Seen from the vestibule through
   // an arch and then a stalls door, they are a few dark pixels at the end of a dark room: only
   // drawn through an opening that covers at least 1 % of the screen.
-  b.minRect = { seats: 0.01, 'dress:hall': 0.01 };
+  b.minRect = { seats: 0.01, 'dress:hall': 0.01,
+    // the same for the foyer seen from the square: through the far front door and an arch, or a
+    // window, it is a dark patch of a few dozen pixels, and it was 100 000 triangles of the
+    // bandstand's view (over the budget). From the steps and the forecourt the door is big enough.
+    foyer: 0.005, 'dress:foyer': 0.005 };
 
   const xq = (z, x0, x1, y0, y1) => [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]];
   const zq = (x, z0, z1, y0, y1) => [[x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0]];

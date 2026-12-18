@@ -45,6 +45,8 @@ export const TUNING = {
 
     mantleReach: 2.15,    // highest ledge (above the feet) you can pull yourself onto
     mantleMin: 0.45,
+    ladderSpeed: 1.5,     // m/s up or down a ladder (Shift: half as fast again)
+    ladderTop: 0.9,       // at a ladder's head, the floor this far above the feet is climbed onto
     mantleTime: 0.42,     // seconds a ledge climb takes...
     mantleTimeLow: 0.75,  // ...times this for the lowest ledge...
     mantleTimeHigh: 1.15, // ...and this for the highest (a high pull-up takes longer)

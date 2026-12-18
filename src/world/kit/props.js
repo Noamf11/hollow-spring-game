@@ -84,6 +84,8 @@ export function poolLadder(b, x, z, deckY, side, depth = 1.6) {
     b.cyl(x + side * 0.15, deckY, z + dz, 0.025, 0.95, 'brass', { seg: 8, collide: false });
   }
   for (let i = 0; i < 5; i++) b.box(x - side * 0.25 - 0.03, deckY - 0.2 - i * 0.3, z - 0.25, x - side * 0.25 + 0.03, deckY - 0.17 - i * 0.3, z + 0.25, 'brass', { collide: false, bevel: 0 });
+  // and it can be climbed: out of the pool, or down into it (crouch at its head)
+  if (b.ladder) b.ladder({ x: x - side * 0.25, z, y0: deckY - depth, y1: deckY, nx: -side, nz: 0 });
 }
 
 // Tiered brass fountain: a stem with bowls that get smaller toward the top.

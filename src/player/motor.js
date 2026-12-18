@@ -7,6 +7,7 @@
 //          'air'   jumping or falling
 //          'swim'  chest under water
 //          'climb' pulling up onto a ledge or over a railing (a short animation)
+//          'ladder' on a ladder: forward climbs (down while looking down), Space lets go
 //
 // Intent (all optional): { forward: -1..1, right: -1..1, jump: held, jumpPressed: this frame,
 //                          crouch: held, sprint: held }
@@ -26,8 +27,10 @@ const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const easeIn = (t) => t * t;
 
 export class Motor {
-  constructor({ colliders = () => [], water = () => null, on = () => {}, tuning = TUNING.player } = {}) {
+  constructor({ colliders = () => [], water = () => null, ladders = () => [], on = () => {}, tuning = TUNING.player } = {}) {
     this.T = tuning;
+    this.ladders = ladders;      // function returning the ladders near the player (see b.ladder in builder.js)
+    this.onLadder = null;        // the ladder held, in state 'ladder'
     this.water = water;          // function returning the water object (or null), see src/engine/water.js
     this.on = on;
     this.body = new Body({ radius: tuning.radius, height: tuning.height, groundY: tuning.slopeLimitY, stepHeight: tuning.stepHeight, colliders });
@@ -68,7 +71,7 @@ export class Motor {
     this.position.set(x, y, z); this.velocity.set(0, 0, 0); this.wishVel.set(0, 0, 0);
     this.yaw = yaw; this.pitch = pitch;
     this.body.height = this.T.height; this.crouched = false; this.crouchK = 0;
-    this.state = 'air'; this.grounded = false; this.climb = null; this.jumping = false;
+    this.state = 'air'; this.grounded = false; this.climb = null; this.onLadder = null; this.jumping = false;
     this.coyote = 0; this.jumpBuffer = 0; this.stuckTime = 0; this.fallStartY = y;
     this._sampleWater(true);
     this._probeGround(0.06);
@@ -87,7 +90,9 @@ export class Motor {
     if (intent.jumpPressed) this.jumpBuffer = T.jumpBuffer; else this.jumpBuffer = Math.max(0, this.jumpBuffer - dt);
     const prevDepth = this.depth;
     this._sampleWater();
+    if (this.state !== 'climb' && this.state !== 'ladder') this._grabLadder(intent);
     if (this.state === 'climb') { this.wishVel.set(0, 0, 0); this._climb(dt); }
+    else if (this.state === 'ladder') { this.wishVel.set(0, 0, 0); this._ladder(dt, intent); }
     else if (this.state === 'swim') this._swim(dt, intent);
     else this._land(dt, intent);
     this._sampleWater();
@@ -333,7 +338,7 @@ export class Motor {
     const L = findLedge(this.body.colliders(), this.position, _dir, {
       radius: T.radius, height: T.height, crouchHeight: T.crouchHeight, groundY: T.slopeLimitY, vaultDrop: T.vaultDrop,
       minH: mode === 'ground' ? T.mantleMin : 0.08, maxH: T.mantleReach,
-      reach: T.radius + (mode === 'ground' ? 0.5 : 0.32),
+      reach: T.radius + (mode === 'ground' ? 0.5 : mode === 'ladder' ? 0.8 : 0.32),
     });
     if (!L) return false;
     const rise = L.apexY - this.position.y;
@@ -391,6 +396,59 @@ export class Motor {
       if (!this._probeGround(0.08)) { this.state = 'air'; this.fallStartY = p.y; }
       this.on('climbEnd', { kind: m.kind });
     }
+  }
+
+  // ------------------------------------------------------------------------------ ladders
+  // A ladder is taken by walking or swimming into it while looking at it, or, standing at its
+  // top facing out over it, by crouching. On it the body hangs at arm's length from the rungs:
+  // forward climbs up, or down while looking down (as one does on a real ladder); Space pushes
+  // off. At the top the usual ledge climb pulls the body over the edge; at the bottom it lets go.
+  _grabLadder(intent) {
+    const list = this.ladders(); if (!list || !list.length) return;
+    const p = this.position, T = this.T, fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
+    for (const L of list) {
+      const dx = p.x - L.x, dz = p.z - L.z, along = dx * L.nx + dz * L.nz, lat = dx * -L.nz + dz * L.nx;
+      if (Math.abs(lat) > L.w + 0.15) continue;
+      const facing = -(fx * L.nx + fz * L.nz);   // 1 = looking straight at the rungs
+      // from below or the side: pushing into it, looking at it
+      if ((intent.forward || 0) > 0.3 && facing > 0.5 && along > -0.05 && along < T.radius + 0.45 && p.y > L.y0 - (this.state === 'swim' ? 0.8 : 0.3) && p.y < L.y1 - 0.25) {
+        this._takeLadder(L, p.y, lat); return;
+      }
+      // from the top: standing at its head, facing out over it, crouching
+      if (intent.crouch && this.grounded && facing < -0.5 && along < 0.05 && along > -0.8 && Math.abs(p.y - L.y1) < 0.3) {
+        this._takeLadder(L, L.y1 - Math.min(1.2, L.y1 - L.y0), lat); return;
+      }
+    }
+  }
+
+  _takeLadder(L, y, lat) {
+    const a = this.T.radius + 0.12, l = clamp(lat, -L.w * 0.5, L.w * 0.5);
+    this.position.set(L.x + L.nx * a - L.nz * l, y, L.z + L.nz * a + L.nx * l);
+    this.velocity.set(0, 0, 0);
+    this.onLadder = L; this.state = 'ladder'; this.grounded = false; this.jumping = false; this.climb = null;
+    this.body.height = this.T.height; this.crouched = false; this.crouchK = 0;
+    this.on('ladder', { id: L.id || null });
+  }
+
+  _ladder(dt, intent) {
+    const L = this.onLadder, T = this.T, p = this.position, v = this.velocity;
+    const leave = (vx, vy, vz) => {
+      this.onLadder = null; this.state = 'air'; this.grounded = false; v.set(vx, vy, vz); this.fallStartY = p.y;
+      this._sampleWater(true);
+      if (this.depth > T.swimChest) this.state = 'swim';
+    };
+    if (this.jumpBuffer > 0) { this.jumpBuffer = 0; leave(L.nx * 2.2, 2.2, L.nz * 2.2); this.on('jump'); return; }
+    const down = this.pitch < -0.45 ? -1 : 1;
+    const vy = (intent.forward || 0) * down * T.ladderSpeed * (intent.sprint ? 1.5 : 1);
+    const prevY = p.y;
+    // in water the feet may hang below the lowest rung (a floating body is taken where it is)
+    const foot = this.depth > 0 ? Math.min(L.y0, prevY) : L.y0;
+    p.y = clamp(p.y + vy * dt, foot, L.y1);
+    v.set(0, (p.y - prevY) / dt, 0);
+    // near the top: over the edge with the ledge climb, as from the water
+    if (vy > 0 && L.y1 - p.y < T.ladderTop && this._tryClimb('ladder', L)) { this.onLadder = null; return; }
+    // at the foot, still stepping down: off
+    if (vy < 0 && p.y <= foot + 1e-3) { leave(0, 0, 0); this._probeGround(0.08); }
   }
 
   // ------------------------------------------------------------------------------ swimming

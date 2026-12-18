@@ -48,6 +48,7 @@ export class Player {
     this.motor = new Motor({
       colliders: () => (game.world ? game.world.colliders : []),
       water: () => game.water || null,
+      ladders: () => (game.world ? game.world.ladders : []),
       on: (name, data) => this._onMotor(name, data),
     });
     this.view = new View();

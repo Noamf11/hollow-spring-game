@@ -21,7 +21,7 @@ this machine, which draws in software (SwiftShader); the frame times and the pla
 | Physics | Cloth and floating things | Rapier rigid bodies, cloth that moves, hanging things that swing, floating things, ripples | `tests/e2e/motion-a.js`, `tests/e2e/motion-b.js` |
 | Playing together | Single player | Co-op in the hosted copy (shared flags and positions; tested in a simulated room, not yet by two people) | `tests/e2e/coop.js` |
 | Saving | Not shown | Saves and checkpoints | `src/game/` (unit tests) |
-| Crouch, flashlight, climbing | Crouch, ladders, flashlight | Crouch, flashlight, climbing onto ledges; no ladders | `src/player/`, `tests/e2e/movement.js` |
+| Crouch, flashlight, climbing | Crouch, ladders, flashlight | Crouch, flashlight, climbing onto ledges, and ladders (the pool ladders, added 18 Dec 2026: swim to one and climb out, or crouch at its head to go down) | `src/player/motor.js`, `tests/e2e/movement.js`, `tests/e2e/ladder.js` |
 
 ## Picture and settings
 
@@ -36,7 +36,7 @@ this machine, which draws in software (SwiftShader); the frame times and the pla
 | Effect switches | Light shafts, reflections, bounced light, sound | Light shafts, mirror reflections, ray tracing, sound volumes (added 18 Dec 2026) |
 | Sharpness | A slider | A slider, edge-aware so film grain is not sharpened (added 18 Dec 2026) |
 | Motion blur | Yes | Yes: from the camera's movement, a slider, 50% by default like a film shutter (added 18 Dec 2026) |
-| VR headsets | Yes, with controllers and hands (hands climb ladders and turn) | Yes, with controllers (added 18 Dec 2026): walk with the left stick where you look, turn in steps, trigger to use; the screen's words on a floating panel. Hands too (added 18 Dec 2026): diving gloves drawn where the hands are; pinch to walk (down too, by looking down), use, swim up, throw, and to turn in steps (thumb on the ring finger). Played in an emulated Quest 3 by `tests/e2e/xr.js`, not yet in a real headset |
+| VR headsets | Yes, with controllers and hands (hands climb ladders and turn) | Yes, with controllers (added 18 Dec 2026): walk with the left stick where you look, turn in steps, trigger to use; the screen's words on a floating panel. Hands too (added 18 Dec 2026): diving gloves drawn where the hands are; pinch to walk (down too, by looking down) and climb ladders, use, swim up, throw, and to turn in steps (thumb on the ring finger). Played in an emulated Quest 3 by `tests/e2e/xr.js`, not yet in a real headset |
 
 ## Measured on 18 Dec 2026
 
@@ -98,7 +98,7 @@ string). Results: `docs/evidence/gpu-a4000-2026-12-18.*.json`. The pod cost abou
 ## Where Hollow Spring trails
 
 - VR drawn without the screen's post effects (no ambient occlusion,
-  haze shafts, bloom or film look in the headset); no ladders; checked in an emulated headset only.
+  haze shafts, bloom or film look in the headset); checked in an emulated headset only.
 - It renders with WebGPU where the browser has it; Hollow Spring uses WebGL2 only.
 - Fewer picture options: four presets to its five, no performance mode, no "save still" picture, no installable app; motion blur only from the
   camera's own movement (things that move on their own are not smeared, and temporal smoothing

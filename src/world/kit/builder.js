@@ -127,6 +127,7 @@ export class ZoneBuilder {
     this.spawns = {}; this.marks = {}; this.updaters = [];
     this.wear = null;           // shader wear: dust, algae, old flood lines (see wear.js)
     this.drafts = [];           // where air comes in (see draft() and src/engine/wind.js)
+    this.ladders = [];          // ladders the player can climb (see ladder() and src/player/motor.js)
     this.cloths = []; this.hangs = [];   // things that move (see kit/moving.js, docs/motion.md)
     this._capture = null;       // pieces being collected by capture()
     this.gi = null;             // where this zone's air is, for bounced light (see gi.js)
@@ -708,6 +709,14 @@ export class ZoneBuilder {
   // at the opening (m/s); radius: half the opening's width; reach: how far into the room it is
   // felt (m). The zone's wind (zone.wind, src/engine/wind.js) is made from these. id: so a puzzle
   // can shut it (zone.wind.set(id, 0)).
+  // A climbable ladder (only where to climb; its look is built apart, e.g. poolLadder in props.js):
+  // the rungs' plane passes through x, z; (nx, nz) points from it to where the climber hangs;
+  // y0 its foot, y1 the floor at its head; w half its width.
+  ladder({ id = null, x, z, y0, y1, nx, nz, w = 0.25 }) {
+    this.ladders.push({ id: id ? `${this.name}.${id}` : null, x, z, y0, y1, nx, nz, w });
+    return this;
+  }
+
   draft({ id, at, dir, strength = 1, radius = 0.6, reach = 8, gust = 1 }) {
     this.drafts.push({ id: id ? `${this.name}.${id}` : null, at, dir, strength, radius, reach, gust });
     return this;
@@ -857,7 +866,7 @@ export class ZoneBuilder {
       cells: this.cells, portals: this.portals, outside: this.outside || null, minRect: this.minRect || null,
       lightmap: lm ? lm.info : null, bake: this.bake || {},
       wear: this.wear, models: this.models || [],   // CC0 model sets placed with kit/models.js (loose ones go to the physics)
-      wind: new Wind({ drafts: this.drafts }), cloths: this.cloths, hangs: this.hangs,
+      wind: new Wind({ drafts: this.drafts }), cloths: this.cloths, hangs: this.hangs, ladders: this.ladders,
     };
   }
 

@@ -395,3 +395,40 @@ test('climbing a ledge with a lip under its edge: the body leans back instead of
   assert.ok(climbed && Math.abs(m.position.y - 2.0) < 0.01, `on top (${m.position.toArray().map((v) => v.toFixed(2))})`);
   assert.ok(deepest < 0.006, `deepest overlap ${deepest.toFixed(4)} m`);
 });
+
+// A dry pool for the ladder: the deck (top y = 0) west of x = 0, the pool floor 1.6 m down east
+// of it, and a ladder on the pool's wall, as poolLadder (src/world/kit/props.js) registers it.
+const POOLW = world([[-10, -1, -10, 0, 0, 10], [0, -2.6, -10, 10, -1.6, 10]]);
+const RUNGS = { id: 'test', x: 0.25, z: 0, y0: -1.6, y1: 0, nx: 1, nz: 0, w: 0.25 };
+function onPoolFloor(x, y, yaw) {
+  const m = new Motor({ colliders: () => [POOLW], ladders: () => [RUNGS] });
+  m.teleport(x, y, 0, yaw);
+  for (let i = 0; i < 5; i++) m.step(1 / 60, {});
+  return m;
+}
+
+test('a ladder: walk into it, climb it, and come out on the deck at the top', () => {
+  const m = onPoolFloor(1.2, -1.6, Math.PI / 2);   // facing west, at the ladder
+  const states = new Set();
+  for (let i = 0; i < 6 * 60 && !(states.has('climb') && m.state === 'walk'); i++) { m.step(1 / 60, { forward: 1 }); states.add(m.state); }
+  assert.ok(states.has('ladder'), [...states].join());
+  assert.ok(states.has('climb'), 'over the edge with the ledge climb: ' + [...states].join());
+  assert.ok(Math.abs(m.position.y) < 0.05 && m.position.x < 0, `on the deck: ${m.position.toArray().map((v) => v.toFixed(2))}`);
+});
+
+test('a ladder: crouch at its head to take it, look down and go down, let go at the foot; Space pushes off', () => {
+  const m = onPoolFloor(-0.3, 0, -Math.PI / 2);   // on the deck, facing east over the ladder
+  m.step(1 / 60, { crouch: true });
+  assert.equal(m.state, 'ladder');
+  assert.ok(m.position.y < -0.3 && m.position.x > 0.25, `hanging on it: ${m.position.toArray().map((v) => v.toFixed(2))}`);
+  m.pitch = -0.8;
+  let t = 0;
+  while (m.state === 'ladder' && t < 5) { m.step(1 / 60, { forward: 1 }); t += 1 / 60; }
+  assert.ok(m.state !== 'ladder' && Math.abs(m.position.y + 1.6) < 0.05, `off at the foot after ${t.toFixed(2)} s: ${m.state} ${m.position.y.toFixed(2)}`);
+  // turn round to the rungs, up again a little, then Space
+  m.pitch = 0; m.yaw = Math.PI / 2;
+  for (let i = 0; i < 20; i++) m.step(1 / 60, { forward: 1 });
+  assert.equal(m.state, 'ladder');
+  m.step(1 / 60, { jump: true, jumpPressed: true });
+  assert.ok(m.state !== 'ladder' && m.velocity.x > 1, `pushed off: ${m.state} vx ${m.velocity.x.toFixed(2)}`);
+});

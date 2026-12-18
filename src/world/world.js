@@ -17,6 +17,7 @@ export class World {
     this.zones = new Map();
     this.current = null;
     this.colliders = [];     // BVHs the player can touch right now
+    this.ladders = [];       // ladders of the zones near the player (src/player/motor.js)
     this.lamps = [];         // every lamp in every loaded zone
     this.waters = [];        // every body of water
     this.cells = new Cells(game);   // big zones: draw only the rooms the camera can see into
@@ -77,10 +78,11 @@ export class World {
   // The list is refilled in place: the player and the ball physics may hold on to it, and a new
   // array would leave them testing against the old walls.
   refreshColliders() {
-    const z = this.current; this.colliders.length = 0;
+    const z = this.current; this.colliders.length = 0; this.ladders.length = 0;
     if (!z) return;
     const near = new Set([z.name, ...z.neighbors]);
     for (const [n, zone] of this.zones) if (near.has(n)) this.colliders.push(zone.bvh, ...(zone.extraColliders || []), ...(zone.movers || []));
+    for (const [n, zone] of this.zones) if (near.has(n)) this.ladders.push(...(zone.ladders || []));
   }
 
   // Which zone contains this point? A zone that names its area boxes (zone.areas: [[x0, y0, z0,

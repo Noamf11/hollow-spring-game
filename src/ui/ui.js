@@ -286,6 +286,8 @@ export class UI {
     }
     this.panelLayer.classList.toggle('open', this.stack.length > 1);
     this.root.classList.toggle('hs-menu-open', this.stack.length > 0);
+    // a panel (settings, journal) over the pause screen fills the height: the goal box steps aside
+    this.root.classList.toggle('hs-panel-open', this.stack.length > 1);
   }
 
   _focusDefault() {

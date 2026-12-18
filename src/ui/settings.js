@@ -22,6 +22,8 @@ export const SETTING_GROUPS = [
     { key: 'fov', label: 'Field of view', type: 'range', min: 60, max: 100, step: 1, format: (v) => Math.round(v) + '°' },
     { key: 'lens', label: 'Lens effects', type: 'range', min: 0, max: 1, step: 0.05, format: pct,
       note: 'Soft lens curve and film grain.' },
+    // 50% blurs over half of each frame's movement, like a film camera's shutter (post.js)
+    { key: 'motionBlur', label: 'Motion blur', type: 'range', min: 0, max: 1, step: 0.05, format: pct },
     { key: 'hdr', label: 'HDR screen', type: 'choice', reload: true, options: [['auto', 'Auto'], ['off', 'Off']],
       note: 'On an HDR screen (for example a MacBook Pro, in Chrome or Edge), the sun, lamps and glints shine brighter than white. Reloads the page.' },
     { key: 'hdrPeak', label: 'HDR brightness', type: 'range', min: 2, max: 8, step: 0.5, format: (v) => v.toFixed(1) + '× white',
@@ -47,8 +49,7 @@ export const SETTING_GROUPS = [
       note: 'When frames run slow, fewer pixels are drawn (down to half), and more again when there is room.' },
     { key: 'aa', label: 'Edge smoothing', type: 'choice', options: [['auto', 'Auto'], ['fxaa', 'FXAA'], ['off', 'Off']],
       notes: { auto: 'As the quality sets it: on from Medium up.', fxaa: 'Always smooth jagged edges.', off: 'Raw pixels: sharpest, with jagged edges.' } },
-    { key: 'sharp', label: 'Sharpness', type: 'range', min: 0, max: 1, step: 0.05, format: pct,
-      note: 'Crisper detail, useful when fewer pixels are drawn than the screen has.' },
+    { key: 'sharp', label: 'Sharpness', type: 'range', min: 0, max: 1, step: 0.05, format: pct },
   ] },
   { title: 'Sound', column: 1, items: [
     { key: 'volume', label: 'Master volume', type: 'range', min: 0, max: 1, step: 0.05, format: pct },

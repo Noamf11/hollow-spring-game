@@ -1,6 +1,6 @@
 {
   "about": "Where the build of Hollow Spring stands. One file: the progress page (progress/index.html) and the terminal command (npm run progress) both read it. Update it whenever a task starts or finishes. Hours are building time, a guess: low and high. status is done, doing or todo.",
-  "updated": "2026-12-18T08:04:00Z",
+  "updated": "2026-12-18T08:39:00Z",
   "started": "2026-12-14T08:47:00Z",
   "picture": {
     "file": "hall.webp",
@@ -532,7 +532,7 @@
           "s": "done"
         },
         {
-          "t": "Measured side by side with the quality bar (docs/compare.md): ahead on story, people, danger, diving, physics, co-op and path tracing, level on HDR (test passes: highlights up to the peak, tones as on an ordinary screen); new Edge smoothing and Sharpness settings; behind on VR and motion blur",
+          "t": "Measured side by side with the quality bar (docs/compare.md): ahead on story, people, danger, diving, physics, co-op and path tracing, level on HDR (test passes: highlights up to the peak, tones as on an ordinary screen); new Edge smoothing, Sharpness and Motion blur settings; behind on VR",
           "s": "done"
         },
         {

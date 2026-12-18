@@ -33,7 +33,7 @@ measured on a real graphics chip: this machine draws in software (SwiftShader).
 | Quality presets | Five | Four, plus automatic resolution when frames run slow |
 | Edge smoothing | Several kinds (temporal, FXAA, mixes) | FXAA or off (added 18 Dec 2026) |
 | Sharpness | A slider | A slider, edge-aware so film grain is not sharpened (added 18 Dec 2026) |
-| Motion blur | Yes | No |
+| Motion blur | Yes | Yes: from the camera's movement, a slider, 50% by default like a film shutter (added 18 Dec 2026) |
 | VR headsets | Yes, with controllers and hands | No |
 
 ## Measured on 18 Dec 2026
@@ -53,7 +53,8 @@ measured on a real graphics chip: this machine draws in software (SwiftShader).
 ## Where Hollow Spring trails
 
 - No VR.
-- No motion blur, and only one kind of edge smoothing (no temporal smoothing).
+- Only one kind of edge smoothing (no temporal smoothing), and motion blur only from the
+  camera's own movement (things that move on their own are not smeared).
 - Fewer separately named places than the inspiration's about 70 in one building; ours spread
   over a town, a concert hall and a much larger drowned city.
 - It ships photographic textures throughout (about 290 sheets); ours are photographic at eye
@@ -70,5 +71,5 @@ measured on a real graphics chip: this machine draws in software (SwiftShader).
 "Better than the original" is a claim about what a player feels, so it stays a claim until those
 three are done. What the tables show is that Hollow Spring is a different and larger kind of
 game (story, people, danger, diving, physics, co-op, path tracing), level with the inspiration
-on HDR and its main picture settings, and behind it on VR, motion blur and the kinds of edge
-smoothing.
+on HDR and its main picture settings (motion blur and sharpness included), and behind it on VR
+and the kinds of edge smoothing.

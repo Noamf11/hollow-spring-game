@@ -55,7 +55,7 @@ export class Post {
     this.frame = 0;
     // Look settings. The game changes these (per room, per time of day, in the settings menu).
     this.fx = {
-      exposure: 1.0, hdrPeak: 1, aa: null, sharp: 0, bloom: 0.1, bloomThreshold: 1.0, vignette: 0.42, grain: 0.035, distort: 0.045, chroma: 0.0014,
+      exposure: 1.0, hdrPeak: 1, aa: null, sharp: 0, motionBlur: 0, bloom: 0.1, bloomThreshold: 1.0, vignette: 0.42, grain: 0.035, distort: 0.045, chroma: 0.0014,
       // automatic exposure, like an eye or a camera: key = how bright the average should end up,
       // adapt = how strongly to compensate (0 off .. 1 fully), adaptRate = speed per second
       key: 0.2, adapt: 0.8, adaptRate: 1.6, evMin: 0.08, evMax: 60,
@@ -136,6 +136,30 @@ export class Post {
         gl_FragColor = vec4(d, 0.0, 0.0, 1.0);
       #endif
       }`, { tDepth: { value: null }, uProjInv: { value: new THREE.Matrix4() } }, this.depthPacked ? { defines: { PACKED: 1 } } : {});
+
+    // Motion blur from the camera's own movement: where each pixel was on screen a frame ago
+    // (its depth, put back into the world, seen by last frame's camera), then a few samples
+    // along that path. Only the camera's motion counts, not that of moving things, and nothing
+    // closer than 0.35 m (what the player holds moves with the camera). uAmount is the shutter:
+    // 0.5 blurs over half a frame's movement, like a film camera. The path is capped so a
+    // sudden turn smears, it does not wipe the picture.
+    this.mMotion = mat(DEPTH + /* glsl */ `
+      uniform sampler2D tMap; uniform mat4 uCamWorld, uPrevVP; uniform float uAmount, uMax, uFrame; uniform vec2 uRes;
+      void main() {
+        float d = texture2D(tDepth, vUv).x;
+        vec3 vp = viewPos(vUv, min(d, 0.99999));
+        vec4 prev = uPrevVP * (uCamWorld * vec4(vp, 1.0));
+        vec2 vel = (vUv - (prev.xy / prev.w * 0.5 + 0.5)) * uAmount;
+        float len = length(vel * uRes);
+        if (-vp.z < 0.35 || prev.w <= 0.0 || len < 0.75) { gl_FragColor = texture2D(tMap, vUv); return; }
+        vel *= min(1.0, uMax / len);
+        float j = ign(gl_FragCoord.xy + uFrame * 5.588) - 0.5;
+        vec3 acc = vec3(0.0);
+        for (int i = 0; i < 8; i++) acc += texture2D(tMap, vUv - vel * ((float(i) + 0.5 + j) / 8.0 - 0.5)).rgb;
+        gl_FragColor = vec4(acc / 8.0, 1.0);
+      }`, { tDepth: { value: null }, uProjInv: { value: new THREE.Matrix4() }, tMap: { value: null }, uCamWorld: { value: new THREE.Matrix4() },
+      uPrevVP: { value: new THREE.Matrix4() }, uAmount: { value: 0.5 }, uMax: { value: 40 }, uFrame: { value: 0 }, uRes: { value: new THREE.Vector2() } });
+    this.prevVP = new THREE.Matrix4(); this.curVP = new THREE.Matrix4(); this.prevCamPos = new THREE.Vector3(); this.camPos = new THREE.Vector3(); this.hasPrev = false;
 
     this.mAO = mat(DEPTH + /* glsl */ `
       uniform mat4 uProj; uniform vec2 uRes; uniform float uRadius;
@@ -447,6 +471,27 @@ export class Post {
       u.uFogBase.value = fx.waterFogBase; u.uFogLift.value = fx.waterFogLift; u.uRays.value = fx.waterRays; u.uSil.value = fx.waterSil; u.uSilK.value = fx.waterSilK; u.uTime.value = time;
       this._pass(this.mComp, T.comp);
       if (this.afterComp) { this.afterComp(r, T.comp, depth, camera); r.setRenderTarget(null); }
+    }
+
+    // motion blur (see mMotion). Skipped when the camera has not moved, and for one frame after
+    // a jump (a bookmark, a checkpoint, a resize), where the path would cross the whole screen.
+    {
+      camera.updateMatrixWorld();
+      this.curVP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      this.camPos.setFromMatrixPosition(camera.matrixWorld);
+      const jumped = !this.hasPrev || this.snapAdapt || this.camPos.distanceToSquared(this.prevCamPos) > 4;
+      let moved = false;
+      if (!jumped) { const a = this.curVP.elements, b = this.prevVP.elements; for (let i = 0; i < 16 && !moved; i++) moved = Math.abs(a[i] - b[i]) > 1e-5; }
+      if (fx.motionBlur > 0.001 && moved && ovMix < 1) {
+        if (!T.mb) T.mb = this._rt(this.w, this.h, { mips: true });
+        const u = this.mMotion.uniforms;
+        u.tMap.value = T.comp.texture; u.tDepth.value = depth; u.uProjInv.value.copy(projInv); u.uCamWorld.value.copy(camera.matrixWorld);
+        u.uPrevVP.value.copy(this.prevVP); u.uAmount.value = fx.motionBlur; u.uMax.value = 0.03 * Math.max(this.w, this.h); u.uFrame.value = this.frame % 64;
+        u.uRes.value.set(this.w, this.h);
+        this._pass(this.mMotion, T.mb);
+        const t = T.comp; T.comp = T.mb; T.mb = t;
+      }
+      this.prevVP.copy(this.curVP); this.prevCamPos.copy(this.camPos); this.hasPrev = true;
     }
 
     // automatic exposure

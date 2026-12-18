@@ -87,10 +87,10 @@ test('Water class keeps the contract without a graphics card', () => {
   assert.equal(water.query(0, -2, 0).id, 'greatPool');
   assert.equal(water.query(20, 0, 0), null);
   // the caustics data for the shaders: both pools, nearest first, the rest zeroed
-  const A = GU.uPoolA.value, B = GU.uPoolB.value;
+  const A = GU.uPoolA.v, B = GU.uPoolB.v;   // (stored as 32-bit floats, like the GPU's)
   assert.deepEqual([A[0].x, A[0].y, A[0].z, A[0].w], [-6, -13, 6, 13]);
-  assert.equal(B[0].x, -1.15); assert.ok(B[0].z > 0 && B[0].w > 0);
-  assert.equal(A[1].x, -2.9);
+  assert.equal(B[0].x, Math.fround(-1.15)); assert.ok(B[0].z > 0 && B[0].w > 0);
+  assert.equal(A[1].x, Math.fround(-2.9));
   assert.equal(B[2].z + B[2].w + B[3].z + B[3].w, 0);
   // levels animate through update(dt), and an empty pool disappears from query and caustics
   water.setLevel('greatPool', -9, 2);
@@ -99,7 +99,7 @@ test('Water class keeps the contract without a graphics card', () => {
   for (let i = 0; i < 61; i++) water.update(1 / 60);
   assert.equal(water.getLevel('greatPool'), -2.5);
   assert.equal(water.query(0, -2.45, -12), null);
-  assert.deepEqual([A[0].x, A[0].y], [-2.9, -20.7], 'only the basin is left');
+  assert.deepEqual([A[0].x, A[0].y], [-2.9, -20.7].map(Math.fround), 'only the basin is left');
   water.splash(0, 0.62, -19, 1);           // no graphics card: must not throw
   water.setLevel('nope', 1, 1);            // unknown ids are ignored
   assert.equal(water.getLevel('nope'), null);

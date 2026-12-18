@@ -16,19 +16,31 @@ import { SWAY_GLSL } from '../physics/cloth.js';
 import { RGBM_GLSL } from './rgbm.js';
 
 // Uniforms shared by every material. Changing a value here changes it everywhere at once.
-const v4s = (n) => Array.from({ length: n }, () => new THREE.Vector4(0, 0, 0, 0));
-const v3s = (n) => Array.from({ length: n }, () => new THREE.Vector3());
+// An array of vectors shared by every material is kept as ONE flat Float32Array (the uniform's
+// `value`), with a vector in `v[i]` that reads and writes its own slice of it. three.js hands a
+// flat array to WebGL as it is; an array of Vector3s it copied number by number into a new flat
+// array each time a material was drawn after a different one (12% of the JavaScript in the town).
+const flat = (size) => class extends (size === 3 ? THREE.Vector3 : THREE.Vector4) {
+  constructor(buf, at) { super(); this._b = buf; this._o = at; }
+  get x() { return this._b ? this._b[this._o] : 0; } set x(a) { if (this._b) this._b[this._o] = a; }
+  get y() { return this._b ? this._b[this._o + 1] : 0; } set y(a) { if (this._b) this._b[this._o + 1] = a; }
+  get z() { return this._b ? this._b[this._o + 2] : 0; } set z(a) { if (this._b) this._b[this._o + 2] = a; }
+  get w() { return this._b && size === 4 ? this._b[this._o + 3] : 0; } set w(a) { if (this._b && size === 4) this._b[this._o + 3] = a; }
+};
+const Flat3 = flat(3), Flat4 = flat(4);
+const vecs = (n, size) => { const value = new Float32Array(n * size), C = size === 3 ? Flat3 : Flat4; return { value, v: Array.from({ length: n }, (_, i) => new C(value, i * size)) }; };
+const v4s = (n) => vecs(n, 4), v3s = (n) => vecs(n, 3);
 export const GU = {
   uTime: { value: 0 },
-  uPoolA: { value: v4s(4) },           // per pool: minX, minZ, maxX, maxZ
-  uPoolB: { value: v4s(4) },           // per pool: water level, floor height, caustic strength, wall-glow strength
+  uPoolA: v4s(4),           // per pool: minX, minZ, maxX, maxZ
+  uPoolB: v4s(4),           // per pool: water level, floor height, caustic strength, wall-glow strength
   uSunDirW: { value: new THREE.Vector3(0, 1, 0) },   // direction toward the sun
-  uStainP: { value: v3s(3) },          // stained windows: center,
-  uStainU: { value: v3s(3) },          //   half-width vector,
-  uStainV: { value: v3s(3) },          //   half-height vector,
+  uStainP: v3s(3),          // stained windows: center,
+  uStainU: v3s(3),          //   half-width vector,
+  uStainV: v3s(3),          //   half-height vector,
   uStainS: { value: [0, 0, 0] },       //   style number (0 = unused)
   tStain: { value: null },             // the windows' pictures (one atlas, see textures/library.js)
-  uStainRegion: { value: v4s(2) },     //   where style 1 and style 2 sit in it: u0, v0, u1, v1
+  uStainRegion: v4s(2),     //   where style 1 and style 2 sit in it: u0, v0, u1, v1
   tHsNoise: { value: null },           // slow noise that varies big surfaces (see withMacro)
   uEnvDiffuse: { value: 1 },
   uEnvPos: { value: new THREE.Vector3() },   // where the room's reflection photo was taken
@@ -40,15 +52,15 @@ export const GU = {
   // (in texture layers), how many layers each zone's pages have (3, or 5 with the dusk pair), on/off
   tHsLm: { value: null },
   // (8 zone slots: LM_MAX_ZONES in lightmaps.js; the shader's arrays below are the same size)
-  uLmW: { value: v3s(40) },
+  uLmW: v3s(40),
   uLmBase: { value: [0, 0, 0, 0, 0, 0, 0, 0] },
   uLmN: { value: [3, 3, 3, 3, 3, 3, 3, 3] },
   uLmOn: { value: 0 },
   // Wear (see WEAR below and src/world/kit/wear.js). All zero: no wear, and the shader skips it.
   uWear: { value: new THREE.Vector4(0, 0, 0, 0) },        // dust, algae at the water line, how much darker the silt is, growth (the Deep)
   uDustTint: { value: new THREE.Color(0.62, 0.58, 0.52) },  // the colour of settled dust (linear)
-  uTideA: { value: v4s(4) },          // per old flood line: minX, minZ, maxX, maxZ of where it is
-  uTideB: { value: v4s(4) },          //   its height, how far below it the stain reaches, strength (0 = none), salt
+  uTideA: v4s(4),          // per old flood line: minX, minZ, maxX, maxZ of where it is
+  uTideB: v4s(4),          //   its height, how far below it the stain reaches, strength (0 = none), salt
 };
 
 // GLSL shared with the window glass, the colored sunlight on every surface (hsSunTint below)
@@ -328,9 +340,9 @@ export function setWear(w) {
   else GU.uDustTint.value.setRGB(0.62, 0.58, 0.52);
   for (let i = 0; i < 4; i++) {
     const t = tides[i];
-    if (!t) { GU.uTideA.value[i].set(0, 0, 0, 0); GU.uTideB.value[i].set(0, 0, 0, 0); continue; }
-    GU.uTideA.value[i].set(t.box[0], t.box[1], t.box[2], t.box[3]);
-    GU.uTideB.value[i].set(t.y, t.reach, t.strength, t.salt);
+    if (!t) { GU.uTideA.v[i].set(0, 0, 0, 0); GU.uTideB.v[i].set(0, 0, 0, 0); continue; }
+    GU.uTideA.v[i].set(t.box[0], t.box[1], t.box[2], t.box[3]);
+    GU.uTideB.v[i].set(t.y, t.reach, t.strength, t.salt);
   }
 }
 
@@ -687,7 +699,7 @@ export function createMaterials(tex) {
     M.ivy.name = 'ivy'; M.ivy.userData.texScale = 1; M.ivy.userData.lightmap = false;   // (leaf cards, like the palms)
   }
   GU.tHsNoise.value = tex.noise || null;
-  if (tex.stained) { GU.tStain.value = tex.stained.map; tex.stained.regions.forEach((r, i) => GU.uStainRegion.value[i].copy(r)); }
+  if (tex.stained) { GU.tStain.value = tex.stained.map; tex.stained.regions.forEach((r, i) => GU.uStainRegion.v[i].copy(r)); }
 
   // Stained glass, seen from inside: the picture, lit from behind by the sky (uGlow, set every
   // frame from the sky's brightness) and, when the sun stands on the outside of the window, by

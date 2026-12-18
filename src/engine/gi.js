@@ -46,7 +46,7 @@ export class GI {
     if (!this.on) return;
     for (let i = 0; i < slots; i++) {
       const d = new LightProbeGridWebGL(1, 1, 1, 1, 1, 1);
-      d.position.set(0, -5000 - i * 10, 0); d.name = 'gi-dummy' + i;
+      d.position.set(0, -5000 - i * 10, 0); d.name = 'gi-dummy' + i; d.layers.enableAll();   // see onAllLayers in post.js
       // a black texture from the start (the live bake replaces it, if there is one): a grid only
       // counts once it has a texture, and the number of grids must never change (see AGENTS.md)
       d.texture = blackAtlas();
@@ -66,7 +66,7 @@ export class GI {
     if (old) this.game.scene.remove(old.grid);
     const grid = new LightProbeGridWebGL(max[0] - min[0], max[1] - min[1], max[2] - min[2], res[0], res[1], res[2]);
     grid.position.set((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2);
-    grid.name = 'gi-' + name; grid.visible = false;
+    grid.name = 'gi-' + name; grid.visible = false; grid.layers.enableAll();   // see onAllLayers in post.js
     this.game.scene.add(grid); grid.updateMatrixWorld(true); grid.updateBoundingBox();
     const e = { grid, baked: false, total: res[0] * res[1] * res[2] };
     this.grids.set(name, e);

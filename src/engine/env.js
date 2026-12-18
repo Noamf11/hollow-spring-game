@@ -39,7 +39,7 @@ export class Environment {
     this.sky.material.uniforms.cloudCoverage.value = 0.32; this.sky.material.uniforms.cloudDensity.value = 0.45;
     scene.add(this.sky);
 
-    this.sun = new THREE.DirectionalLight(0xffffff, 1); this.sun.name = 'sun';
+    this.sun = new THREE.DirectionalLight(0xffffff, 1); this.sun.name = 'sun'; this.sun.layers.enableAll();   // see onAllLayers in post.js
     this.sun.castShadow = true;
     const s = this.sun.shadow;
     s.mapSize.set(Q.shadow, Q.shadow); s.bias = -0.0005; s.normalBias = 0.035; s.radius = 2.2;
@@ -50,7 +50,7 @@ export class Environment {
     s.camera.near = 1; s.camera.far = 220;
     scene.add(this.sun); scene.add(this.sun.target);
 
-    this.fill = new THREE.HemisphereLight(0xffffff, 0x554433, 0.3); this.fill.name = 'fill';
+    this.fill = new THREE.HemisphereLight(0xffffff, 0x554433, 0.3); this.fill.name = 'fill'; this.fill.layers.enableAll();
     scene.add(this.fill);
 
     // stars: fixed random points on a big sphere, faded in at dusk

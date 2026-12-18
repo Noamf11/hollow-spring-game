@@ -66,7 +66,7 @@ export class Flashlight {
     const F = TUNING.flashlight;
     this.game = game;
     const light = (this.light = new THREE.SpotLight(F.color, 0, F.distance, F.angle, F.penumbra, 2));
-    light.name = 'flashlight';
+    light.name = 'flashlight'; light.layers.enableAll();   // see onAllLayers in post.js
     light.castShadow = true;            // (three.js only uses light.map on a light with shadows)
     light.map = makeCookie(F);
     // read by post.js: how strongly the core lights the haze, and how wide that core is

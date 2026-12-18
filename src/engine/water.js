@@ -336,7 +336,7 @@ export class Water {
     for (const b of live) { b._camD = distanceTo(b, cam.x, cam.z); list.push(b); }
     list.sort(this._byCamDist);
     for (let i = 0; i < 4; i++) {
-      const b = list[i], A = GU.uPoolA.value[i], B = GU.uPoolB.value[i];
+      const b = list[i], A = GU.uPoolA.v[i], B = GU.uPoolB.v[i];
       if (!b) { A.set(0, 0, 0, 0); B.set(0, 0, 0, 0); continue; }
       const light = Math.min(1, this._light(b));
       // Cloudy water spreads the focused light, so its caustics are weaker.

@@ -282,7 +282,7 @@ export class Lightmaps {
       // the shader gets weight * range * pi (pi: the bake stores light per unit angle, the shader wants all the light arriving)
       z.names.forEach((name, li) => {
         const r = z.man.layers.find((l) => l.name === name).range * Math.PI;
-        GU.uLmW.value[z.slot * LM_SLOTS + li].set(w[li][0] * r, w[li][1] * r, w[li][2] * r);
+        GU.uLmW.v[z.slot * LM_SLOTS + li].set(w[li][0] * r, w[li][1] * r, w[li][2] * r);
       });
       if (z.probes && this.game.gi) this.game.gi.mixBaked(z.zone.name, w);
     }

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { makeQuality, pickQuality } from './engine/quality.js';
 import { buildTextures } from './engine/textures/library.js';
 import { createMaterials, GU } from './engine/materials.js';
+import { syncSharedUniforms } from './engine/uniformsync.js';
 import { Environment } from './engine/env.js';
 import { Post } from './engine/post.js';
 import { HDRPresenter } from './engine/hdr.js';
@@ -131,6 +132,9 @@ export class Game {
     renderer.shadowMap.autoUpdate = false;        // we ask for one shadow update per frame ourselves
     renderer.toneMapping = THREE.NoToneMapping;   // tone mapping happens in our own final pass
     renderer.info.autoReset = false;
+    // the shared uniform arrays go to each shader once per change, not on every material switch
+    syncSharedUniforms(renderer, [GU.uPoolA, GU.uPoolB, GU.uStainP, GU.uStainU, GU.uStainV, GU.uStainS, GU.uStainRegion,
+      GU.uLmW, GU.uLmBase, GU.uLmN, GU.uTideA, GU.uTideB]);
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(this.settings.fov, 16 / 9, 0.08, 3000);

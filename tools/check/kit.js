@@ -131,8 +131,8 @@ function room(b) {
   wear.tideLine(b, 0.62, { box: [-1, -8, 9, 1], reach: 0.7, strength: 1, salt: 0.8 });
   wear.tideLine(b, 1.18, { box: [-1, -8, 9, 1], reach: 0.25, strength: 0.45, salt: 0.3 });
   wear.algae(b, 1);
-  GU.uPoolA.value[0].set(3, -7, 8, 0);
-  GU.uPoolB.value[0].set(WATER, BASIN, 0, 0);
+  GU.uPoolA.v[0].set(3, -7, 8, 0);
+  GU.uPoolB.v[0].set(WATER, BASIN, 0, 0);
 
   // decals
   wear.corners(b, { x0: 0, z0: -7, x1: 3, z1: 0, y0: FLOOR, y1: TOP }, { sides: ['-z', '-x'], seed: 3 });

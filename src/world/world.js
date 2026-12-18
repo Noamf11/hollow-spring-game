@@ -60,7 +60,7 @@ export class World {
     for (let i = 0; i < 3; i++) {
       const s = z.stains[i];
       GU.uStainS.value[i] = s ? s.style : 0;
-      if (s) { GU.uStainP.value[i].copy(s.P); GU.uStainU.value[i].copy(s.U); GU.uStainV.value[i].copy(s.V); }
+      if (s) { GU.uStainP.v[i].copy(s.P); GU.uStainU.v[i].copy(s.U); GU.uStainV.v[i].copy(s.V); }
     }
     // and about its wear painted by the shaders: dust, algae, old flood lines (none if it has none)
     setWear(z.wear || null);

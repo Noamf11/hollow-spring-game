@@ -130,7 +130,10 @@ A first-person exploration game that runs in a browser. You restore an abandoned
   - `node tools/bake/remote.js --play [--q medium,ultra] [--max-usd 0.3]` runs the game itself on
     a rented GPU instead: frame times at every bookmark (`tests/e2e/gpuperf.js`) and the whole
     story (`tests/e2e/story.js`) in Chrome on the pod's NVIDIA chip (`tools/gpu/play.js`);
-    results in `shots/gpu/`. About 15 minutes and $0.06 on an RTX A4000 (18 Dec 2026).
+    results in `shots/gpu/`. About 15 minutes and $0.06 on an RTX A4000 (18 Dec 2026); add
+    `--gpu A4000` to compare with earlier runs (other pods' processors differ a lot: frames there
+    are mostly processor time). Each view prints `cpu`, the part of the frame before waiting for
+    the chip, and the slowest views get a GPU-timer breakdown per picture (`--passes N`).
   - `tools/bake/compare.py A B --png out.png` compares two bakes page by page (MAD, PSNR) and
     puts page 0 of each layer side by side.
   `tools/bake/.venv` is made once with `uv venv` and the `bpy` wheel (Blender as a Python module),

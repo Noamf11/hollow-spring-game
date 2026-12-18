@@ -406,20 +406,32 @@ export class Post {
   render(scene, camera, { env, spot = null, time = 0, dt = 1 / 60, hasWater = true } = {}) {
     const r = this.r, T = this.targets, fx = this.fx, Q = this.Q;
     this.frame++;
-    if (hasWater && this.beforeScene) this.beforeScene(scene, camera);
-    r.autoClear = true;
-    camera.layers.set(0); camera.layers.enable(3);   // 0 = the world, 3 = small things left out of probes
-    r.setRenderTarget(T.scene); r.render(scene, camera);
-    r.autoClear = false;
-    if (hasWater) {
-      this.mCopy.uniforms.tMap.value = T.scene.texture; this._pass(this.mCopy, T.copy);
-      this.mDepthCopy.uniforms.tDepth.value = T.scene.depthTexture; this.mDepthCopy.uniforms.uProjInv.value.copy(camera.projectionMatrixInverse);
-      this._pass(this.mDepthCopy, T.depth);
-      camera.layers.set(1); r.setRenderTarget(T.scene); r.render(scene, camera);   // 1 = water surfaces
-    }
+    // The scene is drawn up to four times a frame (the mirror, the world, water, see-through) and
+    // three.js works out every object's place again before each. Once is enough: nothing moves
+    // between them. (In the town that was 4 x 1600 objects, the biggest single JavaScript cost.)
+    scene.updateMatrixWorld();
+    const autoPlace = scene.matrixWorldAutoUpdate; scene.matrixWorldAutoUpdate = false;
     const ov = this.overlay, ovMix = ov && ov.texture ? Math.min(1, Math.max(0, ov.mix)) : 0;
-    if (ovMix > 0) { this.mOverlay.uniforms.tMap.value = ov.texture; this.mOverlay.uniforms.uMix.value = ovMix; this._pass(this.mOverlay, T.scene); }
-    camera.layers.set(2); r.setRenderTarget(T.scene); r.render(scene, camera);
+    try {
+      if (hasWater && this.beforeScene) this.beforeScene(scene, camera);
+      r.autoClear = true;
+      camera.layers.set(0); camera.layers.enable(3);   // 0 = the world, 3 = small things left out of probes
+      // onAllLayers: every light is on every layer, so the water (1) and see-through (2) passes
+      // below see the same lights as this one. With no lights in those passes three.js counted a
+      // change of lights twice a frame and looked up the shader of every lit material again in the
+      // next frame (about 8% of the JavaScript time in the town). Their materials ignore lights;
+      // the shadow map is drawn once a frame anyway (main.js asks for one update).
+      r.setRenderTarget(T.scene); r.render(scene, camera);
+      r.autoClear = false;
+      if (hasWater) {
+        this.mCopy.uniforms.tMap.value = T.scene.texture; this._pass(this.mCopy, T.copy);
+        this.mDepthCopy.uniforms.tDepth.value = T.scene.depthTexture; this.mDepthCopy.uniforms.uProjInv.value.copy(camera.projectionMatrixInverse);
+        this._pass(this.mDepthCopy, T.depth);
+        camera.layers.set(1); r.setRenderTarget(T.scene); r.render(scene, camera);   // 1 = water surfaces
+      }
+      if (ovMix > 0) { this.mOverlay.uniforms.tMap.value = ov.texture; this.mOverlay.uniforms.uMix.value = ovMix; this._pass(this.mOverlay, T.scene); }
+      camera.layers.set(2); r.setRenderTarget(T.scene); r.render(scene, camera);
+    } finally { scene.matrixWorldAutoUpdate = autoPlace; }
     camera.layers.set(0);
     r.autoClear = true;
 

@@ -66,11 +66,25 @@ string). Results: `docs/evidence/gpu-a4000-2026-12-18.*.json`. The pod cost abou
 
 | Quality | Median frame | Views at 60 fps or better | Views at 30 fps or better | Slowest |
 |---|---|---|---|---|
-| Medium | 17.3 ms | 56 of 121 | 119 of 121 | 34.3 ms (town, bandstand) |
-| Ultra | 17.7 ms | 50 of 121 | 120 of 121 | 41.7 ms (town, fountain) |
+| Medium, morning | 17.3 ms | 56 of 121 | 119 of 121 | 34.3 ms (town, bandstand) |
+| Medium, afternoon | 12.3 ms | 115 of 121 | 121 of 121 | 22.3 ms (town, buvette inside) |
+| Ultra, morning | 17.7 ms | 50 of 121 | 120 of 121 | 41.7 ms (town, fountain) |
+| Ultra, afternoon | 12.9 ms | 92 of 121 | 121 of 121 | 25.0 ms (Kursaal, stalls) |
 
-  The Deep's districts run at 11-23 ms; the slowest views are on the town square. Medium and
-  ultra are close, so most of a frame here is fixed work per frame, not pixels.
+  Medium and ultra were close, so most of a frame was fixed work per frame, not pixels. The
+  afternoon run (a second A4000 pod, `docs/evidence/gpu-a4000-2026-12-18b.*.json`) also timed the
+  part of each frame before the browser waits for the chip: about 60% of it. GPU timers put the
+  chip's own work at 6-8 ms of a 20 ms frame. So the processor was the limit, and the afternoon's
+  changes cut its work: every light on every layer (three.js had been looking up every lit
+  material's shader again each frame), world positions worked out once a frame instead of before
+  each of four scene draws, and the shared uniform arrays sent to each shader once per change
+  instead of on every material switch (5 000 -> 2 700 uniform calls a frame in the town). The
+  pictures are bit-identical before and after. Every one of the 121 views got faster: the median
+  view takes 0.67 of its old time at ultra, 0.76 at medium; town views 21.2 -> 14.8 ms (ultra
+  median), the Deep 14.8 -> 8.1 ms. (Two different pods of the same GPU type: their processors may
+  differ a little.) A third pod, an RTX 4090 with a much slower processor, ran medium at a 36 ms
+  median, 70% of it processor time: the game's speed depends more on the processor than on the
+  graphics chip.
 - One view was over the medium budget there: the bandstand, 608 000 triangles, because the
   Kursaal's foyer was drawn through its far front door. Fixed the same day: 488 000.
 
@@ -89,7 +103,8 @@ string). Results: `docs/evidence/gpu-a4000-2026-12-18.*.json`. The pod cost abou
 - How bright the highlights really get on a MacBook Pro's HDR panel: the test above checks
   everything up to the panel, not the panel. Needs the real Mac.
 - Frame rate on the target machine (60 frames a second at ultra on an M5 Pro). Measured above on
-  an RTX A4000 instead, a chip of roughly that class; the Mac itself is still to do.
+  an RTX A4000 instead, a chip of roughly that class, where 92 of 121 views reach it; the Mac
+  itself, whose processor matters most, is still to do.
 - A full play-through by a person. The automated one on a real chip passed (above).
 
 "Better than the original" is a claim about what a player feels, so it stays a claim until those

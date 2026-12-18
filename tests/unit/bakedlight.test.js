@@ -124,7 +124,7 @@ test('a matching bake is loaded: one texture, surfaces marked, layer weights set
   const w = calls.mix[0];
   w[0].forEach((v) => assert.ok(Math.abs(v - 1) < 1e-9)); w[1].forEach((v) => assert.ok(Math.abs(v - 1) < 1e-9));
   assert.equal(w[2][0], 0.75);
-  assert.ok(Math.abs(GU.uLmW.value[2].x - 0.75 * 8 * Math.PI) < 1e-9, 'lamps weight times range times pi');
+  assert.ok(Math.abs(GU.uLmW.v[2].x - 0.75 * 8 * Math.PI) < 1e-5, 'lamps weight times range times pi');
   assert.equal(calls.setBaked, 1);
   // nothing changed: no new work; a lamp switched off: the lamp layer follows
   lm.update(); assert.equal(calls.mix.length, 1);
@@ -188,8 +188,8 @@ test('dusk: the golden and dusk layers cross-fade with the clock, and a zone bak
   assert.deepEqual([0, 1, 2, 3, 4, 5, 8].map(at), [100, 100, 100, 50, 50, 100, 50]);
   assert.equal(GU.uLmN.value[0], 5);
   assert.equal(calls.mix[0].length, 5, 'the probes get 5 weights');
-  assert.equal(GU.uLmW.value[3].x, 0, 'dusk sun weight 0 at golden hour');
-  assert.ok(GU.uLmW.value[0].x > 0);
+  assert.equal(GU.uLmW.v[3].x, 0, 'dusk sun weight 0 at golden hour');
+  assert.ok(GU.uLmW.v[0].x > 0);
   assert.equal(LM_SLOTS, 5);
   GU.uLmOn.value = 0; GU.uLmN.value[0] = 3;
 });

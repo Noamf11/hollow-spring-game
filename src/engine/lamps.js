@@ -38,7 +38,7 @@ export class Lamps {
     const n = game.Q.lamps;
     for (let i = 0; i < n; i++) {
       const l = new THREE.PointLight(0xffc98a, 0, 16, 2);
-      l.name = 'lamp' + i; l.castShadow = false;
+      l.name = 'lamp' + i; l.castShadow = false; l.layers.enableAll();   // see onAllLayers in post.js
       game.scene.add(l);
       this.lights.push(l);
     }

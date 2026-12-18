@@ -85,7 +85,9 @@ export function mapMaterial(src, cache = new Map()) {
 function stainedGlass(src, cache) {
   const u = src.uniforms, tex = u.tStain.value;
   if (!tex) return null;
-  const style = u.uStyle.value < 1.5 ? 0 : 1, R = u.uStainRegion.value[style];
+  const style = u.uStyle.value < 1.5 ? 0 : 1, Rv = u.uStainRegion.value, o = style * 4;
+  // (the game's is one flat array, see vecs in materials.js; a list of Vector4s works too)
+  const R = typeof Rv[0] === 'number' ? { x: Rv[o], y: Rv[o + 1], z: Rv[o + 2], w: Rv[o + 3] } : Rv[style];
   const key = tex.uuid + ':' + style + ':' + [R.x, R.y, R.z, R.w].join(',');
   let t = cache.get(key);
   if (!t) {

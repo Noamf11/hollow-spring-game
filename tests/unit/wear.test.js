@@ -186,13 +186,13 @@ test('flood lines, dust and algae: at most four lines, and the shader gets them'
   assert.equal(zone.wear, b.wear);
   setWear(zone.wear);
   assert.deepEqual(GU.uWear.value.toArray(), [0.7, 0.5, 0, 0]);
-  assert.deepEqual(GU.uTideA.value[0].toArray(), [0, -5, 10, 0]);
-  assert.deepEqual(GU.uTideB.value[0].toArray(), [1.1, 0.4, 1, 0.8]);
-  assert.equal(GU.uTideB.value[3].x, 4);
+  assert.deepEqual(GU.uTideA.v[0].toArray(), [0, -5, 10, 0]);
+  assert.deepEqual(GU.uTideB.v[0].toArray(), [1.1, 0.4, 1, 0.8].map(Math.fround));   // 32-bit, like the GPU's
+  assert.equal(GU.uTideB.v[3].x, 4);
   // a zone without wear switches it all off
   setWear(null);
   assert.deepEqual(GU.uWear.value.toArray(), [0, 0, 0, 0]);
-  for (let i = 0; i < 4; i++) assert.equal(GU.uTideB.value[i].z, 0);
+  for (let i = 0; i < 4; i++) assert.equal(GU.uTideB.v[i].z, 0);
 });
 
 test('all the decals of a zone are one mesh: one draw call, no shadow, not a floor for footsteps', () => {

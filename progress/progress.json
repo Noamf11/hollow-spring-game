@@ -1,6 +1,6 @@
 {
   "about": "Where the build of Hollow Spring stands. One file: the progress page (progress/index.html) and the terminal command (npm run progress) both read it. Update it whenever a task starts or finishes. Hours are building time, a guess: low and high. status is done, doing or todo.",
-  "updated": "2026-12-18T17:30:00Z",
+  "updated": "2026-12-18T20:30:00Z",
   "started": "2026-12-14T08:47:00Z",
   "picture": {
     "file": "hall.webp",
@@ -525,6 +525,10 @@
         },
         {
           "t": "Polish from pictures: laundry that hangs and drapes in the back yard, painted shopfronts on the street (they read as camouflage), a queue of the drowned walking down the Descent, marionettes on their strings in the puppet square",
+          "s": "done"
+        },
+        {
+          "t": "The Deep from pictures: the backdrop cliffs painted as landscapes (peaks, sea, hills, pines, silt stains, rips); a 1974 rock crowd in T-shirts and jeans (they were opera sopranos); the variety band on its risers with stands, drums and a piano; horses on the circus carousel; the sign digits 3-8",
           "s": "done"
         },
         {

@@ -7,6 +7,7 @@
 // Where everything is: deep.layout.js. The kit (cells, people, seats, stages): deep.sets.js.
 // The people are made by deep.sets.js (figureGeo, audience): this file only places them.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from '../../util.js';
 import { DEEP } from './deep.layout.js';
 import { Cells, audience, stage, facade, streetLamp, litter, figureGeo, figuresFirst, seatGeos, FIGURE_KINDS } from './deep.sets.js';
@@ -26,6 +27,26 @@ function twoSided(g) {
   const o = new THREE.BufferGeometry();
   o.setAttribute('position', new THREE.BufferAttribute(P, 3)); o.setAttribute('normal', new THREE.BufferAttribute(M, 3));
   return o;
+}
+// A carousel horse, mid-gallop: body, neck, head, four legs, tail, in its own space with the
+// origin at the middle of its body and the head toward -z (as the figures face). Made once.
+let _horse = null;
+function horseGeo() {
+  if (_horse) return _horse;
+  const part = (g, [x, y, z], [rx = 0, ry = 0, rz = 0] = [], [sx = 1, sy = 1, sz = 1] = []) => {
+    g.scale(sx, sy, sz); g.rotateX(rx); g.rotateY(ry); g.rotateZ(rz); return g.translate(x, y, z);
+  };
+  const leg = (x, z, rx) => part(new THREE.CylinderGeometry(0.05, 0.035, 0.62, 6).translate(0, -0.31, 0), [x, -0.12, z], [rx]);
+  _horse = mergeGeometries([
+    part(new THREE.SphereGeometry(1, 12, 8), [0, 0, 0], [], [0.24, 0.27, 0.62]),
+    part(new THREE.CylinderGeometry(0.11, 0.17, 0.62, 8), [0, 0.32, -0.52], [-0.65]),
+    part(new THREE.SphereGeometry(1, 10, 6), [0, 0.6, -0.8], [0.5], [0.11, 0.13, 0.27]),
+    part(new THREE.BoxGeometry(0.03, 0.12, 0.5), [0, 0.5, -0.6], [-0.65]),                       // the mane, carved
+    leg(-0.11, -0.42, -1.1), leg(0.11, -0.36, -0.7), leg(-0.11, 0.42, 0.75), leg(0.11, 0.4, 0.5),
+    part(new THREE.CylinderGeometry(0.06, 0.02, 0.5, 6), [0, 0.05, 0.75], [1.1]),
+  ]);
+  _horse.userData.hsId = 'deep.horse';
+  return _horse;
 }
 // A world-space piece placed in the cell of (x, z).
 const piece = (C, x, z, geo, mat, tint, o = {}) => { C.at(x, z).shape(geo, mat, { pos: [0, 0, 0], collide: false, tint, proxy: false, ...o }); };
@@ -203,6 +224,34 @@ export function* buildVariety(mats) {
   stage(C, { x: -125, z: -238, floor: F + 2, w: 22, d: 24, h: 9, dir: 1, curtain: [0.05, 0.14, 0.2], lamps: 3, power: 28, lampColor: 0xffe0b0, backdrop: [0.12, 0.2, 0.28],
     performers: [{ kind: 'soprano', x: 0, d: 3.5 }, ...[-6, -3, 3, 6].map((x, i) => ({ kind: 'dancer', x, d: 5.5, yaw: (i - 1.5) * 0.05 })), { kind: 'pianist', x: -8, d: 9 }, { kind: 'cellist', x: 8.5, d: 10 }, { kind: 'violinist', x: 5.5, d: 10 }, { kind: 'violinist', x: -5.5, d: 10 }] });
   for (let r = 0; r < 3; r++) C.box(-135, F + 2, -250 - r * 2.2, -115, F + 2.5 + r * 0.5, -248.4 - r * 2.2 - 0.2, 'wood', { collide: false });
+  // the band on its risers: rows of players on stools behind lettered stand fronts (the red and
+  // brass of a 1955 dance band), the drummer at the top in the middle, an upright for the pianist.
+  // Some stools are empty, their stands still there; the players face the stalls and watch.
+  const players = ['violinist', 'seatedTux', 'seatedTux', 'violinist', 'seatedTux', 'seatedTux'];
+  for (let r = 0; r < 3; r++) {
+    const fy = F + 2.5 + r * 0.5, oz = -249.3 - r * 2.2;
+    for (let i = 0; i < 6; i++) {
+      const x = -133.2 + i * 3.3 + (r % 2) * 0.8;
+      if (r === 2 && Math.abs(x + 125) < 2.2) continue;                         // the drums
+      C.box(x - 0.22, fy, oz - 0.45, x + 0.22, fy + 0.45, oz, 'wood', { collide: false, tint: [0.3, 0.22, 0.16] });
+      C.box(x - 0.34, fy, oz + 0.5, x + 0.34, fy + 0.86, oz + 0.56, 'velvet', { collide: false, tint: [0.55, 0.1, 0.08] });   // the stand front
+      C.box(x - 0.36, fy + 0.86, oz + 0.48, x + 0.36, fy + 0.92, oz + 0.58, 'brass', { collide: false });
+      C.box(x - 0.08, fy + 0.4, oz + 0.565, x + 0.08, fy + 0.56, oz + 0.58, 'brass', { collide: false });                    // the band's badge
+      if (R() < 0.8) C.put(fig(players[(i + r) % 6]), 'figure', x, fy, oz, { yaw: Math.PI + (R() - 0.5) * 0.2 });
+    }
+  }
+  {
+    const fy = F + 3.5, x = -125, oz = -253.7;
+    C.box(x - 0.22, fy, oz - 0.45, x + 0.22, fy + 0.45, oz, 'wood', { collide: false, tint: [0.3, 0.22, 0.16] });
+    C.put(fig('seatedTux'), 'figure', x, fy, oz, { yaw: Math.PI });
+    C.at(x, oz).shape(new THREE.CylinderGeometry(0.34, 0.34, 0.38, 14).rotateX(Math.PI / 2), 'velvet', { pos: [x, fy + 0.34, oz + 0.62], tint: [0.4, 0.06, 0.06], proxy: false });
+    C.at(x, oz).shape(new THREE.CircleGeometry(0.33, 14), 'canvas', { pos: [x, fy + 0.34, oz + 0.815], tint: [0.62, 0.58, 0.5], proxy: false });
+    for (const [dx, h, r] of [[0.42, 0.62, 0.17], [-0.36, 0.78, 0.14], [0.08, 0.82, 0.13]]) C.cyl(x + dx, fy + h, oz + 0.45, r, 0.16, 'velvet', { seg: 10, collide: false });
+    for (const [dx, h] of [[-0.75, 1.15], [0.8, 1.05]]) { C.cyl(x + dx, fy, oz + 0.5, 0.012, h, 'iron', { seg: 4, collide: false }); C.cyl(x + dx, fy + h, oz + 0.5, 0.26, 0.012, 'brass', { seg: 14, collide: false }); }
+  }
+  // the pianist's upright, its back to the stalls
+  C.box(-133.8, F + 2, -246.45, -132.2, F + 3.3, -245.85, 'black', { collide: false });
+  C.box(-133.7, F + 2.72, -246.75, -132.3, F + 2.8, -246.45, 'canvas', { collide: false, tint: [0.7, 0.66, 0.58] });
   // the starburst: a sputnik of rods and bulbs over the proscenium, a sun for a crowd
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * TAU, L = i % 2 ? 2.2 : 3.4;
@@ -380,7 +429,12 @@ export function* buildCircus(mats) {
   C.cyl(kx, F, kz, 0.3, 6, 'brass', { seg: 10 });
   C.at(kx, kz).shape(new THREE.CylinderGeometry(0.2, 4.4, 1.6, 24).translate(kx, F + 6.8, kz), 'canvas', { pos: [0, 0, 0], tint: red, collide: false });
   C.cyl(kx, F, kz, 4.2, 0.4, 'wood', { seg: 24 });
-  for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU, x = kx + Math.cos(a) * 3.2, z = kz + Math.sin(a) * 3.2; C.cyl(x, F + 0.4, z, 0.03, 5.2, 'brass', { seg: 5, collide: false }); C.put(fig('puppet'), 'figure', x, F + 1.1 + (i % 2) * 0.5, z, { yaw: -a, s: 0.6 }); }
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TAU, x = kx + Math.cos(a) * 3.2, z = kz + Math.sin(a) * 3.2, cy = F + 1.35 + (i % 2) * 0.5;
+    C.cyl(x, F + 0.4, z, 0.03, 5.2, 'brass', { seg: 5, collide: false });
+    C.put(horseGeo(), i % 3 === 1 ? 'gilt' : 'plaster', x, cy, z, { yaw: -a, tilt: (i % 2 ? 0.12 : -0.08) });
+    if (i % 4 !== 3) C.put(fig('puppet'), 'figure', x, cy - 0.25, z, { yaw: -a, s: 0.6 });   // a rider, limp in the saddle
+  }
   yield;
   for (let x = -135; x > -226; x -= 14) streetLamp(C, x, F, -300, { power: 11, range: 12, color: 0xffa070 });
   litter(C, R, -230, -110, -366, -292, F, 36);
@@ -390,6 +444,7 @@ export function* buildCircus(mats) {
   C.marks.ring = { pos: [cx + 14, F + 4.5, cz + 2], look: [cx, F + 3, cz - 1] };
   C.marks.bleachers = { pos: [cx - 10, F + 4.6, cz - 6], look: [cx + 18, F + 4, cz + 12] };
   C.marks.wagons = { pos: [-108, F + 2.4, -306], look: [-132, F + 2, -314] };
+  C.marks.carousel = { pos: [-111.5, F + 2.6, -313], look: [-118, F + 1.8, -318] };
   C.marks.roof = { pos: [cx + 8, F + 4, cz + 16], look: [cx, F + 22, cz - 4] };
   return yield* C.finish();
 }

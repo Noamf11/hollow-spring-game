@@ -1,6 +1,6 @@
 {
   "about": "Where the build of Hollow Spring stands. One file: the progress page (progress/index.html) and the terminal command (npm run progress) both read it. Update it whenever a task starts or finishes. Hours are building time, a guess: low and high. status is done, doing or todo.",
-  "updated": "2026-12-18T09:30:00Z",
+  "updated": "2026-12-18T11:00:00Z",
   "started": "2026-12-14T08:47:00Z",
   "picture": {
     "file": "hall.webp",
@@ -147,7 +147,7 @@
           "s": "done"
         },
         {
-          "t": "HDR screen output: highlights brighter than white on HDR screens (Chrome or Edge on a Mac), with a safe fallback",
+          "t": "HDR screen output: highlights brighter than white on HDR screens (Chrome or Edge on a Mac), with a safe fallback; checked by a browser test (tests/e2e/hdr.js: the sun up to 3.98 x white, never past 4; darker tones unchanged)",
           "s": "done"
         },
         {

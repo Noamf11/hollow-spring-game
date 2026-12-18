@@ -59,9 +59,8 @@ for (const zone of (only ? only.split(',') : ZONES)) {
   }
 }
 
-// (the Great Hall's baked light no longer fits its geometry since its south door was opened (the
-// town): until it is baked again that one warning is expected and reported, not counted, as in baths.js)
-const known = /baked light not used, live bounce light instead\. greatHall:/;
+// any warning fails, the Great Hall's bake included: it loads since the hall was baked again
+const known = /^$/;
 const other = logs.filter((l) => !known.test(l));
 check(other.length === 0, 'console clean', other.slice(0, 10).join('\n') || (logs.length ? 'only the known: ' + logs[0].slice(0, 160) : ''));
 console.log(failed ? `\n${failed} check(s) FAILED` : '\nall checks passed');

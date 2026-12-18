@@ -153,9 +153,8 @@ try {
 } catch (e) {
   check('script ran to the end', false, String(e && e.stack || e).slice(0, 400));
 }
-// (the Great Hall's baked light no longer fits its geometry once its south door is open: until
-// it is baked again that one warning is expected and reported, not counted)
-const known = /baked light not used, live bounce light instead\. greatHall:/;
+// any warning fails, the Great Hall's bake included: it loads since the hall was baked again
+const known = /^$/;
 const other = logs.filter((l) => !known.test(l));
 check('console clean', other.length === 0, other.slice(0, 5).join(' | ') || (logs.length ? 'only: ' + logs[0].slice(0, 160) : 'no errors or warnings'));
 

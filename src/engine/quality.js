@@ -21,12 +21,14 @@
 //            seven zones are baked: 45 pages of 16 MB; 0.5 = half: a quarter of the memory)
 //   detail   small repeated pieces (balusters, seats) in full (1) or with fewer facets (0)
 export const PRESETS = {
+  // for the weakest machines: fewer pixels, small shadows and textures, few live lamps
+  lowest: { scale: 0.45, maxDpr: 1,   shadow: 512,  shadowHalf: 30, ao: 0,  vol: 0,  volTint: false, bloom: 3, fxaa: true,  reflect: 0,    tex: 256,  aniso: 1,  lamps: 3,  dust: 300,  gi: 0.5, giPerFrame: 2, giMs: 1, hdrSky: false, lm: 0.5, photo: 256, detail: 0 },
   low:    { scale: 0.6,  maxDpr: 1,   shadow: 1024, shadowHalf: 34, ao: 0,  vol: 0,  volTint: false, bloom: 4, fxaa: false, reflect: 0,    tex: 256,  aniso: 2,  lamps: 4,  dust: 1000, gi: 0.6, giPerFrame: 3, giMs: 1.5, hdrSky: false, lm: 0.5, photo: 256, detail: 0 },
   medium: { scale: 0.85, maxDpr: 1,   shadow: 2048, shadowHalf: 34, ao: 6,  vol: 10, volTint: false, bloom: 5, fxaa: true,  reflect: 0,    tex: 512,  aniso: 4,  lamps: 8,  dust: 2500, gi: 1.0, giPerFrame: 4, giMs: 2, hdrSky: true, lm: 0.75, photo: 512, detail: 0 },
   high:   { scale: 1.0,  maxDpr: 1.25, shadow: 4096, shadowHalf: 46, ao: 10, vol: 16, volTint: true,  bloom: 5, fxaa: true,  taa: true, reflect: 0.5,  tex: 512,  aniso: 8,  lamps: 10, dust: 4000, gi: 1.0, giPerFrame: 6, giMs: 3, hdrSky: true, lm: 1, photo: 1024, detail: 1 },
   ultra:  { scale: 1.0,  maxDpr: 2,   shadow: 4096, shadowHalf: 46, ao: 14, vol: 24, volTint: true,  bloom: 6, fxaa: true,  taa: true, reflect: 0.75, tex: 1024, aniso: 16, lamps: 12, dust: 6000, gi: 1.25, giPerFrame: 8, giMs: 4, hdrSky: true, lm: 1, photo: 1024, detail: 1 },
 };
-export const ORDER = ['low', 'medium', 'high', 'ultra'];
+export const ORDER = ['lowest', 'low', 'medium', 'high', 'ultra'];
 
 export function makeQuality(name, overrides = {}) {
   const base = PRESETS[name] || PRESETS.medium;

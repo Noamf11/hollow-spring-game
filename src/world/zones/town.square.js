@@ -457,6 +457,8 @@ function buvette(b, rnd) {
   for (let i = 0; i < 10; i++) b.cyl(hp[0], y0 + 0.25 + i * 0.28, hp[2] - hw + 0.08, 0.014, 0.01, 'ironBlack', { seg: 4, collide: false });
   for (const s of [-1, 1]) b.box(hp[0] + s * 0.22 - 0.015, y0, hp[2] - hw + 0.05, hp[0] + s * 0.22 + 0.015, fl - 0.05, hp[2] - hw + 0.1, 'ironBlack', { collide: false });
   for (let i = 0; i < 10; i++) b.box(hp[0] - 0.22, y0 + 0.25 + i * 0.28, hp[2] - hw + 0.065, hp[0] + 0.22, y0 + 0.28 + i * 0.28, hp[2] - hw + 0.09, 'ironBlack', { collide: false });
+  // and it can be climbed, both ways: 3 m is too high to pull yourself out of
+  b.ladder({ id: 'hatchLadder', x: hp[0], z: hp[2] - hw + 0.08, y0, y1: fl, nx: 0, nz: 1, w: 0.22 });
   // dust and fallen leaves inside: it has been locked since 1979
   for (let k = 0; k < 10; k++) { const a = rnd() * 6.28, r = 1.2 + rnd() * 2; b.decal([cx + Math.sin(a) * r, fl, cz + Math.cos(a) * r], UP, 0.8 + rnd(), 0.8 + rnd(), rnd() < 0.5 ? [3, 0] : [1, 1], { rot: rnd() * 6 }); }
   // a stack of the 1979 programmes left on the counter, and a forgotten umbrella against it

@@ -14,7 +14,7 @@ const pct = (v) => (v <= 0.001 ? 'Off' : Math.round(v * 100) + '%');
 export const SETTING_GROUPS = [
   { title: 'Picture', column: 0, items: [
     { key: 'quality', label: 'Quality', type: 'choice', reload: true,
-      options: [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']],
+      options: [['lowest', 'Lowest'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']],
       note: 'Changing quality reloads the page.' },
     { key: 'exposure', label: 'Exposure', type: 'range', min: -2, max: 2, step: 0.1,
       toSetting: (v) => Math.pow(2, v), fromSetting: (x) => Math.log2(x || 1),

@@ -66,7 +66,7 @@ export function load({ quality = 'high', anisotropy = 8, base = BASE } = {}) {
   loading = (async () => {
     const index = await (await fetch(base + 'index.json')).json();
     const size = index.pageSize;
-    const limit = { low: [1024, 512], medium: [size, 1024], high: [size, size], ultra: [size, size] }[quality] || [size, size];
+    const limit = { lowest: [1024, 512], low: [1024, 512], medium: [size, 1024], high: [size, size], ultra: [size, size] }[quality] || [size, size];
     const tex = (url, srgb, max) => new Promise((resolve, reject) => {
       new THREE.ImageLoader().load(url, (img) => {
         let src = img;

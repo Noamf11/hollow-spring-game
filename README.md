@@ -25,7 +25,7 @@ The full design is in [docs/dive.md](docs/dive.md). It wins over older docs wher
 npm run serve
 ```
 Then open the address it prints. Useful address switches:
-- `?q=low|medium|high|ultra`: quality.
+- `?q=lowest|low|medium|high|ultra`: quality.
 - `gi=0`: no bounce light, so it starts fast.
 - `test=1`: test mode.
 

@@ -1,6 +1,6 @@
 {
   "about": "Where the build of Hollow Spring stands. One file: the progress page (progress/index.html) and the terminal command (npm run progress) both read it. Update it whenever a task starts or finishes. Hours are building time, a guess: low and high. status is done, doing or todo.",
-  "updated": "2026-12-18T18:29:43Z",
+  "updated": "2026-12-18T18:42:32Z",
   "started": "2026-12-14T08:47:00Z",
   "picture": {
     "file": "hall.webp",
@@ -589,6 +589,10 @@
         },
         {
           "t": "Installable as an app (manifest and icons from the game's own Kursaal picture); Chrome reports no installability errors",
+          "s": "done"
+        },
+        {
+          "t": "A fifth quality preset, Lowest, for the weakest machines; the ladder in the shaft under the town square's hatch can be climbed (3 m, too deep to pull yourself out of before)",
           "s": "done"
         },
         {

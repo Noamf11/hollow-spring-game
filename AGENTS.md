@@ -84,7 +84,7 @@ A first-person exploration game that runs in a browser. You restore an abandoned
 - The hosted page allows no network requests and no downloads. Pointer lock, fullscreen and
   sound may only start inside a click handler. `localStorage` can throw: always try/catch.
 - Test mode (`?test=1` locally, `#test` when hosted) must not run the animation loop by itself.
-- Testing switches in the address: `q=low|medium|high|ultra`, `gi=0` (no bounce light, fast
+- Testing switches in the address: `q=lowest|low|medium|high|ultra`, `gi=0` (no bounce light, fast
   start), `gib=0` (one bounce pass), `lm=0` (no baked light), `w=` / `h=` picture size, `warm=1` (the loading warm-up, which tests skip; see `src/engine/warmup.js`).
   `tools/shots.js --port N` lets several test runs work at once.
 - Comments explain WHY, in plain words. The player is also the person reading this code.

@@ -1,6 +1,6 @@
 {
   "about": "Where the build of Hollow Spring stands. One file: the progress page (progress/index.html) and the terminal command (npm run progress) both read it. Update it whenever a task starts or finishes. Hours are building time, a guess: low and high. status is done, doing or todo.",
-  "updated": "2026-12-18T16:31:20Z",
+  "updated": "2026-12-18T17:18:02Z",
   "started": "2026-12-14T08:47:00Z",
   "picture": {
     "file": "hall.webp",
@@ -569,6 +569,10 @@
         },
         {
           "t": "VR hands: with the controllers put down, diving gloves follow the tracked hands; pinches walk, use, swim up, throw or switch the flashlight (tests/e2e/xr.js)",
+          "s": "done"
+        },
+        {
+          "t": "Rechecked on a real graphics card after the VR, rooms and drowned-city surfaces (RTX A4000, 1920x1080, 121 bookmarks): medium median 12.6 ms (113 views at 60 fps), ultra 14.0 ms (89 at 60 fps, slowest 26.8 ms, the processor-bound Kursaal stalls); every view within budget; the whole story passes at ultra in 93 s",
           "s": "done"
         },
         {

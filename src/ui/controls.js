@@ -10,7 +10,7 @@ export const CONTROLS = [
   { keys: ['E'], action: 'Use, pick up, put down' },
   { keys: ['Click'], action: 'Throw what you carry' },
   { keys: ['F'], action: 'Flashlight' },
-  { keys: ['P'], action: 'Photo mode (ray traced)' },
+  { keys: ['P'], action: 'Photo mode (ray traced); Enter saves the picture' },
   // [systems]
   { keys: ['J', 'M'], action: 'Journal, map' },
   { keys: ['Q'], action: 'Call the helper; send it where you look' },

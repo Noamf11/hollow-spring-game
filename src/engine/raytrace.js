@@ -78,12 +78,39 @@ export class RayTrace {
   }
 
   // P: photo mode. Only while playing (not in a menu, not while typing somewhere).
+  // Enter, in photo mode: keep the picture as a file.
   _key(e) {
-    if (e.code !== 'KeyP' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if ((e.code !== 'KeyP' && e.code !== 'Enter') || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const t = e.target, g = this.game;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
     if (!g.started || g.paused) return;
+    if (e.code === 'Enter') { if (this.photo) this.savePhoto(); return; }
     this.setPhoto(!this.photo);
+  }
+
+  // Saving works where the page may download files: the GitHub copy, or a local one. The hosted
+  // page runs in a sandboxed frame that allows no downloads, so there it is not offered.
+  static canSave() {
+    try { return typeof window !== 'undefined' && window.self === window.top && typeof document.createElement('a').download === 'string'; } catch (e) { return false; }
+  }
+
+  // The picture as it is on the screen (drawn once more, and read at once, before the browser
+  // clears it), as a PNG named after the moment.
+  savePhoto() {
+    const g = this.game;
+    if (!RayTrace.canSave() || !g.canvas || !g.canvas.toBlob) return false;
+    g.render();
+    const d = new Date(), two = (n) => String(n).padStart(2, '0');
+    const name = `hollow-spring-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}.png`;
+    g.canvas.toBlob((blob) => {
+      if (!blob) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    }, 'image/png');
+    this.saved = name;
+    return true;
   }
 
   setPhoto(on) {
@@ -337,7 +364,7 @@ export class RayTrace {
     else if (ready) this.mix = 1;
     g.post.overlay = this.mix > 0 ? { texture: this.resolveRT.texture, mix: this.mix } : null;
     const n = s === 1 ? '1 sample' : s + ' samples';
-    this._status(want === 'photo' ? `Photo · ray tracing · ${n} · P to leave` : want === 'forced' ? null : `Ray tracing · ${n}`);
+    this._status(want === 'photo' ? `Photo · ray tracing · ${n} · ${RayTrace.canSave() ? 'Enter saves · ' : ''}P to leave` : want === 'forced' ? null : `Ray tracing · ${n}`);
   }
 
   // ---- the sky ----------------------------------------------------------------------------------

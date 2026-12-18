@@ -29,7 +29,7 @@ this machine, which draws in software (SwiftShader); the frame times and the pla
 | | The inspiration | Hollow Spring |
 |---|---|---|
 | Still light | Bounced light (a switch) | Ray-traced offline in Blender Cycles into lightmaps and probe grids, with a live bounce fallback |
-| Path tracing | Not offered | An optional path-traced view when the player stands still, and a photo mode (it saves no file) |
+| Path tracing | Not offered | An optional path-traced view when the player stands still, and a photo mode; Enter saves the picture as a PNG (added 18 Dec 2026; not on the hosted page, which allows no downloads) |
 | HDR screens | Yes | Yes, with a slider for how far highlights go above white (2x to 8x) |
 | Exposure, lens look | Exposure ±2 stops; a body-camera lens | Exposure ±2 stops; lens curve and film grain (slider) |
 | Quality presets | Five, a performance mode, and recovery when the graphics fail | Five (Lowest added 18 Dec 2026 for the weakest machines), plus automatic resolution when frames run slow; when the graphics card drops the picture the game says so, keeps your place and starts again, a step lower if it happens twice (added 18 Dec 2026, `tests/e2e/lost.js`) |
@@ -101,7 +101,7 @@ string). Results: `docs/evidence/gpu-a4000-2026-12-18.*.json`. The pod cost abou
 - VR drawn without the screen's post effects (no ambient occlusion,
   haze shafts, bloom or film look in the headset); checked in an emulated headset only.
 - It renders with WebGPU where the browser has it; Hollow Spring uses WebGL2 only.
-- No separate performance mode (Lowest and the automatic resolution stand in for it), no "save still" picture; motion blur only from the
+- No separate performance mode (Lowest and the automatic resolution stand in for it); motion blur only from the
   camera's own movement (things that move on their own are not smeared, and temporal smoothing
   does not follow them either: it only keeps them from leaving trails).
 - Its page speaks of about 290 texture sheets (not checked); ours are 30 photographed surfaces (CC0, about 90 maps) and about 86 CC0 models,

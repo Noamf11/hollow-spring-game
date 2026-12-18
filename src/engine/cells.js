@@ -32,6 +32,9 @@ export const SHADOW_ONLY_LAYER = 5;
 const MAX_DEPTH = 6;          // doorways seen through doorways seen through...
 const SHADOW_REACH = 110;    // m: how far a shadow is followed from the thing that casts it (past the shadow map's edge)
 const SMALL_CASTER = 1.2, SMALL_FAR = 60;   // a caster under this radius (m) casts no shadow beyond this many radii from the eye
+// At low and medium (plain shadows) sooner: a 30 cm thing casts from up to 7.5 m away. Each loose
+// caster is a draw call of its own in the sun's map, and a frame on the square had a dozen of them.
+const SMALL_FAR_PLAIN = 25;
 const LOOSE_SIZE = 8;         // m: bigger things without a part (water, the fire curtain) are always drawn
 const _v = new THREE.Vector4(), _m = new THREE.Matrix4(), _s = new THREE.Matrix4(), _sph = new THREE.Sphere(), _f = new THREE.Frustum();
 const _box = new THREE.Box3(), _c = new THREE.Vector3(), _size = new THREE.Vector3();
@@ -57,6 +60,10 @@ function thin(v) {
   const l = Math.max(v[0].distanceToSquared(v[1]), v[1].distanceToSquared(v[2]), v[2].distanceToSquared(v[0]));
   return a < THIN * Math.sqrt(l);
 }
+// An outdoor zone's two cells (town.layout.js cellSplitY: `low` under 4 m, `high` above) share
+// their stand-ins: a roof's shadow falls on the street even when the roof itself is out of view,
+// and one patch is one draw call instead of two.
+const TOGETHER = { low: 'outdoor', high: 'outdoor' };
 function shadowChunks(zone, plain = false) {
   const chunks = [], members = [];
   if (!zone.full) return { chunks, members };
@@ -76,7 +83,8 @@ function shadowChunks(zone, plain = false) {
       for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(pos, i + k).applyMatrix4(mm);
       if (plain && thin(v)) continue;
       const cx = Math.floor((v[0].x + v[1].x + v[2].x) / 3 / CHUNK), cz = Math.floor((v[0].z + v[1].z + v[2].z) / 3 / CHUNK);
-      const key = `${m.userData.region || ''}|${mat.side}|${mat.shadowSide}|${cx}|${cz}`;
+      const rg = m.userData.region || '';
+      const key = `${TOGETHER[rg] || rg}|${mat.side}|${mat.shadowSide}|${cx}|${cz}`;
       let b = bins.get(key);
       if (!b) bins.set(key, (b = { pos: [], members: new Set(), side: mat.side, shadowSide: mat.shadowSide }));
       for (const p of v) b.pos.push(p.x, p.y, p.z);
@@ -213,7 +221,12 @@ export function decide(zone, camera, out = new Map()) {
       if (c === start && (!own || own.has(rg))) { rects.set(rg, null); continue; }
       if (c === start) continue;
       if (rects.has(rg) && rects.get(rg) === null) continue;
-      rects.set(rg, (rects.get(rg) || []).concat(list));
+      // a part the zone marks as only worth drawing through a big enough opening (zone.minRect:
+      // region -> share of the screen): seen through a far doorway it is a few dark pixels
+      const min = zone.minRect && zone.minRect[rg];
+      const use = min ? list.filter((r) => (r[2] - r[0]) * (r[3] - r[1]) / 4 >= min) : list;
+      if (!use.length) continue;
+      rects.set(rg, (rects.get(rg) || []).concat(use));
     }
   }
   const frusta = new Map();
@@ -406,6 +419,6 @@ export class Cells {
     _c.copy(c).addScaledVector(this._sun, -SHADOW_REACH);
     for (const p of _f.planes) { if (p.distanceToPoint(c) < -r && p.distanceToPoint(_c) < -r) return true; }
     // a small thing far away: its shadow is a few pixels, not worth a draw
-    return r < SMALL_CASTER && c.distanceTo(camera.position) > r * SMALL_FAR;
+    return r < SMALL_CASTER && c.distanceTo(camera.position) > r * (this.plainShadows ? SMALL_FAR_PLAIN : SMALL_FAR);
   }
 }

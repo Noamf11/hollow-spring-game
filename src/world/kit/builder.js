@@ -838,7 +838,7 @@ export class ZoneBuilder {
       name: this.name, group, full, proxy, colGeo, bvh, bounds, tris, proxyTris,
       lamps: this.lamps, waters: this.waters, stains: this.stains, interact: this.interact,
       bodies: this.bodies, spawns: this.spawns, marks: this.marks, updaters: this.updaters, neighbors: [], gi: this.gi, env: this.env,
-      cells: this.cells, portals: this.portals, outside: this.outside || null,
+      cells: this.cells, portals: this.portals, outside: this.outside || null, minRect: this.minRect || null,
       lightmap: lm ? lm.info : null, bake: this.bake || {},
       wear: this.wear, models: this.models || [],   // CC0 model sets placed with kit/models.js (loose ones go to the physics)
       wind: new Wind({ drafts: this.drafts }), cloths: this.cloths, hangs: this.hangs,

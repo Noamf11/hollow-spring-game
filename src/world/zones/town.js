@@ -56,5 +56,9 @@ export function wireTown(world) {
   if (kursaal) kursaal.drawNear = { town: (p) => p.z > -72.5 };
   // From the square only the Kursaal's front is seen: its auditorium, stage, fly tower and back
   // rooms stand behind the foyer (src/world/zones/kursaal.hall.js puts them in these regions).
-  if (town) town.hideFrom = { kursaal: ['house', 'seats', 'stage', 'fly', 'back'] };
+  // The corridors round the hall, the booth and the dressing of the hall and the backstage are
+  // inside walls too. The foyer is not: it shows through the facade's windows (pictures from every
+  // town bookmark, with and without it).
+  if (town) town.hideFrom = { kursaal: ['house', 'seats', 'stage', 'fly', 'corridors', 'booth',
+    'dress:hall', 'dress:backstage', 'dress:booth'] };
 }

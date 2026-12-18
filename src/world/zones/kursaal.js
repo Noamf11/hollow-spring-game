@@ -67,6 +67,10 @@ function rooms(b) {
   // From the square (or anywhere else outside the cells): the outer skin, and the doors and
   // windows open only from the forecourt's edge (see engine/cells.js reach)
   b.outside = { cell: 'street', regions: ['street', 'foyerShell', 'wall', 'backOuter'], far: 28 };
+  // The seats are 106 000 triangles (1300 of them, instanced). Seen from the vestibule through
+  // an arch and then a stalls door, they are a few dark pixels at the end of a dark room: only
+  // drawn through an opening that covers at least 1 % of the screen.
+  b.minRect = { seats: 0.01, 'dress:hall': 0.01 };
 
   const xq = (z, x0, x1, y0, y1) => [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]];
   const zq = (x, z0, z1, y0, y1) => [[x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0]];

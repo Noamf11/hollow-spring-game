@@ -183,7 +183,9 @@ const TINTS = {
   robes: [[0.14, 0.1, 0.18], [0.25, 0.06, 0.06], [0.1, 0.12, 0.2]].map(silt),
   spangle: [[0.55, 0.42, 0.18], [0.5, 0.12, 0.16], [0.4, 0.4, 0.45]].map(silt),
   gilt: [[0.5, 0.38, 0.14], [0.3, 0.05, 0.06]].map(silt),
+  tees: [[0.32, 0.06, 0.05], [0.03, 0.03, 0.035], [0.46, 0.43, 0.36], [0.06, 0.1, 0.22], [0.36, 0.24, 0.05], [0.12, 0.2, 0.1], [0.3, 0.12, 0.22]].map(silt),
 };
+const DENIM = [0.07, 0.09, 0.15];
 const tails = (o = {}) => ({ wear: 'tails', top: MAIN, bottom: DARK, hair: HAIR[0], hairStyle: 'slick', ...o });
 const FIGURES = {
   // in the audience, 1912: upright, hands in the lap, eyes on the stage
@@ -201,6 +203,9 @@ const FIGURES = {
   standingBack: { look: { form: 'f', wear: 'gown', top: MAIN, hair: HAIR[2], hairStyle: 'long', extra: ['gloves', 'wethair'], height: 1.76 }, pose: 'standBack', pal: 'gowns', watch: true },
   seatedFlapper: { look: { form: 'f', wear: 'flapper', top: MAIN, hat: 'cloche', hatColor: [0.05, 0.05, 0.06], hair: HAIR[2], hairStyle: 'bob', build: 'slight', extra: ['pearls'] }, pose: 'sit', pal: 'flapper', watch: true },
   seatedTux: { look: { wear: 'tux', top: MAIN, bottom: DARK, hair: HAIR[2], hairStyle: 'slick' }, pose: 'sitStiff', pal: 'tails', watch: true },
+  // the rock crowd of 1974, standing: T-shirts and jeans, long hair, arms up
+  rocker: { look: { wear: 'shirt', top: MAIN, bottom: DENIM, hair: HAIR[1], hairStyle: 'long' }, pose: 'rock', pal: 'tees' },
+  rockerF: { look: { form: 'f', wear: 'shirt', top: MAIN, bottom: DENIM, hair: HAIR[0], hairStyle: 'long', extra: ['wethair'] }, pose: 'fist', pal: 'tees' },
   // performers
   soprano: { look: { form: 'f', wear: 'stage', top: MAIN, hat: 'tiara', hair: HAIR[1], hairStyle: 'updo', mouth: 'open', extra: ['pearls'], height: 1.74 }, pose: 'sing', pal: 'ivory' },
   chorus: { look: { wear: 'robe', top: MAIN, hair: HAIR[3], mouth: 'open' }, pose: 'chorus', pal: 'robes' },

@@ -662,6 +662,18 @@ export const POSES = {
     B.head.rotation.x = 0.18;
     for (const [arm, fore, s] of [[B.armR, B.foreR, 1], [B.armL, B.foreL, -1]]) { arm.rotation.set(0.42, 0, -s * 0.1); fore.rotation.set(1.25, s * 0.55, 0); }
   },
+  // the rock crowd of 1974: both arms thrown up for the encore, the head back
+  rock(B) {
+    B.chest.rotation.x = 0.08; B.head.rotation.x = 0.42;
+    B.armR.rotation.set(0.25, 0, 2.7); B.foreR.rotation.x = 0.35; B.handR.rotation.x = -0.2;
+    B.armL.rotation.set(0.25, 0, -2.6); B.foreL.rotation.x = 0.45; B.handL.rotation.x = -0.2;
+  },
+  // one fist up, the other arm hanging, the head on one side
+  fist(B) {
+    B.head.rotation.set(0.3, 0, 0.18);
+    B.armR.rotation.set(0.4, 0, 2.5); B.foreR.rotation.x = 0.7; B.handR.rotation.x = -0.4;
+    B.armL.rotation.z = -0.1; B.foreL.rotation.x = 0.2;
+  },
   // a kick-line dancer of the 1920s, one leg high, arms out
   dance(B, S) {
     B.thighR.rotation.x = 1.35; B.shinR.rotation.x = -0.1; B.footR.rotation.x = 0.5;

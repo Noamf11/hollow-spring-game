@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { rng } from '../../util.js';
 import { DEEP } from './deep.layout.js';
-import { Cells, audience, stage, facade, streetLamp, litter, figureGeo, seatGeos, FIGURE_KINDS } from './deep.sets.js';
+import { Cells, audience, stage, facade, streetLamp, litter, figureGeo, figuresFirst, seatGeos, FIGURE_KINDS } from './deep.sets.js';
 import { dressCrossing, dressVariety, dressRock, dressCircus, dressCliffs, dressed } from './deep.dress.js';
 
 const TAU = Math.PI * 2;
@@ -285,8 +285,9 @@ export function* buildRock(mats) {
     C.cyl(x, y - 0.5, z, 0.22, 0.6, 'iron', { seg: 8, collide: false }); C.sphere(x, y - 0.55, z + 0.2, 0.13, R() > 0.22 ? 'bulb' : 'brass', { seg: 6 });
   }
   yield;
-  // the crowd: standing, packed, arms up, all turned to the stage
-  const kinds = ['soprano', 'chorus', 'soprano', 'dancer'];
+  // the crowd: standing, packed, arms up, all turned to the stage (each kind built in its own frame)
+  yield* figuresFirst(['rocker', 'rockerF']);
+  const kinds = ['rocker', 'rockerF', 'rocker', 'rockerF'];
   for (let z = -318; z < -298.5; z += 1.5) for (let x = SX - 27; x <= SX + 27; x += 1.7) {
     if (R() < 0.35 || (Math.abs(x - SX) < 5 && z > -308 && z < -304)) continue;
     C.put(fig(kinds[Math.floor(R() * 4)]), 'figure', x + (R() - 0.5) * 0.4, F, z + (R() - 0.5) * 0.4, { yaw: Math.PI + (R() - 0.5) * 0.35, s: 0.92 + R() * 0.16 });
@@ -394,30 +395,103 @@ export function* buildCircus(mats) {
 }
 
 // ---------------------------------------------------------------- the backdrop cliffs
+// One cliff: a theatre flat as tall as a cliff, painted as a landscape for some show nobody
+// remembers. Painted scenery is made of flat shapes laid over each other (sky, far peaks, sea,
+// hills, a line of pines), each with a hard edge: from the city those edges are what you read in
+// the murk, where a plain slab reads as a wall. Then what the water did to it: silt stains up to
+// the height it lay buried, and now and then a rip with its flap of canvas hanging out.
+// Each shape is a thin cut-out laid 2-8 cm in front of the canvas (one material, merged with the
+// rest of the cell: no extra draw calls). base: the floor of the flat; R: its own random numbers.
+const SCENE = {
+  sky: [[0.42, 0.5, 0.6], [0.56, 0.46, 0.38], [0.36, 0.4, 0.54], [0.5, 0.36, 0.32]],
+  rock: [[0.52, 0.44, 0.36], [0.46, 0.38, 0.34], [0.42, 0.42, 0.46]],
+  sea: [0.2, 0.34, 0.44], hills: [[0.3, 0.42, 0.22], [0.36, 0.4, 0.2]], pines: [0.1, 0.19, 0.11],
+  moon: [0.86, 0.82, 0.66], cloud: [0.7, 0.68, 0.64], stain: [0.13, 0.11, 0.08], rip: [0.02, 0.02, 0.025],
+};
+function paintedFlat(C, x, z, base, w, hgt, yaw, lean, R) {
+  const H = hgt / 2, X = w / 2, pos = [x, base + H, z], rot = [lean, yaw, 0];
+  const pick = (a) => a[Math.floor(R() * a.length)], jit = (c, k = 0.12) => c.map((v) => v * (1 - k + R() * 2 * k));
+  const paint = (geo, tint, layer) => C.at(x, z).shape(geo.translate(0, 0, 0.16 + layer * 0.02), 'canvas', { pos, rot, tint, collide: false, proxy: false });
+  // a shape from the bottom edge up to a line across the flat (heights in metres above the bottom)
+  const upTo = (line, y0 = 0) => {
+    const sh = new THREE.Shape(); sh.moveTo(-X, y0 - H);
+    for (const [u, v] of line) sh.lineTo(u, v - H);
+    sh.lineTo(X, y0 - H); return new THREE.ShapeGeometry(sh);
+  };
+  const across = (N, f) => Array.from({ length: N + 1 }, (_, i) => { const u = -X + (w * i) / N; return [u, f(u, i)]; });
+  const sky = pick(SCENE.sky), kind = Math.floor(R() * 3);           // 0 peaks, 1 sea cliffs, 2 hills
+  // the canvas itself, painted sky (the back is bare: the timber frame is drawn by the braces)
+  C.at(x, z).shape(new THREE.BoxGeometry(w, hgt, 0.3), 'canvas', { pos, rot, tint: jit(sky, 0.06), collide: false, proxy: false });
+  // painted sky: a pale band at the horizon, clouds, a moon on some
+  const horizon = hgt * (kind === 2 ? 0.42 : 0.3);
+  paint(upTo(across(8, () => horizon + hgt * 0.12 + (R() - 0.5) * 1.2)), sky.map((v) => Math.min(1, v * 1.25)), 0);
+  for (let i = 0, nc = 1 + Math.floor(R() * 3); i < nc; i++) {
+    const cw = 3 + R() * 4, cy = hgt * (0.62 + R() * 0.3) - H, cx = (R() - 0.5) * (w - cw * 2);
+    paint(new THREE.CircleGeometry(1, 14).scale(cw, cw * 0.22, 1).translate(cx, cy, 0), jit(SCENE.cloud), 1);
+  }
+  if (R() < 0.3) paint(new THREE.CircleGeometry(1.4 + R() * 1.4, 20).translate((R() - 0.5) * (w - 6), hgt * (0.7 + R() * 0.2) - H, 0), SCENE.moon, 1);
+  // far peaks: jagged on mountain flats, flat-topped headlands over the sea, low on the hills
+  const rock = jit(pick(SCENE.rock)), peaks = Array.from({ length: 2 + Math.floor(R() * 2) }, () => [(R() - 0.5) * w, 4 + R() * 5]);
+  const ridge = (u) => {
+    if (kind === 1) return horizon + 2 + (Math.abs(u) > X * 0.35 ? hgt * 0.22 : 0) + (R() - 0.5) * 1.5;      // headlands both sides
+    const top = kind === 0 ? hgt * 0.32 : hgt * 0.1;
+    let v = horizon + top * 0.35;
+    for (const [pu, pw] of peaks) v = Math.max(v, horizon + top * (1 - Math.abs(u - pu) / (pw * (kind === 0 ? 1 : 2.2))));
+    return v + (R() - 0.5) * (kind === 0 ? 1.6 : 0.5);
+  };
+  paint(upTo(across(kind === 0 ? 22 : 12, ridge)), rock, 2);
+  // the scene painter's strata: darker strokes across the rock, below its lowest edge
+  for (let i = 0, ns = kind === 2 ? 0 : 3 + Math.floor(R() * 3); i < ns; i++) {
+    const v = horizon + 1 + R() * (kind === 0 ? hgt * 0.1 : 1.5) - H, u0 = -X + R() * w * 0.5, l = 3 + R() * w * 0.4;
+    paint(new THREE.PlaneGeometry(l, 0.22 + R() * 0.2).translate(Math.min(u0 + l / 2, X - l / 2), v, 0), rock.map((c) => c * 0.62), 3);
+  }
+  // the sea, flat to the horizon, with a few white strokes for waves
+  if (kind === 1) {
+    paint(new THREE.PlaneGeometry(w * (0.7 + R() * 0.2), 2.4).translate((R() - 0.5) * w * 0.2, horizon + 0.8 - H, 0), jit(SCENE.sea), 3);
+    for (let i = 0; i < 4; i++) paint(new THREE.PlaneGeometry(1 + R() * 2, 0.12).translate((R() - 0.5) * w * 0.6, horizon + R() * 1.4 - H, 0), SCENE.cloud, 4);
+  }
+  // rolling hills in front, then a row of pines along their foot
+  const hb = horizon - (kind === 1 ? 2 : 0), hill = jit(pick(SCENE.hills)), ph = R() * TAU;
+  paint(upTo(across(14, (u) => hb - 1 + 2.2 * Math.sin(u * 0.32 + ph) + 1.2 * Math.sin(u * 0.71 + ph * 2))), hill, 5);
+  const tb = hb - 6 - R() * 3, trees = [];
+  for (let u = -X; u < X - 0.4; ) {
+    const tw = 0.9 + R() * 0.9, th = 2.2 + R() * 2.6;
+    trees.push([u, tb], [u + tw / 2, tb + th], [Math.min(X, u + tw), tb]);
+    u += tw * (0.75 + R() * 0.4);
+  }
+  paint(upTo(trees), jit(SCENE.pines), 6);
+  // the water's work: silt stain up to where it lay buried, ragged at its top
+  paint(upTo(across(10, () => 3.5 + R() * 2.5)), jit(SCENE.stain, 0.2), 7);
+  // a rip now and then: the dark gap, and its flap of canvas hanging forward
+  if (R() < 0.28) {
+    const ru = (R() - 0.5) * (w - 6), rv = 8 + R() * (hgt - 20) - H, rw = 1.6 + R() * 2.5, rh = 3 + R() * 5;
+    const sh = new THREE.Shape(); sh.moveTo(ru - rw / 2, rv + rh / 2); sh.lineTo(ru + rw / 2, rv + rh / 2 - 0.4);
+    sh.lineTo(ru + rw * 0.2, rv - rh * 0.1); sh.lineTo(ru + rw * 0.35, rv - rh / 2); sh.lineTo(ru - rw * 0.15, rv); sh.closePath();
+    paint(new THREE.ShapeGeometry(sh), SCENE.rip, 8);
+    const flap = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-rw / 2, 0, 0), new THREE.Vector3(rw * 0.3, -rh * 0.8, 0), new THREE.Vector3(rw / 2, -0.4, 0)]);
+    flap.computeVertexNormals(); flap.rotateX(-0.5 - R() * 0.4).translate(ru, rv + rh / 2, 0.12);
+    paint(twoSided(flap), jit(sky.map((v) => v * 0.8)), 8);
+  }
+}
+
 export function* buildCliffs(mats) {
   const D = DEEP.districts.cliffs, A = D.area, C = new Cells(D.zone, mats, A), R = rng(88), F = D.floor;
   C.silt(-110, 110, -420, -372, F, { t: 3 });
   const desc = DEEP.avenues.find((a) => a.id === 'theDescent').path.filter((p) => p[2] <= -372);
   road(C, [[0, -76.5, -372], ...desc], 14, { seed: 14, every: 26, base: F });
   yield;
-  // the cliffs: three ranks of painted scenery, each flat as tall as a cliff, in bands of painted
-  // sky, sea, hills and forest. They rise from the floor to 50-62 m and run the city's whole north
-  // edge (and round its corners); each leans a little, braced from behind by timber.
-  const bands = [[0.34, 0.4, 0.5], [0.2, 0.3, 0.4], [0.16, 0.26, 0.17], [0.08, 0.12, 0.08]];     // sky, sea, hills, wood
-  const pal = [[[0.46, 0.4, 0.34], [0.3, 0.32, 0.4]], [[0.5, 0.3, 0.24], [0.26, 0.26, 0.34]], [[0.28, 0.38, 0.32], [0.18, 0.28, 0.26]]];
+  // the cliffs: three ranks of painted scenery, each flat as tall as a cliff, each a landscape
+  // painted for some forgotten show (see paintedFlat). They rise from the floor to 50-62 m and run
+  // the city's whole north edge (and round its corners); each leans a little, braced from behind.
+  const bands = [[0.34, 0.4, 0.5], [0.2, 0.3, 0.4], [0.16, 0.26, 0.17], [0.08, 0.12, 0.08]];     // sky, sea, hills, wood (the rubble's colours)
   let n = 0;
   for (let rank = 0; rank < 3; rank++) {
     const z = -417 + rank * 12;
     for (let x = -290 + rank * 11; x < 290; x += 22 + R() * 4) {
       if (rank < 2 && Math.abs(x) < 14) continue;            // leave the way to the first stage open
-      const w = 16 + R() * 6, hgt = 46 + R() * 16 - rank * 6, yaw = (R() - 0.5) * 0.3, lean = (R() - 0.5) * 0.06, p = pal[Math.floor(R() * 3)];
-      const split = [0.55, 0.22, 0.14, 0.09];
-      let y0 = F - 2;
-      split.forEach((sh, bi) => {
-        const bh = hgt * sh, col = bi === 0 ? p[1] : bi === 1 ? p[0] : bands[bi];
-        C.at(x, z).shape(new THREE.BoxGeometry(w, bh, 0.3), 'canvas', { pos: [x, y0 + bh / 2, z], rot: [lean, yaw, 0], tint: col.map((c, i) => c * (0.85 + R() * 0.3)), collide: false, proxy: false });
-        y0 += bh;
-      });
+      const w = 16 + R() * 6, hgt = 46 + R() * 16 - rank * 6, yaw = (R() - 0.5) * 0.3, lean = (R() - 0.5) * 0.06;
+      paintedFlat(C, x, z, F - 2, w, hgt, yaw, lean, rng(9000 + n * 7 + rank));
+      const y0 = F - 2 + hgt;
       // the batten at its top and the ropes running up out of sight; braces behind
       C.obox(x, y0, z, w + 1, 0.5, 0.6, yaw, 'wood', { collide: false });
       for (const s of [-0.3, 0.3]) C.cyl(x + s * w, y0, z, 0.03, 18, 'fabric', { seg: 3, collide: false });

@@ -126,6 +126,15 @@ export class UI {
     try { this.game.start(); } finally { this._beginClick = false; }
   }
 
+  // The same, in a headset: the session is asked for inside this click (browsers allow it only
+  // then), and the story starts as with Begin.
+  beginVR() {
+    const xr = this.game.xr;
+    if (!xr) return;
+    xr.enter().then((ok) => { if (!ok) this.toast('VR could not start: the game goes on on the screen', 5); });
+    this.begin();
+  }
+
   _onStart() {
     const g = this.game;
     if (this.stack[0] === 'title') this.setStack([]);
@@ -324,13 +333,17 @@ export class UI {
 
   _buildTitle() {
     this.beginBtn = this._btn('Begin', () => this.begin(), { 'data-default': '', class: 'hs-btn hs-begin' });
+    // shown only when the browser has a VR headset to offer (src/engine/xr.js)
+    this.vrBtn = this._btn('Begin in VR', () => this.beginVR());
+    this.vrBtn.hidden = !(this.game.xr && this.game.xr.supported);
+    this.game.events.on('xr', (e) => { this.vrBtn.hidden = !e.supported || !!e.active; });
     return h('section', { class: 'hs-screen hs-title', 'aria-label': 'Title' },
       h('div', { class: 'hs-title-scrim' }),
       h('div', { class: 'hs-title-inner' },
         h('div', { class: 'hs-orn', 'aria-hidden': 'true' }),
         h('h1', { class: 'hs-name', 'data-box': '' }, 'Hollow Spring'),
         h('p', { class: 'hs-sub', 'data-box': '' }, 'The town is calm above the water. Below it, the music never stopped.'),
-        this._menu([this.beginBtn,
+        this._menu([this.beginBtn, this.vrBtn,
           this._btn('Settings', () => { this._sound(); this.open('settings'); }),
           this._btn('Controls', () => { this._sound(); this.open('controls'); }),
           // (for testing only, with ?places=1 in the address: the story leads the player everywhere)

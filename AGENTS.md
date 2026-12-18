@@ -58,6 +58,7 @@ A first-person exploration game that runs in a browser. You restore an abandoned
 ## How to check work (a task is not done without this)
 - `npm test` unit tests are green.
 - `node tests/e2e/play.js` plays the hall's puzzle, tokens and throwing start to finish.
+- `node tests/e2e/xr.js` plays the VR mode (`src/engine/xr.js`) in an emulated Quest 3 (`tests/e2e/lib/iwer`, test only).
 - `node tools/shots.js --q medium --marks all` pictures from every bookmark, and LOOK at them.
 - Speed: `node tools/perf.js --zone greatHall --q medium --marks all` prints per frame every picture drawn
   (shadow maps, probes, reflections, post), pixels, draw calls and triangles over all of them, real

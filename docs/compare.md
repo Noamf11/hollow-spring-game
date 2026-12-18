@@ -13,7 +13,7 @@ this machine, which draws in software (SwiftShader); the frame times and the pla
 | | The inspiration | Hollow Spring | Where ours is checked |
 |---|---|---|---|
 | Kind of game | A walk through one abandoned building, no goals | A story with missions in order: a calm spa town above, a flooded concert hall, a drowned city of performances below | `docs/dive.md`, `docs/story.md`, `tests/e2e/story.js` |
-| Places | About 70 named areas, all in one complex | 16 zones with baked light, 8 districts of the drowned city plus the shaft down, 59 named camera bookmarks | `assets/lightmaps/`, `src/world/zones/` |
+| Places | About 70 named areas, all in one complex | 16 zones with baked light, 8 districts of the drowned city plus the shaft down; 59 places named on screen as you walk in | `assets/lightmaps/`, `src/world/zones/` |
 | People | None | Townspeople and a company contact who talk; crowds of figures frozen mid-performance below | `tests/e2e/npc.js`, `src/world/zones/deep.crowd.js` |
 | Threat | None | Creatures that hunt, leap and kill; death and return to the last checkpoint | `tests/e2e/deep.js`, `docs/creatures.md` |
 | Diving | Swim and dive | Scuba dive with an air supply that lasts minutes, then forces a surface | `tests/e2e/dive.js` |
@@ -35,7 +35,7 @@ this machine, which draws in software (SwiftShader); the frame times and the pla
 | Edge smoothing | Several kinds (temporal, FXAA, mixes) | Temporal (the default from High up), FXAA or off (added 18 Dec 2026) |
 | Sharpness | A slider | A slider, edge-aware so film grain is not sharpened (added 18 Dec 2026) |
 | Motion blur | Yes | Yes: from the camera's movement, a slider, 50% by default like a film shutter (added 18 Dec 2026) |
-| VR headsets | Yes, with controllers and hands | No |
+| VR headsets | Yes, with controllers and hands | Yes, with controllers (added 18 Dec 2026): walk with the left stick where you look, turn in steps, trigger to use; the screen's words on a floating panel. No hand tracking. Played in an emulated Quest 3 by `tests/e2e/xr.js`, not yet in a real headset |
 
 ## Measured on 18 Dec 2026
 
@@ -90,7 +90,8 @@ string). Results: `docs/evidence/gpu-a4000-2026-12-18.*.json`. The pod cost abou
 
 ## Where Hollow Spring trails
 
-- No VR.
+- VR without hand tracking, and drawn without the screen's post effects (no ambient occlusion,
+  haze shafts, bloom or film look in the headset); checked in an emulated headset only.
 - Two kinds of edge smoothing, not the inspiration's mixes of them; motion blur only from the
   camera's own movement (things that move on their own are not smeared, and temporal smoothing
   does not follow them either: it only keeps them from leaving trails).
@@ -115,4 +116,4 @@ string). Results: `docs/evidence/gpu-a4000-2026-12-18.*.json`. The pod cost abou
 three are done. What the tables show is that Hollow Spring is a different and larger kind of
 game (story, people, danger, diving, physics, co-op, path tracing), level with the inspiration
 on HDR and its main picture settings (motion blur, sharpness and temporal edge smoothing
-included), and behind it on VR.
+included), and on VR it now has a headset mode too, simpler than the inspiration's (no hands).

@@ -12,6 +12,7 @@ import { Environment } from './engine/env.js';
 import { Post } from './engine/post.js';
 import { HDRPresenter } from './engine/hdr.js';
 import { RayTrace } from './engine/raytrace.js';
+import { XR } from './engine/xr.js';
 import { GI } from './engine/gi.js';
 import { Lightmaps } from './engine/lightmaps.js';
 import { EnvProbe } from './engine/envprobe.js';
@@ -272,6 +273,7 @@ export class Game {
     this.fpsMeter = new FpsMeter(this);   // F3: frames a second, ms per frame, render scale
     this.dynres = new DynRes();           // fewer pixels while frames run long (Settings: Performance)
     this.dynres.enabled = this.settings.dynres !== false && !TEST;   // (tests need fixed picture sizes)
+    this.xr = new XR(this);               // VR headsets, when the browser has one (src/engine/xr.js)
     // [/systems]
 
     // [coop] Playing together (src/net/): made before the zones' play files, which share their
@@ -416,6 +418,7 @@ export class Game {
   renderScale() { return this.Q.scale * (this.dynres ? this.dynres.scale : 1); }
 
   resize() {
+    if (this.xr && this.xr.active) return;   // the headset sets its own picture size
     const Q = this.Q;
     const cssW = Number(params.get('w')) || window.innerWidth, cssH = Number(params.get('h')) || window.innerHeight;
     const dpr = Math.min(window.devicePixelRatio || 1, Q.maxDpr) * this.renderScale();
@@ -431,6 +434,7 @@ export class Game {
     if (!this.paused) {
       this.time += dt;
       GU.uTime.value = this.time;
+      if (this.xr && this.xr.active) this.xr.update(dt);   // the head steers, the controllers press keys
       this.player.update(dt);   // every frame: it knows when someone else has the camera (see player.js)
       this.world.follow(this.player.position);   // [baths] walked through a door into another zone?
       this.world.update(dt, this.time);
@@ -460,7 +464,7 @@ export class Game {
     this.player.enabled = true;
     try { this.audio.start(); } catch (e) { console.warn('sound could not start', e); }
     this.player.input.focus();
-    this.player.input.lock();
+    if (!(this.xr && (this.xr.pending || this.xr.active))) this.player.input.lock();   // (a headset needs no mouse)
     this.events.emit('start');
   }
 
@@ -506,6 +510,8 @@ export class Game {
     }
     this.post.fx.exposure = this.settings.exposure; this.post.fx.key = 0.2 * this.env.exposure;
     this.mats.stained.uniforms.uGlow.value.copy(this.env.fill.color).multiplyScalar(0.6 + this.env.fill.intensity * 3);
+    // in a headset: straight to its two eyes, without the screen's post effects (src/engine/xr.js)
+    if (this.xr && this.xr.active) { this.xr.render(this.scene, this.camera); return; }
     this.raytrace.frame(this.dt || 1 / 60);   // the traced view, when still (it sets post.overlay)
     this.post.render(this.scene, this.camera, { env: this.env, spot: this.player.flashlight ? this.player.flashlight.light : null, time: this.time, dt: this.dt || 1 / 60, hasWater: this.water.hasSurfaces });
     if (this.hdr && this.hdr.active) this.hdr.present();
@@ -517,13 +523,14 @@ export class Game {
       if (this.fpsMeter) this.fpsMeter.frame(now - last);   // the real time between shown frames
       // Automatic resolution judges the same time. Not while the ray tracer works on a still view:
       // it slows frames on purpose then, and fewer pixels would only make its picture coarser.
-      const rt = this.raytrace;
-      if (this.dynres && !(rt && (rt.mix > 0 || rt.photo)) && this.dynres.push(now - last)) this.resize();
+      const rt = this.raytrace, xr = this.xr && this.xr.active;
+      if (xr) this.xr.frameStart();
+      else if (this.dynres && !(rt && (rt.mix > 0 || rt.photo)) && this.dynres.push(now - last)) this.resize();
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       this.update(dt); this.render();
-      requestAnimationFrame(tick);
     };
-    requestAnimationFrame(tick);
+    // three.js's loop: the window's frames on a screen, the headset's frames in VR
+    this.renderer.setAnimationLoop(tick);
   }
 }
 

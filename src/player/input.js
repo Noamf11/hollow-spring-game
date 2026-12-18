@@ -46,6 +46,7 @@ export class Input {
     this._promised = true;        // the last request answered with a promise (modern browsers)
     this._wasLocked = false;
     this.letGo = false;           // the game let the mouse go on purpose (a talk): losing the lock is no pause
+    this.stick = null;            // { forward, right } from a VR controller's stick, or null
     // Is the player steering the body right now? The player replaces this (see player.js).
     this.isControlling = () => true;
     this._axes = { forward: 0, right: 0 }; this._mouse = { dx: 0, dy: 0 };
@@ -61,6 +62,9 @@ export class Input {
   axes(out = this._axes) {
     out.forward = (this.held('KeyW', 'ArrowUp') ? 1 : 0) - (this.held('KeyS', 'ArrowDown') ? 1 : 0);
     out.right = (this.held('KeyD', 'ArrowRight') ? 1 : 0) - (this.held('KeyA', 'ArrowLeft') ? 1 : 0);
+    // a headset controller's stick adds its own (src/engine/xr.js sets `stick` while in VR)
+    const st = this.stick;
+    if (st && this.isControlling()) { out.forward = Math.max(-1, Math.min(1, out.forward + st.forward)); out.right = Math.max(-1, Math.min(1, out.right + st.right)); }
     return out;
   }
   // Mouse movement since last frame, then forget it.

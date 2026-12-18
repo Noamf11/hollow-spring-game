@@ -1,6 +1,6 @@
 {
   "about": "Where the build of Hollow Spring stands. One file: the progress page (progress/index.html) and the terminal command (npm run progress) both read it. Update it whenever a task starts or finishes. Hours are building time, a guess: low and high. status is done, doing or todo.",
-  "updated": "2026-12-18T17:54:02Z",
+  "updated": "2026-12-18T18:05:18Z",
   "started": "2026-12-14T08:47:00Z",
   "picture": {
     "file": "hall.webp",
@@ -577,6 +577,10 @@
         },
         {
           "t": "Picture settings closer to the inspiration's: light shafts and mirror reflections switches, Temporal + FXAA smoothing, exposure ±2 stops; VR hands turn (thumb on ring finger); docs/compare.md corrected after an independent check",
+          "s": "done"
+        },
+        {
+          "t": "Recovery when the graphics card drops the picture: says so, keeps the place, starts again (a step lower the second time); tests/e2e/lost.js. Bake-warning exceptions removed from the tests (every bake loads)",
           "s": "done"
         },
         {

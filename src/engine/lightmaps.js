@@ -56,7 +56,7 @@ export function duskShare(time) {
   const x = Math.min(1, Math.max(0, ((time || 0) - 0.2) / 1.6));
   return x * x * (3 - 2 * x);
 }
-export const LM_MAX_ZONES = 4;       // zones whose baked light can be loaded at once (shader arrays)
+export const LM_MAX_ZONES = 8;       // zones whose baked light can be loaded at once (shader arrays, materials.js)
 export const LM_LOADED = 4096;       // hsLm.z of a surface whose zone's baked light is loaded: 4096 + zone slot
 
 // Is this bake right for this zone? Returns null if yes, else the reason in plain words.

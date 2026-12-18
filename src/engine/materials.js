@@ -39,9 +39,10 @@ export const GU = {
   // much each layer counts (per zone slot, up to 5 layers each), where each zone's pages start
   // (in texture layers), how many layers each zone's pages have (3, or 5 with the dusk pair), on/off
   tHsLm: { value: null },
-  uLmW: { value: v3s(20) },
-  uLmBase: { value: [0, 0, 0, 0] },
-  uLmN: { value: [3, 3, 3, 3] },
+  // (8 zone slots: LM_MAX_ZONES in lightmaps.js; the shader's arrays below are the same size)
+  uLmW: { value: v3s(40) },
+  uLmBase: { value: [0, 0, 0, 0, 0, 0, 0, 0] },
+  uLmN: { value: [3, 3, 3, 3, 3, 3, 3, 3] },
   uLmOn: { value: 0 },
   // Wear (see WEAR below and src/world/kit/wear.js). All zero: no wear, and the shader skips it.
   uWear: { value: new THREE.Vector4(0, 0, 0, 0) },        // dust, algae at the water line, how much darker the silt is, growth (the Deep)
@@ -141,9 +142,9 @@ vec3 hsSunTint(vec3 w) { return hsStainTint(w, uSunDirW); }
 // Baked light. vHsLm = (page + u, v, 4096 + zone slot) on a surface whose zone's baked light is
 // loaded; anything else (props, moving things, a zone without a bake) has a small z there.
 uniform highp sampler2DArray tHsLm;
-uniform vec3 uLmW[ 20 ];
-uniform float uLmBase[ 4 ];
-uniform float uLmN[ 4 ];
+uniform vec3 uLmW[ 40 ];
+uniform float uLmBase[ 8 ];
+uniform float uLmN[ 8 ];
 uniform float uLmOn;
 varying vec3 vHsLm;
 ${RGBM_GLSL}

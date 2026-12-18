@@ -133,7 +133,10 @@ A first-person exploration game that runs in a browser. You restore an abandoned
   `numpy` and `Pillow`; it is not committed.
 - Time of day: a zone can also be baked at dusk (`--time 2 --as <zone>Dusk`, then
   `tools/bake/dusk.py`; docs/town.md section 9). The game cross-fades the golden and dusk sun and
-  sky layers as the clock runs. Rebake both after a change to the zone. The town has it.
+  sky layers as the clock runs. Rebake both after a change to the zone. The town, the street, the
+  baths, their entrance hall and the hotel have it; the Great Hall and the Kursaal are golden only.
+  Up to 8 zones' baked light is loaded at once (`LM_MAX_ZONES`, main.js lists them); medium loads
+  the pages at 0.75 size (`lm` in src/engine/quality.js) to keep the video memory down.
 - The Deep's districts are baked as probe grids only (no lightmap pages): the water light from
   above and every lamp and glowing bulb, through absorbing water (`BAKE_WATER` in
   `src/world/zones/deep.sets.js`). Per district: `node tools/export-zone.js --zone deep.opera

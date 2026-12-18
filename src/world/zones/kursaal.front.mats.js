@@ -10,8 +10,8 @@
 // can share or replace any of them.
 import * as THREE from 'three';
 import { patchStandard, withMacro } from '../../engine/materials.js';
+import { surfaceTextures } from '../../engine/textures/photo.js';
 
-const SURF = new URL('../../../assets/surfaces/', import.meta.url).href;
 
 // name: [photo surface, metres one picture covers, options]. The sizes are the photographs' real
 // sizes (assets/surfaces/index.json) unless a room wants them laid bigger: the foyer's marble
@@ -42,26 +42,7 @@ export const FRONT_SURFACES = {
   cobbleSet: ['cobbles', 1.0, { roughness: 0.95, macro: 1, wet: true }],
 };
 
-const loaded = new Map();     // surface -> { map, normalMap, ormMap, ready: Promise }
-function surface(name, aniso) {
-  if (loaded.has(name)) return loaded.get(name);
-  const L = new THREE.TextureLoader();
-  // The texture exists at once (empty); `ready` says when its picture is in.
-  const one = (file, srgb) => {
-    let done;
-    const ready = new Promise((r) => { done = r; });
-    // a picture that cannot be found leaves the material plain rather than stopping the game
-    const t = L.load(`${SURF}${name}/${file}.webp`, () => done(), undefined, () => { console.warn('Hollow Spring: missing surface ' + name + '/' + file); done(); });
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    t.anisotropy = aniso;
-    return { t, ready };
-  };
-  const a = one('albedo', true), n = one('normal', false), o = one('arm', false);
-  const e = { map: a.t, normalMap: n.t, ormMap: o.t, ready: Promise.all([a.ready, n.ready, o.ready]) };
-  loaded.set(name, e);
-  return e;
-}
+const surface = (name, aniso) => surfaceTextures(name, aniso);   // shared with every zone (engine/textures/photo.js)
 
 // A standard material on a photographed surface, the same recipe as photo.js photoMaterial.
 function photo(name, src, size, o, aniso) {

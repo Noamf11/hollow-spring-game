@@ -8,8 +8,8 @@
 // share or replace any of them.
 import * as THREE from 'three';
 import { patchStandard, withMacro } from '../../engine/materials.js';
+import { surfaceTextures } from '../../engine/textures/photo.js';
 
-const SURF = new URL('../../../assets/surfaces/', import.meta.url).href;
 
 // name: [photo surface, metres one picture covers, options] (as in kursaal.front.mats.js)
 //   color tints the photo: the 1910 sandstone is cream, warmer and darker than the clean sample;
@@ -33,24 +33,7 @@ export const BATH_SURFACES = {
   bathMoss: ['moss', 1.2, { color: 0xc8d0a8, macro: 0.8 }],
 };
 
-const loaded = new Map();
-function surface(name, aniso) {
-  if (loaded.has(name)) return loaded.get(name);
-  const L = new THREE.TextureLoader();
-  const one = (file, srgb) => {
-    let done;
-    const ready = new Promise((r) => { done = r; });
-    const t = L.load(`${SURF}${name}/${file}.webp`, () => done(), undefined, () => { console.warn('Hollow Spring: missing surface ' + name + '/' + file); done(); });
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    t.anisotropy = aniso;
-    return { t, ready };
-  };
-  const a = one('albedo', true), n = one('normal', false), o = one('arm', false);
-  const e = { map: a.t, normalMap: n.t, ormMap: o.t, ready: Promise.all([a.ready, n.ready, o.ready]) };
-  loaded.set(name, e);
-  return e;
-}
+const surface = (name, aniso) => surfaceTextures(name, aniso);   // shared with every zone (engine/textures/photo.js)
 
 function photo(name, src, size, o, aniso) {
   const t = surface(src, aniso);

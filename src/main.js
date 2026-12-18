@@ -28,7 +28,7 @@ import { Salvage } from './world/zones/finds.play.js';     // [story] the finds 
 import { buildTown, wireTown } from './world/zones/town.js';       // [town] the square (docs/town.md)
 import { townMaterials } from './world/zones/town.mats.js';
 import { buildSkyline } from './world/zones/town.skyline.js';   // the rest of the town and the hills, seen from the square
-import { loadSurface, photoMaterial } from './engine/textures/photo.js';
+import { loadSurface, photoMaterial, setPhotoSize } from './engine/textures/photo.js';
 import { playTown } from './world/zones/town.play.js';
 import { buildBaths } from './world/zones/baths.js';                 // [baths] the roofs and the entrance hall
 import { buildBathsEntrance } from './world/zones/bathsEntrance.js';
@@ -167,13 +167,14 @@ export class Game {
     }
     this.raytrace = new RayTrace(this);   // builds nothing until the traced view is first wanted
 
+    setPhotoSize(Q.photo);   // the photographed surfaces' size on this preset (quality.js photo)
     progress(0.05, 'Painting tiles');
     const aniso = Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy());
     const tex = await buildTextures(Q.tex, aniso, (p) => progress(0.05 + p * 0.55, 'Painting tiles'));
     this.tex = tex; this.mats = createMaterials(tex);
     // The Kursaal is built of photographed surfaces (CC0, assets/surfaces): loaded from our own files.
     progress(0.6, 'Unrolling the velvet');
-    await addKursaalMaterials(this.mats, { size: Q.tex, anisotropy: aniso });
+    await addKursaalMaterials(this.mats, { anisotropy: aniso });
 
     progress(0.62, 'Raising the halls');
     await nextFrame();
@@ -199,7 +200,7 @@ export class Game {
     // touch, so the player walks from one into the next: each zone says where its ground is (area
     // boxes) and which neighbours it draws (see town.js wireTown and world.js follow).
     progress(0.72, 'Paving the square');
-    await townMaterials(this.mats, { size: Q.tex, anisotropy: aniso, quality: Q.name });
+    await townMaterials(this.mats, { anisotropy: aniso, quality: Q.name });
     // [deep] The drowned city's floor: photographed mud (CC0) in place of the drawn concrete it
     // started with, which read as pale poured cement. Before the Deep's districts are built.
     { const sb = await loadSurface('seabed', { anisotropy: aniso }).catch(() => null);

@@ -19,30 +19,60 @@ const json = (url) => fetch(url).then((r) => {
 export const surfaceIndex = () => (indexPromise ??= json(SURF + 'index.json'));
 export const skyIndex = () => (skyIndexPromise ??= json(SKY + 'index.json'));
 
-function loadTex(url, { srgb = false, anisotropy = 4 } = {}) {
-  return new Promise((resolve, reject) => {
-    new THREE.TextureLoader().load(url, (t) => {
-      t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-      t.anisotropy = anisotropy;
-      resolve(t);
-    }, undefined, () => reject(new Error('could not load ' + url)));
-  });
-}
-
 // One surface: { map, normalMap, ormMap, scale } — the same shape as a painted texture set, so the
 // builder's world-space UVs (metres / scale) put it on walls at its real size. ormMap holds ambient
 // occlusion (red), roughness (green) and metalness (blue), the channels three.js reads.
+// The size the photographed surfaces load at (quality.js `photo`, set once at start by main.js):
+// the most pixels a side of the bumps and roughness may have; the colour gets twice that, at most
+// the files' 1024 (the eye misses the bumps' detail first). Smaller sizes are scaled down while
+// decoding: less video memory on an ordinary laptop, and the browser downsamples cleanly.
+let PHOTO_SIZE = 0;
+export function setPhotoSize(n) { PHOTO_SIZE = n || 0; }
+
+// One surface's three pictures, made once and shared by every zone that uses the surface (the
+// cobbles of the square, the forecourt and the baths' yard are one set in video memory, not three):
+// { map, normalMap, ormMap, ready }. The textures exist at once, empty; `ready` resolves when the
+// pictures are in, to false if one could not be found (the material then stays plain).
+const sets = new Map();
+export function surfaceTextures(name, anisotropy = 4) {
+  if (sets.has(name)) return sets.get(name);
+  const px = PHOTO_SIZE && PHOTO_SIZE < 1024 && typeof createImageBitmap === 'function' ? PHOTO_SIZE : 0;
+  const one = (file, srgb, size) => {
+    const url = `${SURF}${name}/${file}.webp`;
+    let t, ready;
+    if (size && size < 1024) {
+      t = new THREE.Texture();
+      ready = fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+        // flipped while decoding, the way TextureLoader's images are flipped on upload: both ways
+        // the picture lands on the surfaces the same way round
+        .then((b) => createImageBitmap(b, { resizeWidth: size, resizeHeight: size, resizeQuality: 'high', imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))
+        .then((bmp) => { t.image = bmp; t.flipY = false; t.needsUpdate = true; return true; });
+    } else {
+      let done;
+      ready = new Promise((r) => { done = r; });
+      t = new THREE.TextureLoader().load(url, () => done(true), undefined, () => done(false));
+    }
+    ready = ready.catch(() => false).then((ok) => { if (!ok) console.warn('Hollow Spring: missing surface ' + name + '/' + file); return ok; });
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    t.anisotropy = anisotropy;
+    return { t, ready };
+  };
+  const a = one('albedo', true, px && Math.min(1024, px * 2)), n = one('normal', false, px), o = one('arm', false, px);
+  const e = { map: a.t, normalMap: n.t, ormMap: o.t, ready: Promise.all([a.ready, n.ready, o.ready]).then((r) => r.every(Boolean)) };
+  sets.set(name, e);
+  return e;
+}
+
+// One surface: { map, normalMap, ormMap, scale }, once its pictures are in (an error if one is
+// missing).
 export async function loadSurface(name, { anisotropy = 4 } = {}) {
   const idx = await surfaceIndex();
   const e = idx[name];
   if (!e) throw new Error('no photo surface called ' + name);
-  const [map, normalMap, ormMap] = await Promise.all([
-    loadTex(`${SURF}${name}/albedo.webp`, { srgb: true, anisotropy }),
-    loadTex(`${SURF}${name}/normal.webp`, { anisotropy }),
-    loadTex(`${SURF}${name}/arm.webp`, { anisotropy }),
-  ]);
-  return { map, normalMap, ormMap, scale: e.size[0] || 1, decal: !!e.decal };
+  const t = surfaceTextures(name, anisotropy);
+  if (!(await t.ready)) throw new Error('could not load surface ' + name);
+  return { map: t.map, normalMap: t.normalMap, ormMap: t.ormMap, scale: e.size[0] || 1, decal: !!e.decal };
 }
 
 export async function loadSurfaces(names, opts) {

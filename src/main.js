@@ -519,7 +519,10 @@ export class Game {
 
   run() {
     let last = performance.now();
-    const tick = (now) => {
+    const tick = (now, frame) => {
+      // in a headset only the headset's frames count: a window frame that slips in (run() called
+      // again after VR began restarts the window's loop too) would see no hands and draw nowhere
+      if (!frame && this.xr && this.xr.active) return;
       if (this.fpsMeter) this.fpsMeter.frame(now - last);   // the real time between shown frames
       // Automatic resolution judges the same time. Not while the ray tracer works on a still view:
       // it slows frames on purpose then, and fewer pixels would only make its picture coarser.

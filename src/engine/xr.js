@@ -18,9 +18,17 @@
 //   A  jump / swim up (Space)                    B  crouch / dive (C)
 //   left trigger  flashlight (F)                 the headset's own button leaves VR
 //
+// Hands (hand tracking, e.g. Quest with the controllers put down): the diver's gloves are drawn
+// where the hands are, and pinches (thumb tip on a finger tip) stand in for the buttons:
+//   left thumb + index   walk (or swim) where you look       right thumb + index   use (E)
+//   left thumb + middle  jump / swim up (Space)              right thumb + middle  throw what you
+//                                                            carry, else the flashlight (F)
+// Turning is done with the body.
+//
 // Tests drive it with a headset emulator (tests/e2e/xr.js); the game never loads one itself.
 import * as THREE from 'three';
 import { TUNING } from '../tuning.js';
+import { patchStandard } from './materials.js';
 
 const SNAP = (30 * Math.PI) / 180;   // one turn of the right stick
 const DEAD = 0.18;                   // stick travel ignored (sticks never rest exactly at 0)
@@ -36,6 +44,21 @@ const BUTTONS = {
   left: { 0: 'KeyF', 3: 'ShiftLeft' },
 };
 
+// The joints of a WebXR hand in the order the browser lists them, and the bones drawn between
+// them (each finger is a chain from the wrist to its tip).
+const FINGER = ['metacarpal', 'phalanx-proximal', 'phalanx-intermediate', 'phalanx-distal', 'tip'];
+export const JOINTS = ['wrist', 'thumb-metacarpal', 'thumb-phalanx-proximal', 'thumb-phalanx-distal', 'thumb-tip',
+  ...['index-finger', 'middle-finger', 'ring-finger', 'pinky-finger'].flatMap((f) => FINGER.map((j) => f + '-' + j))];
+const CHAINS = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8, 9], [0, 10, 11, 12, 13, 14], [0, 15, 16, 17, 18, 19], [0, 20, 21, 22, 23, 24]];
+const BONES = CHAINS.flatMap((c) => c.slice(1).map((j, i) => [c[i], j]));
+const THUMB = 4, INDEX = 9, MIDDLE = 14;
+// thumb tip to finger tip (m): a pinch closes below `on` and opens again only above `off`, so a
+// hand that trembles at the edge does not flicker between the two
+const PINCH = { on: 0.018, off: 0.035 };
+const pinched = (was, d) => (was ? d < PINCH.off : d < PINCH.on);
+const newHand = () => ({ seen: false, pos: JOINTS.map(() => new THREE.Vector3()), rad: new Float32Array(JOINTS.length),
+  index: false, middle: false, _index: false, _middle: false });
+
 export class XR {
   constructor(game) {
     this.game = game;
@@ -48,6 +71,7 @@ export class XR {
     this._snapReady = true; this._grip = false;
     this._probeT = 0;
     this._panelKey = ''; this.panel = null;
+    this.hands = { left: newHand(), right: newHand() }; this.handMesh = null;
     const xr = typeof navigator !== 'undefined' ? navigator.xr : null;
     if (xr && xr.isSessionSupported) {
       xr.isSessionSupported('immersive-vr').then((ok) => { this.supported = !!ok; game.events.emit('xr', { supported: this.supported }); }, () => {});
@@ -64,7 +88,7 @@ export class XR {
     this.pending = true;
     g.player.input.letGo = true;     // no pointer lock in a headset: losing it must not pause
     // asked for now, inside the click (the first await comes after)
-    const asked = navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['bounded-floor'] });
+    const asked = navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['bounded-floor', 'hand-tracking'] });
     return asked.then(async (s) => {
       r.xr.setReferenceSpaceType('local-floor');
       await r.xr.setSession(s);
@@ -72,7 +96,7 @@ export class XR {
       this.yaw = g.player.yaw; g.player.input.stick = this.axes;
       s.addEventListener('end', () => this._ended());
       if (g.dynres) g.dynres.setEnabled(false);   // the headset sets its own size
-      this._buildPanel();
+      this._buildPanel(); this._buildHands();
       this.pending = false;
       g.events.emit('xr', { supported: true, active: true });
       return true;
@@ -92,6 +116,11 @@ export class XR {
     this.session = null; this.base = null; this.target = null; this._drawn = false;
     g.player.input.letGo = false; g.player.input.stick = null;
     if (this.panel) { g.scene.remove(this.panel); this.panel.geometry.dispose(); this.panel.material.map.dispose(); this.panel.material.dispose(); this.panel = null; }
+    if (this.handMesh) {
+      for (const m of this.handMesh) { g.scene.remove(m); m.geometry.dispose(); }
+      this.handMesh[0].material.dispose(); this.handMesh = null;
+    }
+    this.hands = { left: newHand(), right: newHand() };
     if (g.dynres) g.dynres.setEnabled(g.settings.dynres !== false);
     g.camera.fov = g.settings.fov; g.resize();
     g.events.emit('xr', { supported: this.supported, active: false });
@@ -113,8 +142,9 @@ export class XR {
     const ax = this.axes; ax.forward = 0; ax.right = 0;
     const want = new Set();
     let throwNow = false;
+    this._readHands();
     for (const src of this.session.inputSources) {
-      const gp = src.gamepad; if (!gp) continue;
+      const gp = src.gamepad; if (!gp || src.hand) continue;   // hands: their pinches, below
       const side = src.handedness === 'left' ? 'left' : 'right';
       const sx = gp.axes.length >= 4 ? gp.axes[2] : gp.axes[0] || 0, sy = gp.axes.length >= 4 ? gp.axes[3] : gp.axes[1] || 0;
       if (side === 'left') {
@@ -130,6 +160,12 @@ export class XR {
       const map = BUTTONS[side];
       for (const i in map) if (gp.buttons[i] && gp.buttons[i].pressed) want.add(map[i]);
     }
+    const L = this.hands.left, R = this.hands.right;
+    if (L.index) { ax.forward = 1; ax.right = 0; }
+    if (L.middle) want.add('Space');
+    if (R.index) want.add('KeyE');
+    if (R.middle && !R._middle) { if (g.play && g.play.carried) throwNow = true; else want.add('KeyF'); }
+    R._middle = R.middle;
     // press and release through the same path as the keyboard (presses count once, holds hold)
     for (const k of want) if (!this._keys.has(k)) inp.key(k, true);
     for (const k of this._keys) if (!want.has(k)) inp.key(k, false);
@@ -150,12 +186,84 @@ export class XR {
     this._readProbe();
     if (this._probeT >= PROBE_EVERY && !(this.probe && this.probe.wait >= 0)) { this._probeT = 0; this._probe(scene); }
     this._updatePanel(g.dt || 1 / 72);
+    this._drawHands();
     const tm = r.toneMapping, tme = r.toneMappingExposure, cs = r.outputColorSpace;
     r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = this.ev * (g.settings.exposure || 1);   // (the setting is already a multiplier)
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.xr.enabled = true;
     try { r.setRenderTarget(this.target); r.render(scene, camera); this._drawn = true; }
     finally { r.xr.enabled = false; r.toneMapping = tm; r.toneMappingExposure = tme; r.outputColorSpace = cs; }
+  }
+
+  // Where each tracked hand's joints are this frame (in the room laid at the body's feet, i.e. the
+  // game's own coordinates) and which pinches it makes. A hand the headset lost is not drawn and
+  // lets go of everything.
+  _readHands() {
+    const r = this.game.renderer, frame = r.xr.getFrame(), space = r.xr.getReferenceSpace();
+    const H = this.hands; H.left.seen = H.right.seen = false;
+    if (frame && space && frame.getJointPose) {
+      for (const src of this.session.inputSources) {
+        if (!src.hand) continue;
+        const h = H[src.handedness === 'left' ? 'left' : 'right'];
+        let all = true;
+        for (let i = 0; i < JOINTS.length && all; i++) {
+          const js = src.hand.get(JOINTS[i]), pose = js && frame.getJointPose(js, space);
+          if (!pose) { all = false; break; }
+          const t = pose.transform.position;
+          h.pos[i].set(t.x, t.y, t.z); h.rad[i] = pose.radius || 0.008;
+        }
+        h.seen = all;
+        if (!all) continue;
+        h._index = pinched(h._index, h.pos[THUMB].distanceTo(h.pos[INDEX]));
+        h.middle = pinched(h.middle, h.pos[THUMB].distanceTo(h.pos[MIDDLE]));
+        // some browsers also report the index pinch as the hand's select button
+        const gp = src.gamepad;
+        h.index = h._index || !!(gp && gp.buttons[0] && gp.buttons[0].pressed);
+      }
+    }
+    for (const h of [H.left, H.right]) if (!h.seen) { h.index = h.middle = h._index = false; }
+  }
+
+  // The gloves: a ball at every joint and a rod along every bone, both hands in two draw calls.
+  _buildHands() {
+    const g = this.game;
+    // dark neoprene diving gloves (a standard material, so it is lit like everything else)
+    const mat = patchStandard(new THREE.MeshStandardMaterial({ color: 0x1b2026, roughness: 0.6, metalness: 0 }));
+    const joints = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 8), mat, 2 * JOINTS.length);
+    const bones = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 10, 1, true), mat, 2 * BONES.length);
+    for (const m of [joints, bones]) {
+      m.name = 'xr.hands'; m.frustumCulled = false; m.visible = false;
+      m.raycast = () => {};          // the aim must look past your own hands
+      g.scene.add(m);
+    }
+    this.handMesh = [joints, bones];
+  }
+
+  _drawHands() {
+    if (!this.handMesh) return;
+    const [J, B] = this.handMesh;
+    let any = false;
+    ['left', 'right'].forEach((side, s) => {
+      const h = this.hands[side];
+      any = any || h.seen;
+      for (let i = 0; i < JOINTS.length; i++) {
+        if (h.seen) _m.compose(h.pos[i], _q.identity(), _s.setScalar(h.rad[i] * 1.1)); else _m.makeScale(0, 0, 0);
+        J.setMatrixAt(s * JOINTS.length + i, _m);
+      }
+      for (let i = 0; i < BONES.length; i++) {
+        const [a, b] = BONES[i];
+        if (h.seen) {
+          _d.subVectors(h.pos[b], h.pos[a]);
+          const len = _d.length(), rr = Math.min(h.rad[a], h.rad[b]) * (a === 0 ? 1.25 : 0.95);   // the palm's rods thicker, so they close into a palm
+          _q.setFromUnitVectors(_up, _d.multiplyScalar(1 / (len || 1)));
+          _p.addVectors(h.pos[a], h.pos[b]).multiplyScalar(0.5);
+          _m.compose(_p, _q, _s.set(rr, len, rr));
+        } else _m.makeScale(0, 0, 0);
+        B.setMatrixAt(s * BONES.length + i, _m);
+      }
+    });
+    J.instanceMatrix.needsUpdate = B.instanceMatrix.needsUpdate = true;
+    J.visible = B.visible = any;
   }
 
   // The exposure, as the post effects work it out on a screen (key / average brightness, held
@@ -206,7 +314,8 @@ export class XR {
     if (!hud) return null;
     const obj = hud._obj ? [hud.objTitle.textContent, hud.objText.textContent] : null;
     // the screen says which key; the headset says which button
-    const prompt = hud._prompt ? hud._prompt.replace(/^E(\s)/, 'Trigger$1').replace(/^Hold E(\s)/, 'Hold trigger$1') : '';
+    const btn = this.hands.right.seen ? 'Pinch' : 'Trigger';    // with hands, the right thumb and index
+    const prompt = hud._prompt ? hud._prompt.replace(/^E(\s)/, btn + '$1').replace(/^Hold E(\s)/, 'Hold ' + btn.toLowerCase() + '$1') : '';
     const toast = hud._toast ? hud._toast.parts.join('   ') : '';
     const sub = hud._sub ? hud._sub.text : '';
     const b = hud._breath();

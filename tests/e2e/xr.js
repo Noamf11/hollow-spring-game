@@ -91,6 +91,32 @@ try {
   await frames(4);
   check(await T(() => window.__uses) === 1, 'the trigger uses, once per pull', String(await T(() => window.__uses)));
 
+  // hands: the controllers put down, the gloves are drawn and pinches stand in for the buttons
+  await T(() => { window.__xrdev.primaryInputMode = 'hand'; });
+  await frames(12);
+  const h0 = await T(() => { const X = window.__game.game.xr, R = X.hands.right.pos; return { seen: [X.hands.left.seen, X.hands.right.seen], drawn: !!(X.handMesh && X.handMesh[0].visible), gap: +R[4].distanceTo(R[9]).toFixed(3) }; });
+  check(h0.seen[0] && h0.seen[1] && h0.drawn, 'with hands, both gloves are drawn where the hands are', JSON.stringify(h0));
+  await page.screenshot({ path: path.resolve(root, shotDir, 'hands.png'), timeout: 120000 });
+  // (the trigger above began a talk with the company's man, which holds the body still: so the
+  // pinches are checked where they enter the game, the keys and the walking stick)
+  await T(() => { const inp = window.__game.game.player.input, k0 = inp.key.bind(inp); window.__keys = []; inp.key = (c, d) => { window.__keys.push((d ? '+' : '-') + c); return k0(c, d); }; window.__xrdev.hands.right.updatePinchValue(1); });
+  await frames(8);
+  const pinchR = await T(() => { const X = window.__game.game.xr, R = X.hands.right.pos; return { index: X.hands.right.index, gap: +R[4].distanceTo(R[9]).toFixed(3) }; });
+  await T(() => window.__xrdev.hands.right.updatePinchValue(0));
+  await frames(8);
+  const keysR = await T(() => window.__keys.join(' '));
+  check(pinchR.index && keysR === '+KeyE -KeyE', 'a right-hand pinch presses use (E) once, and lets go', JSON.stringify(pinchR) + ' keys: ' + keysR);
+  await T(() => window.__xrdev.hands.left.updatePinchValue(1));
+  await frames(6);
+  const walkL = await T(() => ({ ...window.__game.game.xr.axes }));
+  await T(() => window.__xrdev.hands.left.updatePinchValue(0));
+  await frames(6);
+  const walkL2 = await T(() => ({ ...window.__game.game.xr.axes }));
+  check(walkL.forward === 1 && walkL2.forward === 0, 'a left-hand pinch walks forward (the stick the left stick also drives), and stops', JSON.stringify([walkL, walkL2]));
+  await T(() => { window.__xrdev.primaryInputMode = 'controller'; });
+  await frames(6);
+  check(!(await T(() => window.__game.game.xr.handMesh[0].visible)), 'controllers back: the gloves go', '');
+
   // leaving VR: the screen comes back, paused, drawn by the post effects again
   await T(() => window.__game.game.xr.exit());
   await page.waitForFunction(() => !window.__game.game.xr.active, null, { timeout: 30000 });

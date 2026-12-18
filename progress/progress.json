@@ -1,6 +1,6 @@
 {
   "about": "Where the build of Hollow Spring stands. One file: the progress page (progress/index.html) and the terminal command (npm run progress) both read it. Update it whenever a task starts or finishes. Hours are building time, a guess: low and high. status is done, doing or todo.",
-  "updated": "2026-12-18T16:01:48Z",
+  "updated": "2026-12-18T16:31:20Z",
   "started": "2026-12-14T08:47:00Z",
   "picture": {
     "file": "hall.webp",
@@ -565,6 +565,10 @@
         },
         {
           "t": "86 places named on screen (more than the inspiration's about 70): the street's footbridge, pharmacy and flooded end, the hotel's lodge, desk, atrium, gallery and lift, the baths' cloakroom, domes, tank and chimney",
+          "s": "done"
+        },
+        {
+          "t": "VR hands: with the controllers put down, diving gloves follow the tracked hands; pinches walk, use, swim up, throw or switch the flashlight (tests/e2e/xr.js)",
           "s": "done"
         },
         {

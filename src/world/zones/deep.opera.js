@@ -129,6 +129,17 @@ export function* buildOpera(mats) {
           const fx = B.x + 0.75, fz = z + 0.7 + k * 1.1, yaw = Math.atan2(fx - 0, fz - (-212));
           C.put(figureGeo(['seatedSuit', 'seatedGown', 'seatedBlue', 'seatedBowed'][Math.floor(R() * 4)]), 'figure', fx, y, fz, { yaw });
         }
+      } else if (R() < 0.14) {
+        // or one standing at the parapet, turned from the stage to look down into the street
+        C.put(figureGeo('standingBack'), 'figure', B.x + 0.5, y, z + bw * (0.3 + R() * 0.4), { yaw: Math.PI / 2 + (R() - 0.5) * 0.4 });
+      }
+      // the loge's little lamp, hung from its ceiling near the front and still lit in some: from the
+      // street the tiers are a wall of dark boxes pricked with warm points, which is how you read
+      // how high it goes. (Near the front, because from below the parapets hide the back walls.)
+      if (R() < 0.4) {
+        const lz = z + bw * (0.35 + R() * 0.3);
+        C.cyl(B.x + 0.6, y + th - 0.48, lz, 0.008, 0.26, 'iron', { seg: 3, collide: false });
+        C.sphere(B.x + 0.6, y + th - 0.55, lz, 0.08, 'bulb', { seg: 6 });
       }
     }
     if (t % 2 === 0) yield;

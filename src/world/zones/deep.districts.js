@@ -118,10 +118,15 @@ function truss(C, x0, z0, x1, z1, y, { h = 1.2, mat = 'iron' } = {}) {
 export function* buildCrossing(mats) {
   const D = DEEP.districts.crossing, C = new Cells(D.zone, mats, D.area), R = rng(77), F = D.floor, cx = D.centre.x, cz = D.centre.z, rr = D.centre.r;
   // the plaza: a terrazzo disc, rings of darker stone, a sunken pit at its heart
-  for (let i = 0; i < 8; i++) { const t0 = (i / 8) * TAU, m = t0 + TAU / 16; C.at(cx + Math.sin(m) * rr * 0.5, cz + Math.cos(m) * rr * 0.5).shape(new THREE.CylinderGeometry(rr, rr, 2, 6, 1, false, t0, TAU / 8).translate(cx, F - 1, cz), 'terrazzo', { pos: [0, 0, 0], collide: true, tint: [0.42, 0.42, 0.4] }); }
+  // (a ring, not a disc: the pit at its heart is open, else the orchestra 4 m down lies under the floor)
+  const pit = 9, py = F - 4;
+  for (let i = 0; i < 8; i++) {
+    const t0 = (i / 8) * TAU, m = t0 + TAU / 16, at = C.at(cx + Math.cos(m) * rr * 0.6, cz - Math.sin(m) * rr * 0.6);
+    at.shape(new THREE.RingGeometry(pit, rr, 6, 2, t0, TAU / 8).rotateX(-Math.PI / 2).translate(cx, F, cz), 'terrazzo', { pos: [0, 0, 0], collide: true, tint: [0.42, 0.42, 0.4] });
+    at.shape(new THREE.CylinderGeometry(rr, rr, 2, 6, 1, true, Math.PI / 2 + t0, TAU / 8).translate(cx, F - 1, cz), 'terrazzo', { pos: [0, 0, 0], collide: true, tint: [0.42, 0.42, 0.4] });
+  }
   for (const [r, w] of [[rr - 2, 0.5], [22, 0.4], [14, 0.4]]) ringArcs(C, cx, cz, r, w, F + 0.02, 'brass', null);
   // the pit: a ring wall, a floor 4 m down, the orchestra still in it, the conductor on his podium
-  const pit = 9, py = F - 4;
   C.at(cx, cz).shape(new THREE.CylinderGeometry(pit, pit, 0.6, 32).translate(cx, py - 0.3, cz), 'wood', { pos: [0, 0, 0], collide: true });
   piece(C, cx, cz, twoSided(new THREE.CylinderGeometry(pit, pit, 4, 32, 1, true).translate(cx, F - 2, cz)), 'plaster', [0.5, 0.4, 0.3]);
   C.at(cx, cz).shape(new THREE.TorusGeometry(pit + 0.3, 0.07, 6, 48).rotateX(Math.PI / 2).translate(cx, F + 1, cz), 'brass', { pos: [0, 0, 0], collide: false });
@@ -130,7 +135,12 @@ export function* buildCrossing(mats) {
   for (const [r, n] of [[3.6, 7], [5.6, 11], [7.5, 14]]) for (let i = 0; i < n; i++) {
     const a = (i / n) * TAU + r, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
     C.put(figureGeo(i % 3 === 0 ? 'cellist' : i % 3 === 1 ? 'violinist' : 'pianist'), 'figure', x, py, z, { yaw: Math.atan2(x - cx, z - cz) });
-    C.cyl(x - Math.cos(a) * 0.5, py, z - Math.sin(a) * 0.5, 0.02, 1.1, 'iron', { seg: 4, collide: false });
+    // the stand: its desk with the part on it, and the little stand lamp, still lit (no real light:
+    // the bulbs glow, and the pit glows with them)
+    const sx = x - Math.cos(a) * 0.5, sz = z - Math.sin(a) * 0.5, yaw = Math.atan2(x - cx, z - cz);
+    C.cyl(sx, py, sz, 0.02, 1.1, 'iron', { seg: 4, collide: false });
+    C.at(sx, sz).shape(new THREE.BoxGeometry(0.52, 0.36, 0.03).rotateX(-0.5).rotateY(yaw), 'iron', { pos: [sx, py + 1.22, sz], proxy: false });
+    if (R() > 0.2) C.sphere(sx - Math.cos(a) * 0.12, py + 1.48, sz - Math.sin(a) * 0.12, 0.05, 'bulb', { seg: 6 });
   }
   C.box(cx - 0.8, py, cz - 0.8, cx + 0.8, py + 0.5, cz + 0.8, 'wood');
   C.put(fig('chorus', 'soprano'), 'figure', cx, py + 0.5, cz, { yaw: 0 });
@@ -192,7 +202,7 @@ export function* buildCrossing(mats) {
   yield* dressCrossing(C); dressed(C);
   C.spawns.arrival = { pos: [0, F + 0.05, -255], yaw: 0 };
   C.marks.arrival = { pos: [4, F + 1.62, -263], look: [-5, F + 3.5, -292] };
-  C.marks.pit = { pos: [11, F + 3.5, -262], look: [cx, py + 1, cz] };
+  C.marks.pit = { pos: [cx + 8.5, F + 5.5, cz + 8.5], look: [cx - 1, py + 0.8, cz - 1] };
   C.marks.singers = { pos: [-8, F + 2, -258], look: [cx + 14, F + 8, cz + 20] };
   C.marks.descent = { pos: [2, -46.9, -312], look: [0, -62, -352] };
   return yield* C.finish();

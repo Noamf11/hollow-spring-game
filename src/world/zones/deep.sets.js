@@ -423,8 +423,9 @@ export function* buildCabaret(mats) {
     }
   }
   yield;
-  facade(C, { axis: 'x', at: -134, s0: 24, s1: 52, y0: -46, y1: -30, face: 1, storey: 3.4, bay: 2.8, glowP: 0.2, seed: 5, tint: [0.7, 0.62, 0.55] });
-  facade(C, { axis: 'x', at: -162, s0: 24, s1: 52, y0: -48, y1: -32, face: -1, storey: 3.4, bay: 2.8, glowP: 0.12, seed: 6, tint: [0.55, 0.6, 0.62] });
+  // the lane's two fronts, facing into it (the lane runs between z -138 and -156)
+  facade(C, { axis: 'x', at: -134, s0: 24, s1: 52, y0: -46, y1: -30, face: -1, storey: 3.4, bay: 2.8, glowP: 0.2, seed: 5, tint: [0.7, 0.62, 0.55] });
+  facade(C, { axis: 'x', at: -162, s0: 24, s1: 52, y0: -48, y1: -32, face: 1, storey: 3.4, bay: 2.8, glowP: 0.12, seed: 6, tint: [0.55, 0.6, 0.62] });
   streetLamp(C, 32, -42.4, -142.6); streetLamp(C, 48, -45.6, -155);
   yield;
   // the square: silt, the club fronts round it, their signs

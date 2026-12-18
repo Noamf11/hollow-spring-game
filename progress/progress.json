@@ -1,6 +1,6 @@
 {
   "about": "Where the build of Hollow Spring stands. One file: the progress page (progress/index.html) and the terminal command (npm run progress) both read it. Update it whenever a task starts or finishes. Hours are building time, a guess: low and high. status is done, doing or todo.",
-  "updated": "2026-12-18T13:33:40Z",
+  "updated": "2026-12-18T14:41:15Z",
   "started": "2026-12-14T08:47:00Z",
   "picture": {
     "file": "hall.webp",
@@ -549,6 +549,10 @@
         },
         {
           "t": "Temporal edge smoothing (TAA, the default from High up; Temporal, FXAA or off in Settings): each frame looks through a different spot of every pixel and the frames are averaged, without trails; film grain made real random grain (the old fixed pattern showed as a mesh once FXAA no longer blurred it)",
+          "s": "done"
+        },
+        {
+          "t": "The drowned city's buildings on photographed surfaces (render, stucco, boards, marble, rusty iron, brass, gilt, plush), reusing the town's pictures; film grain finer and strongest in the middle tones",
           "s": "done"
         },
         {

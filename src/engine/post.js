@@ -55,7 +55,7 @@ export class Post {
     this.frame = 0;
     // Look settings. The game changes these (per room, per time of day, in the settings menu).
     this.fx = {
-      exposure: 1.0, hdrPeak: 1, bloom: 0.1, bloomThreshold: 1.0, vignette: 0.42, grain: 0.035, distort: 0.045, chroma: 0.0014,
+      exposure: 1.0, hdrPeak: 1, aa: null, sharp: 0, bloom: 0.1, bloomThreshold: 1.0, vignette: 0.42, grain: 0.035, distort: 0.045, chroma: 0.0014,
       // automatic exposure, like an eye or a camera: key = how bright the average should end up,
       // adapt = how strongly to compensate (0 off .. 1 fully), adaptRate = speed per second
       key: 0.2, adapt: 0.8, adaptRate: 1.6, evMin: 0.08, evMax: 60,
@@ -339,24 +339,37 @@ export class Post {
         uDistort: { value: 0.07 }, uChroma: { value: 0.002 }, uSat: { value: 1 }, uContrast: { value: 1 }, uFade: { value: 0 }, uTime: { value: 0 }, uAspect: { value: 1.6 }, uWobble: { value: 0 }, uHdrPeak: { value: 1 },
         uTint: { value: new THREE.Color(1, 1, 1) }, uFadeColor: { value: new THREE.Color(0, 0, 0) }, uShadowTint: { value: new THREE.Color(1, 1, 1) }, uHighTint: { value: new THREE.Color(1, 1, 1) } });
 
-    this.mFxaa = mat(/* glsl */ `uniform sampler2D tMap; uniform vec2 uPx;
+    // The last pass: edge smoothing (FXAA) and, if the player wants it, sharpening. The sharpening
+    // pushes each pixel away from the average of its four neighbours, then clamps it to their
+    // range, so edges get crisper without bright or dark halos around them.
+    this.mFxaa = mat(/* glsl */ `uniform sampler2D tMap; uniform vec2 uPx; uniform float uAA, uSharp;
       float L(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+      vec3 S(vec2 o) { return texture2D(tMap, vUv + o).rgb; }
       void main() {
-        vec3 cM = texture2D(tMap, vUv).rgb;
-        float lM = L(cM), lN = L(texture2D(tMap, vUv + vec2(0.0, uPx.y)).rgb), lS = L(texture2D(tMap, vUv - vec2(0.0, uPx.y)).rgb);
-        float lE = L(texture2D(tMap, vUv + vec2(uPx.x, 0.0)).rgb), lW = L(texture2D(tMap, vUv - vec2(uPx.x, 0.0)).rgb);
+        vec3 cM = S(vec2(0.0)), cN = S(vec2(0.0, uPx.y)), cS = S(vec2(0.0, -uPx.y)), cE = S(vec2(uPx.x, 0.0)), cW = S(vec2(-uPx.x, 0.0));
+        float lM = L(cM), lN = L(cN), lS = L(cS), lE = L(cE), lW = L(cW);
         float lMin = min(lM, min(min(lN, lS), min(lE, lW))), lMax = max(lM, max(max(lN, lS), max(lE, lW)));
-        if (lMax - lMin < max(0.0312, lMax * 0.125)) { gl_FragColor = vec4(cM, 1.0); return; }
-        float lNW = L(texture2D(tMap, vUv + vec2(-uPx.x, uPx.y)).rgb), lNE = L(texture2D(tMap, vUv + uPx).rgb);
-        float lSW = L(texture2D(tMap, vUv - uPx).rgb), lSE = L(texture2D(tMap, vUv + vec2(uPx.x, -uPx.y)).rgb);
-        vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), (lNW + lSW) - (lNE + lSE));
-        float red = max((lNW + lNE + lSW + lSE) * 0.03125, 1.0 / 128.0);
-        dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + red), -8.0, 8.0) * uPx;
-        vec3 A = 0.5 * (texture2D(tMap, vUv + dir * (1.0 / 3.0 - 0.5)).rgb + texture2D(tMap, vUv + dir * (2.0 / 3.0 - 0.5)).rgb);
-        vec3 B = A * 0.5 + 0.25 * (texture2D(tMap, vUv - dir * 0.5).rgb + texture2D(tMap, vUv + dir * 0.5).rgb);
-        float lB = L(B);
-        gl_FragColor = vec4((lB < lMin || lB > lMax) ? A : B, 1.0);
-      }`, { tMap: { value: null }, uPx: { value: new THREE.Vector2() } });
+        vec3 res = cM;
+        if (uAA > 0.5 && lMax - lMin >= max(0.0312, lMax * 0.125)) {
+          float lNW = L(S(vec2(-uPx.x, uPx.y))), lNE = L(S(uPx));
+          float lSW = L(S(-uPx)), lSE = L(S(vec2(uPx.x, -uPx.y)));
+          vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), (lNW + lSW) - (lNE + lSE));
+          float red = max((lNW + lNE + lSW + lSE) * 0.03125, 1.0 / 128.0);
+          dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + red), -8.0, 8.0) * uPx;
+          vec3 A = 0.5 * (texture2D(tMap, vUv + dir * (1.0 / 3.0 - 0.5)).rgb + texture2D(tMap, vUv + dir * (2.0 / 3.0 - 0.5)).rgb);
+          vec3 B = A * 0.5 + 0.25 * (texture2D(tMap, vUv - dir * 0.5).rgb + texture2D(tMap, vUv + dir * 0.5).rgb);
+          float lB = L(B);
+          res = (lB < lMin || lB > lMax) ? A : B;
+        }
+        if (uSharp > 0.001) {
+          vec3 avg = 0.25 * (cN + cS + cE + cW);
+          vec3 mn = min(cM, min(min(cN, cS), min(cE, cW))), mx = max(cM, max(max(cN, cS), max(cE, cW)));
+          // only where there is a real edge or detail: film grain and noise stay as they are
+          float w = smoothstep(0.08, 0.24, lMax - lMin);
+          res = clamp(res + (res - avg) * uSharp * w, mn, mx);
+        }
+        gl_FragColor = vec4(res, 1.0);
+      }`, { tMap: { value: null }, uPx: { value: new THREE.Vector2() }, uAA: { value: 1 }, uSharp: { value: 0 } });
   }
 
   _pass(material, target) {
@@ -459,7 +472,8 @@ export class Post {
       this._pass(this.mUp, T.bloomUp[i]); up = T.bloomUp[i];
     }
 
-    // lens, film, tone mapping
+    // lens, film, tone mapping; then edge smoothing and sharpening, when either is on
+    const aa = fx.aa == null ? Q.fxaa : fx.aa, edge = aa || fx.sharp > 0.001;
     {
       const u = this.mFinal.uniforms;
       u.tMap.value = T.comp.texture; u.tBloom.value = up.texture; u.toneMappingExposure.value = fx.exposure;
@@ -467,10 +481,11 @@ export class Post {
       u.uBloom.value = fx.bloom; u.uVignette.value = fx.vignette; u.uGrain.value = fx.grain; u.uDistort.value = fx.distort; u.uChroma.value = fx.chroma;
       u.uSat.value = fx.saturation; u.uContrast.value = fx.contrast; u.uFade.value = fx.fade; u.uFadeColor.value.copy(fx.fadeColor);
       u.uTint.value.copy(fx.tint); u.uShadowTint.value.copy(fx.shadowTint); u.uHighTint.value.copy(fx.highTint); u.uTime.value = time; u.uAspect.value = this.w / this.h; u.uWobble.value = fx.wobble; u.uHdrPeak.value = fx.hdrPeak;
-      this._pass(this.mFinal, Q.fxaa ? T.ldr : null);
+      this._pass(this.mFinal, edge ? T.ldr : null);
     }
-    if (Q.fxaa) {
-      this.mFxaa.uniforms.tMap.value = T.ldr.texture; this.mFxaa.uniforms.uPx.value.set(1 / this.w, 1 / this.h);
+    if (edge) {
+      const v = this.mFxaa.uniforms;
+      v.tMap.value = T.ldr.texture; v.uPx.value.set(1 / this.w, 1 / this.h); v.uAA.value = aa ? 1 : 0; v.uSharp.value = fx.sharp;
       this._pass(this.mFxaa, null);
     }
   }

@@ -1,6 +1,6 @@
 {
   "about": "Where the build of Hollow Spring stands. One file: the progress page (progress/index.html) and the terminal command (npm run progress) both read it. Update it whenever a task starts or finishes. Hours are building time, a guess: low and high. status is done, doing or todo.",
-  "updated": "2026-12-18T07:33:00Z",
+  "updated": "2026-12-18T08:04:00Z",
   "started": "2026-12-14T08:47:00Z",
   "picture": {
     "file": "hall.webp",
@@ -529,6 +529,10 @@
         },
         {
           "t": "The Deep from pictures: the backdrop cliffs painted as landscapes (peaks, sea, hills, pines, silt stains, rips); a 1974 rock crowd in T-shirts and jeans (they were opera sopranos); the variety band on its risers with stands, drums and a piano; horses on the circus carousel; the Crossing's orchestra pit opened (it lay under the plaza floor) with its stand lamps lit; lamps and watchers in the opera's loges; the cabaret lane's fronts turned to face it; the sign digits 3-8",
+          "s": "done"
+        },
+        {
+          "t": "Measured side by side with the quality bar (docs/compare.md): ahead on story, people, danger, diving, physics, co-op and path tracing, level on HDR (test passes: highlights up to the peak, tones as on an ordinary screen); new Edge smoothing and Sharpness settings; behind on VR and motion blur",
           "s": "done"
         },
         {

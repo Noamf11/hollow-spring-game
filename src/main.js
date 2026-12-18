@@ -107,7 +107,7 @@ export class Game {
     // raytrace: 'off' | 'still' | 'always' (see engine/raytrace.js); rtScale: its resolution;
     // rtAuto: true until the player picks a mode, and only then may the game switch it off by
     // itself on a computer that is too slow for it.
-    this.settings = Object.assign({ quality: TEST ? 'low' : 'high', exposure: 1, lens: 1, fov: TUNING.player.fov, sensitivity: 1, volume: 0.8, music: 0.6, invertY: false, spooky: 'normal', headBob: 1, hdr: 'auto', hdrPeak: 4,
+    this.settings = Object.assign({ quality: TEST ? 'low' : 'high', exposure: 1, lens: 1, fov: TUNING.player.fov, sensitivity: 1, volume: 0.8, music: 0.6, invertY: false, spooky: 'normal', headBob: 1, hdr: 'auto', hdrPeak: 4, aa: 'auto', sharp: 0.3,
       raytrace: 'off', rtScale: 0.5, rtAuto: true, qAuto: true, fpsMeter: false, dynres: true },
       TEST ? {} : storage.get('settings', {}));
     // Until the player picks a quality in Settings (qAuto), it follows this computer's graphics
@@ -478,6 +478,8 @@ export class Game {
     this.camera.fov = this.settings.fov; this.camera.updateProjectionMatrix();
     const fx = this.post.fx, k = this.settings.lens;
     fx.distort = 0.045 * k; fx.chroma = 0.0014 * k; fx.grain = 0.035 * k; fx.vignette = 0.42 * Math.min(1, 0.4 + k * 0.6);
+    // 'auto' leaves edge smoothing to the quality preset (off on low, where every pixel counts)
+    fx.aa = this.settings.aa === 'off' ? false : this.settings.aa === 'fxaa' ? true : null; fx.sharp = this.settings.sharp || 0;
     if (this.hdr && this.hdr.active) { this.hdr.peak = this.settings.hdrPeak; fx.hdrPeak = this.settings.hdrPeak; }
     this.audio.volume = this.settings.volume;
     if (this.dynres && this.dynres.setEnabled(this.settings.dynres !== false && !TEST) && this.post.w) this.resize();

@@ -1,0 +1,74 @@
+# Hollow Spring next to the inspiration (the quality bar)
+
+What the game that inspired Hollow Spring offers, from its own public page (read 18 Dec 2026),
+next to what Hollow Spring has, measured in this repository on 18 Dec 2026. The inspiration
+is not named here and its rooms are not listed (AGENTS.md: it is a quality bar only).
+
+"Ours" figures come from the files and tests named in the last column. Nothing on this page was
+measured on a real graphics chip: this machine draws in software (SwiftShader).
+
+## What a player gets
+
+| | The inspiration | Hollow Spring | Where ours is checked |
+|---|---|---|---|
+| Kind of game | A walk through one abandoned building, no goals | A story with missions in order: a calm spa town above, a flooded concert hall, a drowned city of performances below | `docs/dive.md`, `docs/story.md`, `tests/e2e/story.js` |
+| Places | About 70 named areas, all in one complex | 16 zones with baked light, 8 districts of the drowned city plus the shaft down, 59 named camera bookmarks | `assets/lightmaps/`, `src/world/zones/` |
+| People | None | Townspeople and a company contact who talk; crowds of figures frozen mid-performance below | `tests/e2e/npc.js`, `src/world/zones/deep.crowd.js` |
+| Threat | None | Creatures that hunt, leap and kill; death and return to the last checkpoint | `tests/e2e/deep.js`, `docs/creatures.md` |
+| Diving | Swim and dive | Scuba dive with an air supply that lasts minutes, then forces a surface | `tests/e2e/dive.js` |
+| Things to do with hands | Look around | Use (press or hold), carry and throw, push things over, tokens, puzzles | `tests/e2e/play.js`, `tests/e2e/physics.js` |
+| Physics | Not described | Rapier rigid bodies, cloth that moves, hanging things that swing, ripples | `tests/e2e/motion-a.js`, `tests/e2e/motion-b.js` |
+| Playing together | Single player | Co-op | `tests/e2e/coop.js` |
+| Saving | Saves | Saves and checkpoints | `src/game/` (unit tests) |
+| Crouch, ladders, flashlight | Yes | Yes | `src/player/`, `tests/e2e/movement.js` |
+
+## Picture and settings
+
+| | The inspiration | Hollow Spring |
+|---|---|---|
+| Still light | Bounced light (a switch) | Ray-traced offline in Blender Cycles into lightmaps and probe grids, with a live bounce fallback |
+| Path tracing | Not offered | A path-traced view when the player stands still, and a photo mode |
+| HDR screens | Yes | Yes, with a slider for how far highlights go above white (2x to 8x) |
+| Exposure, lens look | Exposure; a body-camera lens | Exposure in stops; lens curve and film grain (slider) |
+| Quality presets | Five | Four, plus automatic resolution when frames run slow |
+| Edge smoothing | Several kinds (temporal, FXAA, mixes) | FXAA or off (added 18 Dec 2026) |
+| Sharpness | A slider | A slider, edge-aware so film grain is not sharpened (added 18 Dec 2026) |
+| Motion blur | Yes | No |
+| VR headsets | Yes, with controllers and hands | No |
+
+## Measured on 18 Dec 2026
+
+- Unit tests: 554 of 554 pass (`npm test`).
+- HDR (`node tests/e2e/hdr.js`, headless Chrome told the screen is HDR10): all checks pass in
+  111 s. The HDR canvas is the game's picture times the peak (mean error 0.02-0.03 %); in the
+  town view the brightest highlight is 3.98x white against a peak of 4, only 10 % of the picture
+  goes above white, and dark and middle tones match an ordinary screen (mean 0.0534 against
+  0.0538).
+- Every Deep bookmark is within the medium budget (300 draw calls, 600 000 triangles) with a
+  clean console (`node tests/e2e/deepshots.js`); for example the opera boxes at 218 calls and
+  380 000 triangles, the orchestra pit at 166 calls and 185 000.
+- The published copy loads with nothing missing and no outside requests
+  (`npm run publish-check`).
+
+## Where Hollow Spring trails
+
+- No VR.
+- No motion blur, and only one kind of edge smoothing (no temporal smoothing).
+- Fewer separately named places than the inspiration's about 70 in one building; ours spread
+  over a town, a concert hall and a much larger drowned city.
+- It ships photographic textures throughout (about 290 sheets); ours are photographic at eye
+  level in the town and hall, and more stylised in the drowned city.
+
+## Not yet verified
+
+- How bright the highlights really get on a MacBook Pro's HDR panel: the test above checks
+  everything up to the panel, not the panel. Needs the real Mac.
+- Frame rate on a real graphics chip (target: 60 frames a second at ultra on an M5 Pro). Needs
+  the real Mac.
+- A full play-through by a person, start to end, on a real graphics chip.
+
+"Better than the original" is a claim about what a player feels, so it stays a claim until those
+three are done. What the tables show is that Hollow Spring is a different and larger kind of
+game (story, people, danger, diving, physics, co-op, path tracing), level with the inspiration
+on HDR and its main picture settings, and behind it on VR, motion blur and the kinds of edge
+smoothing.

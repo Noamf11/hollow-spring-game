@@ -177,7 +177,7 @@ export class RayTrace {
       this.rts = new RTScene(g, { rippleMap: this._ripple });
       g.scene.updateMatrixWorld();
       this.rts.build();
-      this.gen = new lib.PathTracingSceneGenerator(this.rts.root);
+      this.gen = this._generator(lib);
       this._captureSky();
       this._upload(this._generate(), CHANGE.GEOMETRY | CHANGE.MATERIAL);
       this._lights();
@@ -232,7 +232,7 @@ export class RayTrace {
     const ch = this.rts.sync();
     if (ch & (CHANGE.GEOMETRY | CHANGE.TRANSFORM | CHANGE.MATERIAL)) {
       // a new set of meshes: a new generator (nothing of the old merge can be reused anyway)
-      if (ch & CHANGE.GEOMETRY) { this.gen = new this.lib.PathTracingSceneGenerator(this.rts.root); this.stats.rebuilds++; } else this.stats.refits++;
+      if (ch & CHANGE.GEOMETRY) { this.gen = this._generator(this.lib); this.stats.rebuilds++; } else this.stats.refits++;
       this._upload(this._generate(), ch);
     }
     if (ch & CHANGE.SKY) this._captureSky();
@@ -346,6 +346,17 @@ export class RayTrace {
   // photographed in six directions and unrolled into that picture. Twice: without the sun's disc
   // for the light (the sun is its own light, and a tiny very bright spot in the picture would
   // only add noise), and with it for what you see through the windows.
+  // The ray tracer's search tree over every triangle. Its depth stays at the library's 40: the
+  // graphics card walks it with a fixed-size stack, and a deeper tree could overflow that. In the
+  // biggest scenes a few branches reach 40 (tiny details beside whole buildings) and end there
+  // with a few triangles more per leaf: correct, a hair slower. That was printed as a warning on
+  // every build; it is expected here, so it is not printed.
+  _generator(lib) {
+    const gen = new lib.PathTracingSceneGenerator(this.rts.root);
+    gen.bvhOptions = { verbose: false };
+    return gen;
+  }
+
   _captureSky() {
     const g = this.game, r = g.renderer, sky = g.env && g.env.sky;
     if (!sky) return;

@@ -1,6 +1,6 @@
 {
   "about": "Where the build of Hollow Spring stands. One file: the progress page (progress/index.html) and the terminal command (npm run progress) both read it. Update it whenever a task starts or finishes. Hours are building time, a guess: low and high. status is done, doing or todo.",
-  "updated": "2026-12-18T12:14:56Z",
+  "updated": "2026-12-18T13:33:40Z",
   "started": "2026-12-14T08:47:00Z",
   "picture": {
     "file": "hall.webp",
@@ -545,6 +545,10 @@
         },
         {
           "t": "A third less work per frame for the processor (the limit on real graphics cards): lights on every layer, world positions once a frame, shared uniform arrays sent once per change. Same RTX A4000: ultra median 17.7 to 12.9 ms, 92 of 121 views at 60 fps (was 50), slowest 41.7 to 25.0 ms; pictures bit-identical",
+          "s": "done"
+        },
+        {
+          "t": "Temporal edge smoothing (TAA, the default from High up; Temporal, FXAA or off in Settings): each frame looks through a different spot of every pixel and the frames are averaged, without trails; film grain made real random grain (the old fixed pattern showed as a mesh once FXAA no longer blurred it)",
           "s": "done"
         },
         {

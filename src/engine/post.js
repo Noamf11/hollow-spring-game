@@ -8,7 +8,9 @@
 //   4. ambient occlusion: darken creases and corners, where less sky light can reach
 //   5. bloom: very bright things glow
 //   6. lens and film: distortion, color fringes, exposure, tone mapping, vignette, grain
-//   7. anti-aliasing: smooth the jagged edges
+//   7. anti-aliasing: smooth the jagged edges, either within one picture (FXAA) or over time
+//      (TAA: each frame looks through a slightly different spot of every pixel, and the frames
+//      are averaged, see mTaa)
 import * as THREE from 'three';
 import { STAIN_GLSL } from './materials.js';
 
@@ -35,6 +37,11 @@ float hsDepthCopy(vec2 uv) {
   vec4 t = texture2D(tDepthCopy, uv);
   return uDepthPacked > 0.5 ? dot(t.rgb, vec3(1.0, 1.0 / 255.0, 1.0 / 65025.0)) * ${DEPTH_PACK_RANGE.toFixed(1)} : t.r;
 }`;
+
+// Where inside its pixel each frame looks (temporal smoothing, mTaa): the first 8 points of the
+// Halton sequence in base 2 and 3, which cover a pixel evenly however many of them are averaged.
+const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
+const JITTER = Array.from({ length: 8 }, (_, i) => [halton(i + 1, 2) - 0.5, halton(i + 1, 3) - 0.5]);
 
 function mat(frag, uniforms, extra = {}) {
   return new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: COMMON + frag, uniforms, depthTest: false, depthWrite: false, toneMapped: false, ...extra });
@@ -116,6 +123,7 @@ export class Post {
     T.adaptA = this._rt(1, 1, { filter: THREE.NearestFilter }); T.adaptB = this._rt(1, 1, { filter: THREE.NearestFilter });
     this.adaptLod = Math.max(0, Math.floor(Math.log2(Math.max(w, h))) - 2); this.snapAdapt = true;
     T.ldr = this._rt(w, h, { type: THREE.UnsignedByteType });
+    this.taaFresh = false; this.taaAge = 0;   // the history (T.taaA) holds nothing usable yet
     T.bloom = [];
     let bw = hw, bh = hh;
     for (let i = 0; i < this.Q.bloom; i++) { T.bloom.push(this._rt(bw, bh)); bw = Math.max(2, bw >> 1); bh = Math.max(2, bh >> 1); }
@@ -159,6 +167,61 @@ export class Post {
         gl_FragColor = vec4(acc / 8.0, 1.0);
       }`, { tDepth: { value: null }, uProjInv: { value: new THREE.Matrix4() }, tMap: { value: null }, uCamWorld: { value: new THREE.Matrix4() },
       uPrevVP: { value: new THREE.Matrix4() }, uAmount: { value: 0.5 }, uMax: { value: 40 }, uFrame: { value: 0 }, uRes: { value: new THREE.Vector2() } });
+    // Temporal smoothing (TAA). Every frame the scene is drawn shifted by a fraction of a pixel
+    // (JITTER), so over 8 frames each pixel has looked at 8 spots inside itself. This pass keeps
+    // a running average of the frames (the history): finished edges, thin wires and railings
+    // that no longer crawl, and the light shafts' and the shading's noise smoothed too.
+    // When the camera moves, each pixel finds where it was a frame ago (its depth, put back into
+    // the world, seen by last frame's camera) and takes the average from there. Things that move
+    // by themselves are not followed: for them, and wherever the old place shows something else
+    // (an edge uncovered), the history is pulled into the range of colours around the pixel
+    // now (the 3 x 3 neighbourhood), so it cannot leave trails. Averaging happens on
+    // compressed brightness (x / (1 + x)), or one bright speck would outweigh 15 dark frames.
+    this.mTaa = mat(DEPTH + /* glsl */ `
+      uniform sampler2D tMap, tHist; uniform mat4 uCamWorld, uPrevVP; uniform vec2 uPx; uniform float uKeep;
+      vec3 tm(vec3 c) { return c / (1.0 + max(c.r, max(c.g, c.b))); }
+      vec3 itm(vec3 c) { return c / max(1e-4, 1.0 - max(c.r, max(c.g, c.b))); }
+      vec3 toY(vec3 c) { return vec3(dot(c, vec3(0.25, 0.5, 0.25)), dot(c, vec3(0.5, 0.0, -0.5)), dot(c, vec3(-0.25, 0.5, -0.25))); }
+      vec3 fromY(vec3 y) { return vec3(y.x + y.y - y.z, y.x + y.z, y.x - y.y - y.z); }
+      // the history between pixels, sharp (Catmull-Rom from 5 bilinear reads), so the
+      // picture does not soften each frame it is carried along
+      vec3 hist(vec2 uv) {
+        vec2 sp = uv / uPx, t1 = floor(sp - 0.5) + 0.5, f = sp - t1;
+        vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+        vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f), w12 = w1 + w2;
+        vec2 a = (t1 - 1.0) * uPx, b = (t1 + w2 / w12) * uPx, c = (t1 + 2.0) * uPx;
+        vec3 r = texture2D(tHist, vec2(b.x, a.y)).rgb * (w12.x * w0.y) + texture2D(tHist, vec2(a.x, b.y)).rgb * (w0.x * w12.y)
+          + texture2D(tHist, b).rgb * (w12.x * w12.y) + texture2D(tHist, vec2(c.x, b.y)).rgb * (w3.x * w12.y)
+          + texture2D(tHist, vec2(b.x, c.y)).rgb * (w12.x * w3.y);
+        return max(r / (w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y), 0.0);
+      }
+      void main() {
+        vec3 cur = toY(tm(texture2D(tMap, vUv).rgb));
+        vec3 m1 = vec3(0.0), m2 = vec3(0.0), lo = vec3(1e9), hi = vec3(-1e9);
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+          vec3 s = toY(tm(texture2D(tMap, vUv + vec2(float(x), float(y)) * uPx).rgb));
+          m1 += s; m2 += s * s; lo = min(lo, s); hi = max(hi, s);
+        }
+        m1 /= 9.0; vec3 sd = sqrt(max(m2 / 9.0 - m1 * m1, 0.0));
+        lo = max(lo, m1 - 1.25 * sd); hi = min(hi, m1 + 1.25 * sd);
+        // where this pixel was a frame ago; what the player holds moves with the camera: stays
+        vec2 puv = vUv;
+        vec3 vp = viewPos(vUv, min(texture2D(tDepth, vUv).x, 0.99999));
+        if (-vp.z > 0.35) { vec4 p = uPrevVP * (uCamWorld * vec4(vp, 1.0)); puv = p.w > 0.0 ? p.xy / p.w * 0.5 + 0.5 : vec2(-1.0); }
+        vec3 h = toY(tm(hist(puv)));
+        bool off = uKeep <= 0.0 || any(lessThan(puv, vec2(0.0))) || any(greaterThan(puv, vec2(1.0))) || any(isnan(h));
+        // pull the history toward the middle of the neighbourhood's range until it lies inside
+        vec3 ctr = 0.5 * (hi + lo), ext = 0.5 * (hi - lo) + 1e-4, v = h - ctr, q = abs(v / ext);
+        float m = max(q.x, max(q.y, q.z));
+        if (m > 1.0) h = ctr + v / m;
+        // moving: a little less history (less smearing), still enough to keep edges smooth
+        float speed = length((vUv - puv) / uPx);
+        float keep = off ? 0.0 : uKeep * mix(1.0, 0.8, clamp(speed / 16.0, 0.0, 1.0));
+        gl_FragColor = vec4(itm(fromY(mix(cur, h, keep))), 1.0);
+      }`, { tDepth: { value: null }, uProjInv: { value: new THREE.Matrix4() }, tMap: { value: null }, tHist: { value: null }, uCamWorld: { value: new THREE.Matrix4() },
+      uPrevVP: { value: new THREE.Matrix4() }, uPx: { value: new THREE.Vector2() }, uKeep: { value: 0.9 } });
+    this.projSave = new THREE.Matrix4(); this.projInvSave = new THREE.Matrix4();
+
     this.prevVP = new THREE.Matrix4(); this.curVP = new THREE.Matrix4(); this.prevCamPos = new THREE.Vector3(); this.camPos = new THREE.Vector3(); this.hasPrev = false;
 
     this.mAO = mat(DEPTH + /* glsl */ `
@@ -330,6 +393,16 @@ export class Post {
     this.mFinal = mat(/* glsl */ `
       #include <tonemapping_pars_fragment>
       uniform sampler2D tMap, tBloom, tAdapt; uniform float uKey, uAdapt, uEvMin, uEvMax; uniform float uBloom, uVignette, uGrain, uDistort, uChroma, uSat, uContrast, uFade, uTime, uAspect, uWobble, uHdrPeak;
+      // Film grain: random specks about 1.6 pixels across, softly joined, new every frame. (It was
+      // a fixed screen pattern before, which only looked like grain while FXAA blurred it; with
+      // temporal smoothing it showed as a fine mesh.)
+      float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      float grain(vec2 fc, float t) {
+        vec2 p = fc / 1.6 + fract(vec2(t * 17.13, t * 29.71)) * 512.0;   // (a new place in the noise each frame)
+        vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        float a = hash12(i), b = hash12(i + vec2(1.0, 0.0)), c = hash12(i + vec2(0.0, 1.0)), d = hash12(i + vec2(1.0, 1.0));
+        return (mix(mix(a, b, f.x), mix(c, d, f.x), f.y) - 0.5) * 1.25;   // (x 1.25: about as strong as before; joining specks evens them out)
+      }
       uniform vec3 uTint, uFadeColor, uShadowTint, uHighTint;
       void main() {
         vec2 uv = vUv + uWobble * 0.004 * vec2(sin(vUv.y * 28.0 + uTime * 2.1), cos(vUv.x * 24.0 + uTime * 1.7));
@@ -346,7 +419,7 @@ export class Post {
         col = (col - 0.5) * uContrast + 0.5;
         col *= mix(uShadowTint, uHighTint, smoothstep(0.04, 0.75, l));
         col *= 1.0 - uVignette * smoothstep(0.25, 1.0, r2);
-        col += (ign(gl_FragCoord.xy + fract(uTime) * 91.7) - 0.5) * uGrain * (1.0 - 0.6 * l);
+        col += grain(gl_FragCoord.xy, uTime) * uGrain * (1.0 - 0.6 * l);
         col = mix(max(col, 0.0), uFadeColor, uFade);
         // HDR screens (hdr.js): the picture above stays exactly as it is, but things that are truly
         // bright in the scene (the sun, a bulb, a glint, a sunbeam on stone) and already near white
@@ -412,6 +485,17 @@ export class Post {
     scene.updateMatrixWorld();
     const autoPlace = scene.matrixWorldAutoUpdate; scene.matrixWorldAutoUpdate = false;
     const ov = this.overlay, ovMix = ov && ov.texture ? Math.min(1, Math.max(0, ov.mix)) : 0;
+    // edge smoothing: 'taa' (over time), 'fxaa' (within the picture) or false; null: the preset's
+    const aa = fx.aa == null ? (Q.taa ? 'taa' : Q.fxaa ? 'fxaa' : false) : fx.aa === true ? 'fxaa' : fx.aa;
+    // (a traced picture averages its own frames: no shifting under it)
+    const taa = aa === 'taa' && ovMix <= 0;
+    if (taa) {
+      // shift the whole picture by a fraction of a pixel (see mTaa); undone after the scene
+      const j = JITTER[this.frame % JITTER.length], e = camera.projectionMatrix.elements;
+      this.projSave.copy(camera.projectionMatrix); this.projInvSave.copy(camera.projectionMatrixInverse);
+      e[8] += (j[0] * 2) / this.w; e[9] += (j[1] * 2) / this.h;
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    }
     try {
       if (hasWater && this.beforeScene) this.beforeScene(scene, camera);
       r.autoClear = true;
@@ -431,7 +515,10 @@ export class Post {
       }
       if (ovMix > 0) { this.mOverlay.uniforms.tMap.value = ov.texture; this.mOverlay.uniforms.uMix.value = ovMix; this._pass(this.mOverlay, T.scene); }
       camera.layers.set(2); r.setRenderTarget(T.scene); r.render(scene, camera);
-    } finally { scene.matrixWorldAutoUpdate = autoPlace; }
+    } finally {
+      scene.matrixWorldAutoUpdate = autoPlace;
+      if (taa) { camera.projectionMatrix.copy(this.projSave); camera.projectionMatrixInverse.copy(this.projInvSave); }
+    }
     camera.layers.set(0);
     r.autoClear = true;
 
@@ -485,30 +572,47 @@ export class Post {
       if (this.afterComp) { this.afterComp(r, T.comp, depth, camera); r.setRenderTarget(null); }
     }
 
-    // motion blur (see mMotion). Skipped when the camera has not moved, and for one frame after
-    // a jump (a bookmark, a checkpoint, a resize), where the path would cross the whole screen.
-    {
-      camera.updateMatrixWorld();
-      this.curVP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-      this.camPos.setFromMatrixPosition(camera.matrixWorld);
-      const jumped = !this.hasPrev || this.snapAdapt || this.camPos.distanceToSquared(this.prevCamPos) > 4;
-      let moved = false;
-      if (!jumped) { const a = this.curVP.elements, b = this.prevVP.elements; for (let i = 0; i < 16 && !moved; i++) moved = Math.abs(a[i] - b[i]) > 1e-5; }
-      if (fx.motionBlur > 0.001 && moved && ovMix < 1) {
-        if (!T.mb) T.mb = this._rt(this.w, this.h, { mips: true });
-        const u = this.mMotion.uniforms;
-        u.tMap.value = T.comp.texture; u.tDepth.value = depth; u.uProjInv.value.copy(projInv); u.uCamWorld.value.copy(camera.matrixWorld);
-        u.uPrevVP.value.copy(this.prevVP); u.uAmount.value = fx.motionBlur; u.uMax.value = 0.03 * Math.max(this.w, this.h); u.uFrame.value = this.frame % 64;
-        u.uRes.value.set(this.w, this.h);
-        this._pass(this.mMotion, T.mb);
-        const t = T.comp; T.comp = T.mb; T.mb = t;
-      }
-      this.prevVP.copy(this.curVP); this.prevCamPos.copy(this.camPos); this.hasPrev = true;
+    // Where the camera is now and was a frame ago (temporal smoothing and motion blur use it).
+    // A jump (a bookmark, a checkpoint, a resize) starts both afresh: a path across the whole
+    // screen is not a movement.
+    let C = T.comp;   // the picture so far (the passes below may replace it)
+    camera.updateMatrixWorld();
+    this.curVP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    this.camPos.setFromMatrixPosition(camera.matrixWorld);
+    const jumped = !this.hasPrev || this.snapAdapt || this.camPos.distanceToSquared(this.prevCamPos) > 4;
+    let moved = false;
+    if (!jumped) { const a = this.curVP.elements, b = this.prevVP.elements; for (let i = 0; i < 16 && !moved; i++) moved = Math.abs(a[i] - b[i]) > 1e-5; }
+
+    // temporal smoothing (see mTaa)
+    if (taa) {
+      if (!T.taaA) { T.taaA = this._rt(this.w, this.h); T.taaB = this._rt(this.w, this.h); this.taaFresh = false; }
+      const u = this.mTaa.uniforms;
+      u.tMap.value = C.texture; u.tHist.value = T.taaA.texture; u.tDepth.value = depth; u.uProjInv.value.copy(projInv);
+      u.uCamWorld.value.copy(camera.matrixWorld); u.uPrevVP.value.copy(this.prevVP); u.uPx.value.set(1 / this.w, 1 / this.h);
+      // (only a real cut starts the history afresh; snapping the exposure is not one)
+      const cut = !this.hasPrev || this.camPos.distanceToSquared(this.prevCamPos) > 4 || !this.taaFresh;
+      u.uKeep.value = cut ? 0 : 0.9; this.taaAge = cut ? 0 : this.taaAge + 1;
+      this._pass(this.mTaa, T.taaB);
+      const t = T.taaA; T.taaA = T.taaB; T.taaB = t;   // this frame's result is the next one's history
+      C = T.taaA; this.taaFresh = true;
+    } else this.taaFresh = false;
+
+    // motion blur (see mMotion). Skipped when the camera has not moved, and for one frame after a jump.
+    if (fx.motionBlur > 0.001 && moved && ovMix < 1) {
+      if (!T.mb) T.mb = this._rt(this.w, this.h);
+      const u = this.mMotion.uniforms;
+      u.tMap.value = C.texture; u.tDepth.value = depth; u.uProjInv.value.copy(projInv); u.uCamWorld.value.copy(camera.matrixWorld);
+      u.uPrevVP.value.copy(this.prevVP); u.uAmount.value = fx.motionBlur; u.uMax.value = 0.03 * Math.max(this.w, this.h); u.uFrame.value = this.frame % 64;
+      u.uRes.value.set(this.w, this.h);
+      this._pass(this.mMotion, T.mb);
+      C = T.mb;
     }
+    this.prevVP.copy(this.curVP); this.prevCamPos.copy(this.camPos); this.hasPrev = true;
 
     // automatic exposure
     {
       const u = this.mAdapt.uniforms;
+      // (the average brightness, from the picture before smoothing: only that one has small copies)
       u.tMap.value = T.comp.texture; u.tPrev.value = T.adaptA.texture; u.uLod.value = this.adaptLod;
       u.uRate.value = this.snapAdapt ? 1 : 1 - Math.exp(-dt * fx.adaptRate); this.snapAdapt = false;
       this._pass(this.mAdapt, T.adaptB);
@@ -517,7 +621,7 @@ export class Post {
 
     // bloom: shrink the bright parts step by step, then add the blurry copies back together
     const B = T.bloom;
-    this.mBright.uniforms.tMap.value = T.comp.texture; this.mBright.uniforms.uThreshold.value = fx.bloomThreshold;
+    this.mBright.uniforms.tMap.value = C.texture; this.mBright.uniforms.uThreshold.value = fx.bloomThreshold;
     this._pass(this.mBright, B[0]);
     for (let i = 1; i < B.length; i++) {
       this.mDown.uniforms.tMap.value = B[i - 1].texture; this.mDown.uniforms.uPx.value.set(0.5 / B[i - 1].width, 0.5 / B[i - 1].height);
@@ -530,10 +634,11 @@ export class Post {
     }
 
     // lens, film, tone mapping; then edge smoothing and sharpening, when either is on
-    const aa = fx.aa == null ? Q.fxaa : fx.aa, edge = aa || fx.sharp > 0.001;
+    // (a history only a few frames old has not smoothed the edges yet: FXAA does, meanwhile)
+    const fxaa = aa === 'fxaa' || (taa && this.taaAge < 3), edge = fxaa || fx.sharp > 0.001;
     {
       const u = this.mFinal.uniforms;
-      u.tMap.value = T.comp.texture; u.tBloom.value = up.texture; u.toneMappingExposure.value = fx.exposure;
+      u.tMap.value = C.texture; u.tBloom.value = up.texture; u.toneMappingExposure.value = fx.exposure;
       u.tAdapt.value = T.adaptA.texture; u.uKey.value = fx.key; u.uAdapt.value = fx.adapt; u.uEvMin.value = fx.evMin; u.uEvMax.value = fx.evMax;
       u.uBloom.value = fx.bloom; u.uVignette.value = fx.vignette; u.uGrain.value = fx.grain; u.uDistort.value = fx.distort; u.uChroma.value = fx.chroma;
       u.uSat.value = fx.saturation; u.uContrast.value = fx.contrast; u.uFade.value = fx.fade; u.uFadeColor.value.copy(fx.fadeColor);
@@ -542,7 +647,7 @@ export class Post {
     }
     if (edge) {
       const v = this.mFxaa.uniforms;
-      v.tMap.value = T.ldr.texture; v.uPx.value.set(1 / this.w, 1 / this.h); v.uAA.value = aa ? 1 : 0; v.uSharp.value = fx.sharp;
+      v.tMap.value = T.ldr.texture; v.uPx.value.set(1 / this.w, 1 / this.h); v.uAA.value = fxaa ? 1 : 0; v.uSharp.value = fx.sharp;
       this._pass(this.mFxaa, null);
     }
   }

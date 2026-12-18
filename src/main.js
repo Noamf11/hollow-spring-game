@@ -483,7 +483,7 @@ export class Game {
     const fx = this.post.fx, k = this.settings.lens;
     fx.distort = 0.045 * k; fx.chroma = 0.0014 * k; fx.grain = 0.035 * k; fx.vignette = 0.42 * Math.min(1, 0.4 + k * 0.6);
     // 'auto' leaves edge smoothing to the quality preset (off on low, where every pixel counts)
-    fx.aa = this.settings.aa === 'off' ? false : this.settings.aa === 'fxaa' ? true : null; fx.sharp = this.settings.sharp || 0;
+    fx.aa = this.settings.aa === 'off' ? false : this.settings.aa === 'fxaa' || this.settings.aa === 'taa' ? this.settings.aa : null; fx.sharp = this.settings.sharp || 0;
     fx.motionBlur = this.settings.motionBlur || 0;
     if (this.hdr && this.hdr.active) { this.hdr.peak = this.settings.hdrPeak; fx.hdrPeak = this.settings.hdrPeak; }
     this.audio.volume = this.settings.volume;

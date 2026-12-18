@@ -32,7 +32,7 @@ this machine, which draws in software (SwiftShader); the frame times and the pla
 | HDR screens | Yes | Yes, with a slider for how far highlights go above white (2x to 8x) |
 | Exposure, lens look | Exposure; a body-camera lens | Exposure in stops; lens curve and film grain (slider) |
 | Quality presets | Five | Four, plus automatic resolution when frames run slow |
-| Edge smoothing | Several kinds (temporal, FXAA, mixes) | FXAA or off (added 18 Dec 2026) |
+| Edge smoothing | Several kinds (temporal, FXAA, mixes) | Temporal (the default from High up), FXAA or off (added 18 Dec 2026) |
 | Sharpness | A slider | A slider, edge-aware so film grain is not sharpened (added 18 Dec 2026) |
 | Motion blur | Yes | Yes: from the camera's movement, a slider, 50% by default like a film shutter (added 18 Dec 2026) |
 | VR headsets | Yes, with controllers and hands | No |
@@ -91,8 +91,9 @@ string). Results: `docs/evidence/gpu-a4000-2026-12-18.*.json`. The pod cost abou
 ## Where Hollow Spring trails
 
 - No VR.
-- Only one kind of edge smoothing (no temporal smoothing), and motion blur only from the
-  camera's own movement (things that move on their own are not smeared).
+- Two kinds of edge smoothing, not the inspiration's mixes of them; motion blur only from the
+  camera's own movement (things that move on their own are not smeared, and temporal smoothing
+  does not follow them either: it only keeps them from leaving trails).
 - Fewer separately named places than the inspiration's about 70 in one building; ours spread
   over a town, a concert hall and a much larger drowned city.
 - It ships photographic textures throughout (about 290 sheets); ours are photographic at eye
@@ -110,5 +111,5 @@ string). Results: `docs/evidence/gpu-a4000-2026-12-18.*.json`. The pod cost abou
 "Better than the original" is a claim about what a player feels, so it stays a claim until those
 three are done. What the tables show is that Hollow Spring is a different and larger kind of
 game (story, people, danger, diving, physics, co-op, path tracing), level with the inspiration
-on HDR and its main picture settings (motion blur and sharpness included), and behind it on VR
-and the kinds of edge smoothing.
+on HDR and its main picture settings (motion blur, sharpness and temporal edge smoothing
+included), and behind it on VR.

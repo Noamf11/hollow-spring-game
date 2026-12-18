@@ -47,8 +47,9 @@ export const SETTING_GROUPS = [
       note: 'F3 also switches it. Frames a second, milliseconds per frame and the share of pixels drawn, top left.' },
     { key: 'dynres', label: 'Automatic resolution', type: 'toggle',
       note: 'When frames run slow, fewer pixels are drawn (down to half), and more again when there is room.' },
-    { key: 'aa', label: 'Edge smoothing', type: 'choice', options: [['auto', 'Auto'], ['fxaa', 'FXAA'], ['off', 'Off']],
-      notes: { auto: 'As the quality sets it: on from Medium up.', fxaa: 'Always smooth jagged edges.', off: 'Raw pixels: sharpest, with jagged edges.' } },
+    { key: 'aa', label: 'Edge smoothing', type: 'choice', options: [['auto', 'Auto'], ['taa', 'Temporal'], ['fxaa', 'FXAA'], ['off', 'Off']],
+      notes: { auto: 'As the quality sets it: FXAA on Medium, Temporal from High up.', taa: 'Averages the last frames: smooth edges and steady thin lines; a little softer.',
+        fxaa: 'Smooths jagged edges within each frame: fast, thin lines may still shimmer.', off: 'Raw pixels: sharpest, with jagged edges.' } },
     { key: 'sharp', label: 'Sharpness', type: 'range', min: 0, max: 1, step: 0.05, format: pct },
   ] },
   { title: 'Sound', column: 1, items: [

@@ -217,16 +217,37 @@ function shrub(b, rnd, x, z, h) {
 // steps down to the square. The door itself is the hall's (greatHall.play.js); the threshold under
 // the door's sill, inside the wall's thickness, is laid here too.
 function perron(b) {
-  const P = T.perron, S = P.steps;
-  b.box(P.x0, Y, P.z0, P.x1, P.y, P.z1, 'sandstoneWorn', { bevel: 0.02 });
-  b.box(P.x0 - 0.04, P.y - 0.08, P.z0 - 0.05, P.x1 + 0.04, P.y, P.z1, 'sandstone', { bevel: 0.015, collide: false });
+  const P = T.perron, S = P.steps, W = 0.5, cap = 0.35;
+  // The flight and the landing are one piece of stone (the stairs' "solid" outline), 0.5 m wider
+  // each side than the walk, and the cheek walls stand ON that margin, following the steps. Built
+  // as stacked boxes, every riser and the cheeks' inner faces were mostly hidden inside another
+  // box, and the baked light (6 pixels a metre here) smeared that hidden black over the visible
+  // strips: dark risers and a black cheek wall in the first view of the game.
+  b.stairs({ x: 0, y: Y, z: S.z0, dir: '+z', steps: S.n, rise: S.rise, run: S.going, w: P.x1 - P.x0 + 2 * W, mat: 'sandstone',
+    nosing: false, solid: true, landing: P.z1 - (S.z0 + S.n * S.going + 0.02) });
+  b.solid(P.x0 - W, Y, P.z0, P.x1 + W, Y + S.n * S.rise, P.z1);
   b.box(-1.5, 0, -22.6, 1.5, P.y, -22.0, 'sandstone', { bevel: 0.01 });               // the threshold in the doorway
-  b.stairs({ x: 0, y: Y, z: S.z0, dir: '+z', steps: S.n, rise: S.rise, run: S.going, w: P.x1 - P.x0, mat: 'sandstone' });
-  // cheek walls with iron lamp standards (the two perron lamps are in lampPosts)
+  // rounded noses between the cheeks (the line of light that makes a stair read)
+  for (let i = 0; i < S.n; i++) {
+    const zf = S.z0 + i * S.going, top = Y + (i + 1) * S.rise;
+    b.box(P.x0, top - 0.035, zf - 0.025, P.x1, top + 0.004, zf + 0.03, 'sandstone', { collide: false, bevel: 0.012, shadow: false });
+  }
+  // the cheeks: their foot is the steps' outline, their top runs 0.35 m above the noses and then
+  // level along the landing; a coping stone on top (the two perron lamps are in lampPosts)
+  const zL = S.z0 + (S.n - 1) * S.going, yT = (z) => Y + S.rise + cap + (Math.min(z, zL) - S.z0) * (S.rise / S.going);
+  const foot = [[S.z0, Y + S.rise]];
+  for (let i = 1; i < S.n; i++) { const zr = S.z0 + i * S.going; foot.push([zr, Y + i * S.rise], [zr, Y + (i + 1) * S.rise]); }
+  foot.push([P.z1, Y + S.n * S.rise]);
+  const prism = (pts, x0, x1) => {   // an outline in (z, y), stood between x0 and x1
+    const sh = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(-z, y)));
+    return new THREE.ExtrudeGeometry(sh, { depth: x1 - x0, bevelEnabled: false })
+      .applyMatrix4(new THREE.Matrix4().makeBasis(v3(0, 0, -1), v3(0, 1, 0), v3(1, 0, 0)).setPosition(x0, 0, 0));
+  };
+  const zc = S.z0 - 0.04, coping = [[zc, yT(S.z0) - 0.04 * (S.rise / S.going)], [zL, yT(zL)], [P.z1, yT(zL)], [P.z1, yT(zL) + 0.1], [zL, yT(zL) + 0.1], [zc, yT(S.z0) - 0.04 * (S.rise / S.going) + 0.1]];
   for (const s of [-1, 1]) {
-    const x0 = s * P.x1, x1 = s * (P.x1 + 0.5);
-    b.box(Math.min(x0, x1), Y, S.z0, Math.max(x0, x1), P.y + 0.35, P.z1, 'sandstoneWorn', { bevel: 0.02 });
-    b.box(Math.min(x0, x1) - 0.04, P.y + 0.35, S.z0 - 0.04, Math.max(x0, x1) + 0.04, P.y + 0.45, P.z1, 'sandstone', { bevel: 0.015, collide: false });
+    const xa = Math.min(s * P.x1, s * (P.x1 + W)), xb = Math.max(s * P.x1, s * (P.x1 + W));
+    b.add(prism([...foot, [P.z1, yT(zL)], [zL, yT(zL)], [S.z0, yT(S.z0)]], xa, xb), 'sandstoneWorn');
+    b.add(prism(coping, xa - 0.04, xb + 0.04), 'sandstone', { collide: false });
   }
   // leaves blown into the steps' corners, moss in the joints
   const rnd = rng(23);
@@ -244,7 +265,7 @@ function bandstand(b, rnd) {
   oct(R8, Y, fl - 0.08 - Y, 'sandstoneWorn');
   oct(R8 + 0.06, fl - 0.08, 0.06, 'sandstone', { collide: false });
   oct(R8 - 0.06, fl - 0.02, 0.02, 'boards', { collide: false });
-  b.stairs({ x: cx, y: Y, z: B.steps.z1, dir: '-z', steps: B.steps.n, rise: B.steps.rise, run: B.steps.going, w: B.steps.x1 - B.steps.x0, mat: 'sandstone' });
+  b.stairs({ x: cx, y: Y, z: B.steps.z1, dir: '-z', steps: B.steps.n, rise: B.steps.rise, run: B.steps.going, w: B.steps.x1 - B.steps.x0, mat: 'sandstone', solid: true });
   // panels in the plinth's faces: recessed, with a crest roundel; damp at the foot
   for (let k = 0; k < 8; k++) {
     const a = (k / 8) * Math.PI * 2, nx = Math.sin(a), nz = Math.cos(a);
@@ -516,8 +537,8 @@ function tram(b, rnd) {
     for (let i = 0; i < seg.length - 1; i++) {
       const xa = seg[i], xc = seg[i + 1], ya = groundAt(xa, rz), yc = groundAt(xc, rz);
       const P = [[xa, ya, rz], [xc, yc, rz]];
-      b.add(railStrip(P, 0.06, 0.006), 'ironBlack', { collide: false, uv: 'box' });
-      b.add(railStrip(P, 0.5, 0.002), 'granite', { collide: false, uv: 'box' });
+      b.add(railStrip(P, 0.06, 0.006), 'railIron', { collide: false, uv: 'box', shadow: false });
+      b.add(railStrip(P, 0.5, 0.002), 'graniteBand', { collide: false, uv: 'box', shadow: false });
     }
   }
   // the buffer stop: two rails bent up, a sleeper beam, the red lamp gone

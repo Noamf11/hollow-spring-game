@@ -1,7 +1,7 @@
 {
  "version": 1,
  "zone": "town",
- "hash": "d51ec27f",
+ "hash": "40272777",
  "size": 2048,
  "pages": 1,
  "pad": 2,
@@ -10,7 +10,7 @@
  "layers": [
   {
    "name": "sun",
-   "range": 1.3621094226837158,
+   "range": 1.400781273841858,
    "files": [
     {
      "rgb": "sun-0.webp",
@@ -20,7 +20,7 @@
   },
   {
    "name": "sky",
-   "range": 0.8701171875,
+   "range": 0.862060546875,
    "files": [
     {
      "rgb": "sky-0.webp",
@@ -30,7 +30,7 @@
   },
   {
    "name": "lamps",
-   "range": 70.125,
+   "range": 69.1314468383789,
    "files": [
     {
      "rgb": "lamps-0.webp",
@@ -46,7 +46,7 @@
   },
   {
    "name": "sunDusk",
-   "range": 0.7736939787864685,
+   "range": 0.775585949420929,
    "files": [
     {
      "rgb": "sunDusk-0.webp",
@@ -56,7 +56,7 @@
   },
   {
    "name": "skyDusk",
-   "range": 0.18302002549171448,
+   "range": 0.1811531037092209,
    "files": [
     {
      "rgb": "skyDusk-0.webp",
@@ -130,7 +130,7 @@
      "sunRemovedPercent": 0.0259,
      "openFloorBefore": 2.5480213556329376,
      "openFloorAfter": 2.5476046021367535,
-     "file": ".cache/cc0/skies/golden_hour.hdr"
+     "file": "tools/bake/cache/skies/golden_hour.hdr"
     }
    ],
    "final": {
@@ -145,8 +145,8 @@
    "strength": 1.0,
    "glass": 0.6
   },
-  "seconds": 727,
-  "date": "2026-12-17",
+  "seconds": 80,
+  "date": "2026-12-18",
   "meaning": {
    "sun": "sunlight after at least one bounce (direct sun is live)",
    "sky": "sky light, direct and bounced",
@@ -211,6 +211,6 @@
     0.2595
    ]
   },
-  "date": "2026-12-17"
+  "date": "2026-12-18"
  }
 }

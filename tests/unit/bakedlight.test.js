@@ -268,3 +268,25 @@ test('probe numbers stored as base64 JSON come back bit for bit, and the hall\'s
   assert.equal(pr.length, man.probes.layers.length * x * y * z * 27);
   assert.ok(pr.every(Number.isFinite), 'every baked probe number is a real number');
 });
+
+// The medium preset loads the pages at 0.75 size. Each new pixel must hold the light of the place
+// it covers (the old loop copied whole pixels only and so read the top-left three quarters of
+// every page: every surface got the light of a point a quarter of the way toward the corner).
+test('a page shrunk to 0.75 keeps each patch of light where it was', async () => {
+  const { packSlot, axisTaps } = await import('../../src/engine/lightmaps.js');
+  // the weights of each new pixel add up to one and cover the old row exactly once
+  const T = axisTaps(2048, 1536), cover = new Float64Array(2048);
+  for (const t of T) { let sum = 0; for (let k = 0; k < t.length; k += 2) { sum += t[k + 1]; cover[t[k]] += t[k + 1] * (2048 / 1536); } assert.ok(Math.abs(sum - 1) < 1e-9); }
+  for (const v of cover) assert.ok(Math.abs(v - 1) < 1e-9);
+  // a page that is dark except a bright square at (1600..1700, 400..500): after shrinking, the
+  // bright square is at three quarters of those places, and the old top-left crop would miss it
+  const size = 2048, c = new Uint8ClampedArray(size * size * 4), m = new Uint8ClampedArray(size * size * 4);
+  for (let y = 400; y < 500; y++) for (let x = 1600; x < 1700; x++) { const i = (y * size + x) * 4; c[i] = c[i + 1] = c[i + 2] = 200; m[i] = 250; }
+  const n = 1536, out = new Uint8Array(n * n * 4);
+  packSlot(out, 0, c, m, size, size / n);
+  const at = (x, y) => out[(y * n + x) * 4 + 3];
+  assert.equal(at(1237, 337), 250);                 // the middle of the square, 0.75 x (1650, 450)
+  assert.equal(at(1650 * 0.75 | 0, 200), 0);        // above it: dark
+  assert.equal(at(1199, 299), 0);                   // just outside its top-left corner (1200, 300)
+  assert.ok(at(1200, 300) > 240 && at(1274, 374) > 240);
+});

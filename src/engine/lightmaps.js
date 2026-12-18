@@ -291,25 +291,49 @@ export class Lightmaps {
 
 // One page of one layer into the texture: colour from the colour picture, M (from the second,
 // grey picture) into alpha. With step 2 (half size), each texel is the average of four.
-function packSlot(out, off, c, m, size, step) {
+export function packSlot(out, off, c, m, size, step) {
   if (step === 1) {
     for (let i = 0, n = size * size * 4; i < n; i += 4) {
       out[off + i] = c[i]; out[off + i + 1] = c[i + 1]; out[off + i + 2] = c[i + 2]; out[off + i + 3] = m[i];
     }
     return;
   }
-  // averaging RGBM texels directly is slightly wrong in bright/dark mixes, but only at half size,
-  // and the four texels of a block almost always belong to the same smooth patch of light
-  const n = Math.round(size / step), s = Math.round(step);
-  for (let y = 0; y < n; y++) {
+  // A smaller page: each new pixel is the average of the old pixels it covers, weighted by how
+  // much of each it covers (at 0.75 size a new pixel covers 1 1/3 old ones each way; before, the
+  // loop took whole old pixels only, so the medium preset read the top-left three quarters of
+  // every page, stretched: light from the wrong places all over every zone). Two passes, across
+  // then down. Averaging RGBM texels directly is slightly wrong in bright/dark mixes, but the
+  // texels of a block almost always belong to the same smooth patch of light.
+  const n = Math.round(size / step), T = axisTaps(size, n);
+  if (!_tmp || _tmp.length < size * n * 4) _tmp = new Float32Array(size * n * 4);
+  const tmp = _tmp;
+  for (let y = 0; y < size; y++) {
+    const row = y * size;
     for (let x = 0; x < n; x++) {
-      let r = 0, g = 0, b = 0, a = 0;
-      for (let dy = 0; dy < s; dy++) for (let dx = 0; dx < s; dx++) {
-        const i = ((y * s + dy) * size + x * s + dx) * 4;
-        r += c[i]; g += c[i + 1]; b += c[i + 2]; a += m[i];
-      }
-      const k = s * s, o = off + (y * n + x) * 4;
-      out[o] = r / k; out[o + 1] = g / k; out[o + 2] = b / k; out[o + 3] = a / k;
+      const t = T[x]; let r = 0, g = 0, b = 0, a = 0;
+      for (let k = 0; k < t.length; k += 2) { const i = (row + t[k]) * 4, w = t[k + 1]; r += c[i] * w; g += c[i + 1] * w; b += c[i + 2] * w; a += m[i] * w; }
+      const o = (y * n + x) * 4; tmp[o] = r; tmp[o + 1] = g; tmp[o + 2] = b; tmp[o + 3] = a;
     }
   }
+  for (let y = 0; y < n; y++) {
+    const t = T[y];
+    for (let x = 0; x < n; x++) {
+      let r = 0, g = 0, b = 0, a = 0;
+      for (let k = 0; k < t.length; k += 2) { const i = (t[k] * n + x) * 4, w = t[k + 1]; r += tmp[i] * w; g += tmp[i + 1] * w; b += tmp[i + 2] * w; a += tmp[i + 3] * w; }
+      const o = off + (y * n + x) * 4; out[o] = r + 0.5; out[o + 1] = g + 0.5; out[o + 2] = b + 0.5; out[o + 3] = a + 0.5;
+    }
+  }
+}
+let _tmp = null;
+
+// For each of n new pixels along one side of a page `size` pixels long: the old pixels it covers
+// and how much of it each one makes up, as a flat list [old, weight, old, weight, ...].
+export function axisTaps(size, n) {
+  const step = size / n, taps = [];
+  for (let i = 0; i < n; i++) {
+    const a = i * step, b = a + step, t = [];
+    for (let s = Math.floor(a); s < b - 1e-9; s++) { const w = Math.min(b, s + 1) - Math.max(a, s); if (w > 1e-9) t.push(s, w / step); }
+    taps.push(t);
+  }
+  return taps;
 }

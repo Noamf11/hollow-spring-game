@@ -182,6 +182,17 @@ export async function townMaterials(mats, { size = 1024, anisotropy = 4, quality
     m.userData = Object.assign({}, mats.sandstoneWorn.userData, { lightmap: false });
     mats.sandstoneBasin = patchStandard(m);
   }
+  // The tram rails and their granite band, 2-6 mm proud of the setts: left out of the bake
+  // (bakeDecal: they neither block nor take its light) and lit by the probe grid instead.
+  // Baked as solid things, the setts under them came out black, and at 6 pixels a metre that
+  // black bled out round the rails as dark patches all along the track. Baked as decals, each
+  // metre of band was a patch of 3 x 6 pixels, and neighbouring patches came out up to four
+  // times apart: a checkerboard down the track wherever it lay in shadow.
+  for (const [name, from] of [['railIron', 'ironBlack'], ['graniteBand', 'granite']]) if (!mats[name] && mats[from]) {
+    const m = mats[from].clone(); m.name = name;
+    m.userData = Object.assign({}, mats[from].userData, { bakeDecal: true, lightmap: false });
+    mats[name] = patchStandard(m);
+  }
   if (!mats.planeLeaves && typeof document !== 'undefined') {
     const m = new THREE.MeshStandardMaterial({ map: leafTexture(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85 });
     m.name = 'planeLeaves'; m.userData.texScale = 1; m.userData.lightmap = false;

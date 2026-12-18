@@ -19,7 +19,7 @@
 //   column(x, z, y0, h, { r, mat, trim, pedestal, abacus, style })
 //     with a pedestal, the column is solid as a square box the size of the pedestal
 //   rail(points, y, { h, mat, closed, solid, ornate, newel })   newel: a big post at the first point
-//   stairs({ x, y, z, dir, steps, rise, run, w, mat, nosing, curtail })  returns the newel's foot or null
+//   stairs({ x, y, z, dir, steps, rise, run, w, mat, nosing, curtail, solid })  returns the newel's foot or null
 //   patch(outline, y, mat, { holes, tint, wet })   wet: a number, per-corner array, or (x, z) => number
 //   slab(x0, z0, x1, z1, y, t, { hole, mat })      a solid floor slab, its top laid with patches
 //   Merged meshes are named '<zone>:<material>' (userData.noShadow, userData.decal say more);
@@ -548,10 +548,26 @@ export class ZoneBuilder {
   // curtail: +1 / -1 = the bottom step curls out round the foot of the rail on that side (+1 is
   // the right-hand side going up), a rounded step the newel post stands on. Returns where the
   // newel goes: [x, y, z] (its foot), or null without a curtail.
-  stairs({ x, y, z, dir, steps, rise = 0.17, run = 0.29, w = 2, mat, nosing = true, curtail = 0 }) {
+  // solid: the flight as ONE piece with the stair's own outline (each riser and tread a face that
+  // nothing covers). The stacked blocks otherwise used hide most of every riser inside the step in
+  // front of it, and the baked light, a few pixels per metre, mixes that hidden dark into the
+  // visible strip: the risers come out nearly black. Zones baked before this keep the blocks.
+  // landing (solid only): the top tread goes on that many metres further, as the landing.
+  stairs({ x, y, z, dir, steps, rise = 0.17, run = 0.29, w = 2, mat, nosing = true, curtail = 0, solid = false, landing = 0 }) {
     const [fx, fz] = DIRS[dir], rx = -fz, rz = fx;
     const P = (s, off) => [x + fx * s + rx * off, z + fz * s + rz * off];
     let newelAt = null;
+    if (solid) {
+      const sh = new THREE.Shape();
+      sh.moveTo(0, 0);
+      const end = steps * run + 0.02 + landing;
+      for (let i = 0; i < steps; i++) { sh.lineTo(i * run, (i + 1) * rise); sh.lineTo(i === steps - 1 ? end : (i + 1) * run, (i + 1) * rise); }
+      sh.lineTo(end, 0);
+      const g = new THREE.ExtrudeGeometry(sh, { depth: w, bevelEnabled: false });
+      // shape (along, up), extruded across: along -> the stair's direction, up -> y, across -> its right
+      g.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(fx, 0, fz), new THREE.Vector3(0, 1, 0), new THREE.Vector3(rx, 0, rz)).setPosition(x - rx * w / 2, y, z - rz * w / 2));
+      this.add(g, mat, { collide: false });
+    }
     if (curtail) {
       const c = P(0.17, curtail * (w / 2 - 0.02)), rc = 0.3;
       this.cyl(c[0], y, c[1], rc, rise, mat, { seg: 24 });
@@ -560,7 +576,7 @@ export class ZoneBuilder {
     }
     for (let i = 0; i < steps; i++) {
       const a = P(i * run, -w / 2), c = P((i + 1) * run + 0.02, w / 2);
-      this.box(a[0], y, a[1], c[0], y + (i + 1) * rise, c[1], mat, { collide: false, bevel: 0.01 });
+      if (!solid) this.box(a[0], y, a[1], c[0], y + (i + 1) * rise, c[1], mat, { collide: false, bevel: 0.01 });
       if (nosing) {   // a rounded nose on each tread: the line of light that makes a stair read
         const n0 = P(i * run - 0.025, -w / 2), n1 = P(i * run + 0.03, w / 2);
         this.box(n0[0], y + (i + 1) * rise - 0.035, n0[1], n1[0], y + (i + 1) * rise + 0.004, n1[1], mat, { collide: false, bevel: 0.012, shadow: false });

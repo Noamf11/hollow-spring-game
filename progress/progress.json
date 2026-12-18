@@ -1,6 +1,6 @@
 {
   "about": "Where the build of Hollow Spring stands. One file: the progress page (progress/index.html) and the terminal command (npm run progress) both read it. Update it whenever a task starts or finishes. Hours are building time, a guess: low and high. status is done, doing or todo.",
-  "updated": "2026-12-18T13:00:00Z",
+  "updated": "2026-12-18T15:30:00Z",
   "started": "2026-12-14T08:47:00Z",
   "picture": {
     "file": "hall.webp",
@@ -513,6 +513,14 @@
         },
         {
           "t": "The creature rebuilt to its design: black velvet, no legs, a porcelain face with slanted eye slits, a gilt-mended crack and a smile that splits open when it lunges (it was drawn pale cream in the Deep)",
+          "s": "done"
+        },
+        {
+          "t": "The Deep's people keep their clothes and faces under a thin film of silt (they were drawn as grey shapes)",
+          "s": "done"
+        },
+        {
+          "t": "Baked light at medium was read from the wrong place on every surface (the pages were cropped, not shrunk): fixed; the Kursaal's front steps are one stone flight with sloped cheeks, and the tram track no longer shows dark patches",
           "s": "done"
         },
         {

@@ -15,7 +15,10 @@
 //   occluder  blocks and bounces light but is not baked (repeated pieces, leaves): lit in the
 //             game by the probe grid
 //   glass, paintedGlass, stained   let sun and sky through (clear, chalky, coloured)
-//   decal     a thin patch lying on a surface: baked, but invisible to all other rays
+//   decal     a thin patch lying on a surface: baked, but invisible to all other rays (the decal
+//             material, and any material with userData.bakeDecal)
+// A bakeDecal material that also has userData.lightmap = false (the town's tram rails and their
+// band) is left out altogether: it neither takes the bake's light nor blocks it.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -136,10 +139,11 @@ const info = await page.evaluate(async ([zoneName, timeOverride]) => {
       continue;
     }
     const g = m.geometry, lm = g.attributes.hsLm;
+    if (!lm && m.material.userData.bakeDecal) continue;
     if (lm) {
       const pages = new Set(), n = g.attributes.position.count / 3, pg = new Int32Array(n);
       for (let t = 0; t < n; t++) { pg[t] = Math.floor(lm.array[t * 9]); pages.add(pg[t]); }
-      for (const p of [...pages].sort((a, b) => a - b)) add(subset(g, (t) => pg[t] === p, true, p), m.material, m.material.name === 'decal' ? 'decal' : 'lm', { page: p, from: m.name });
+      for (const p of [...pages].sort((a, b) => a - b)) add(subset(g, (t) => pg[t] === p, true, p), m.material, m.material.name === 'decal' || m.material.userData.bakeDecal ? 'decal' : 'lm', { page: p, from: m.name });
     } else {
       const geo = subset(g, () => true);
       if (placed(m)) geo.applyMatrix4(m.matrixWorld);

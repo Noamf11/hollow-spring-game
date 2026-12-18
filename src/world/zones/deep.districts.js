@@ -143,6 +143,30 @@ export function* buildCrossing(mats) {
     const y = -46 + ((z + 305) / -67) * -30 - 1, w = 4 + R() * 3, hgt = 14 + R() * 12, x = s * (13 + R() * 6);
     C.at(x, z).shape(new THREE.BoxGeometry(w, hgt, 0.25), 'canvas', { pos: [x, y + hgt / 2 - 1, z], rot: [0, s * (0.4 + R() * 0.4), s * (0.08 + R() * 0.12)], tint: tints[Math.floor(R() * 5)], collide: false, proxy: false });
   }
+  // Down the Descent: the audience's long walk into the dark. A queue of them stands on the road,
+  // spaced as people walk, all facing downhill with their backs to you; only the last one, where
+  // the lamps give out, has turned round. Between them lies what they let fall on the way: cases,
+  // a coat, pages of a score, a lamp post that came down across the road.
+  const yAt = (z) => {
+    const P = [...desc, [0, -76.5, -372]];
+    for (let i = 0; i < P.length - 1; i++) { const [, ya, za] = P[i], [, yb, zb] = P[i + 1]; if (z <= za && z >= zb) return ya + ((yb - ya) * (z - za)) / (zb - za); }
+    return P[P.length - 1][1];
+  };
+  const tilt = (z) => -Math.atan2(yAt(z + 0.5) - yAt(z - 0.5), 1);   // lying along the slope
+  const lay = (geo, mat, x, z, yaw, lift, tint) => C.at(x, z).shape(geo, mat, { pos: [x, yAt(z) + lift, z], rot: [tilt(z), yaw, 0], tint, collide: false, proxy: false });
+  const walkers = ['standingBack', 'chorus', 'standingBack', 'standingBack', 'chorus'];
+  let n = 0;
+  for (let z = -316; z > -362; z -= 2.2 + R() * 1.6, n++) {
+    const x = (R() - 0.5) * 5, last = z - 4 <= -362;
+    C.put(fig(walkers[n % walkers.length]), 'figure', x, yAt(z), z, { yaw: last ? 0.2 : Math.PI + (R() - 0.5) * 0.3 });
+  }
+  for (let i = 0; i < 16; i++) {
+    const z = -314 - R() * 50, x = (R() - 0.5) * 9, yaw = R() * TAU, k = R();
+    if (k < 0.3) lay(new THREE.BoxGeometry(0.42, 0.24, k < 0.12 ? 1.3 : 0.75), 'wood', x, z, yaw, 0.12, [0.32, 0.2, 0.14]);          // instrument cases
+    else if (k < 0.75) lay(new THREE.BoxGeometry(0.22, 0.004, 0.3), 'canvas', x, z, yaw, 0.02, [0.8, 0.76, 0.62]);               // pages of a score
+    else lay(new THREE.BoxGeometry(0.7, 0.06, 1.1), 'canvas', x, z, yaw, 0.04, [0.12, 0.12, 0.14]);                              // a coat, flat in the silt
+  }
+  lay(new THREE.CylinderGeometry(0.09, 0.12, 5.5, 8).rotateZ(Math.PI / 2), 'iron', 0.5, -333, 0.35, 0.12, null);   // the fallen lamp post
   litter(C, R, -14, 14, -300, -250, F, 14);
   yield* dressCrossing(C); dressed(C);
   C.spawns.arrival = { pos: [0, F + 0.05, -255], yaw: 0 };

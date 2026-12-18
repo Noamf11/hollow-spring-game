@@ -4,7 +4,7 @@
 //   update(dt): move everything forward by dt seconds (player, water, lamps, clock)
 //   render():   draw the picture
 import * as THREE from 'three';
-import { makeQuality, pickQuality } from './engine/quality.js';
+import { makeQuality, pickQuality, ORDER } from './engine/quality.js';
 import { buildTextures } from './engine/textures/library.js';
 import { createMaterials, GU } from './engine/materials.js';
 import { syncSharedUniforms } from './engine/uniformsync.js';
@@ -147,6 +147,16 @@ export class Game {
     // HDR screen (hdr.js): brighter-than-white highlights where the browser and screen allow it.
     // ?hdr in the address forces the attempt on any screen (tests); quiet if it cannot work.
     this.hdr = null;
+    // A graphics driver can drop the picture at any time (a driver update or reset, a laptop
+    // changing chips, too little video memory). Then the game keeps the player's place, says
+    // what happened and starts again; a second loss within minutes also lowers the quality one
+    // step, since running out of video memory is the usual cause. (With HDR on, the handler
+    // below takes over: it turns HDR off instead.)
+    this.canvas.addEventListener('webglcontextlost', (e) => {
+      if (this.hdr) return;
+      e.preventDefault();
+      this.lostPicture();
+    });
     if (this.settings.hdr !== 'off' && HDRPresenter.possible(params.has('hdr'))) {
       // WebGPU (the HDR picture) and WebGL (the game) share the browser's graphics process. If
       // the HDR side ever brings that process down, the game's picture is lost with it. Then the
@@ -477,6 +487,32 @@ export class Game {
   }
 
   // Settings from the menu. Quality needs a restart (it changes shaders and buffer sizes).
+  // The picture was lost (see init): keep the place, tell the player, start again.
+  lostPicture() {
+    if (this._lost) return;
+    this._lost = true;
+    this.paused = true;
+    let again = false;
+    try {
+      const last = Number(sessionStorage.getItem('hs-lost') || 0);
+      again = Date.now() - last < 5 * 60 * 1000;
+      sessionStorage.setItem('hs-lost', String(Date.now()));
+    } catch (e) { /* private mode: no memory of the last loss */ }
+    const step = again && ORDER.indexOf(this.Q.name) > 0 ? ORDER[ORDER.indexOf(this.Q.name) - 1] : null;
+    const boot = document.getElementById('boot');
+    if (boot) {
+      boot.querySelector('.boot-error-title').textContent = 'The picture was lost';
+      document.getElementById('boot-text').textContent = 'The graphics card dropped the picture. Your place is kept; starting again'
+        + (step ? ' at ' + step[0].toUpperCase() + step.slice(1) + ' quality.' : '.');
+      boot.classList.remove('done'); boot.classList.add('error');
+    }
+    console.info('Hollow Spring: the picture was lost; starting again' + (step ? ' at ' + step : '') + '.');
+    if (this.test) return;
+    try { if (this.play) this.play.save(); } catch (e) { /* the place may be lost; the reload still helps */ }
+    if (step) { this.settings.quality = step; storage.set('settings', this.settings); }
+    setTimeout(() => location.reload(), 2500);
+  }
+
   applySettings(patch) {
     // the player chose a ray tracing mode: from now on it is theirs (no switching off by itself)
     if (patch && 'raytrace' in patch && !('rtAuto' in patch)) patch = Object.assign({}, patch, { rtAuto: false });

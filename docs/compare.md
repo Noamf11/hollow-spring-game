@@ -31,7 +31,7 @@ this machine, which draws in software (SwiftShader); the frame times and the pla
 | Path tracing | Not offered | An optional path-traced view when the player stands still, and a photo mode (it saves no file) |
 | HDR screens | Yes | Yes, with a slider for how far highlights go above white (2x to 8x) |
 | Exposure, lens look | Exposure ±2 stops; a body-camera lens | Exposure ±2 stops; lens curve and film grain (slider) |
-| Quality presets | Five, a performance mode, and recovery when the graphics fail | Four, plus automatic resolution when frames run slow |
+| Quality presets | Five, a performance mode, and recovery when the graphics fail | Four, plus automatic resolution when frames run slow; when the graphics card drops the picture the game says so, keeps your place and starts again, a step lower if it happens twice (added 18 Dec 2026, `tests/e2e/lost.js`) |
 | Edge smoothing | Five modes | Temporal (the default from High up), FXAA, both, or off (added 18 Dec 2026) |
 | Effect switches | Light shafts, reflections, bounced light, sound | Light shafts, mirror reflections, ray tracing, sound volumes (added 18 Dec 2026) |
 | Sharpness | A slider | A slider, edge-aware so film grain is not sharpened (added 18 Dec 2026) |
@@ -100,8 +100,7 @@ string). Results: `docs/evidence/gpu-a4000-2026-12-18.*.json`. The pod cost abou
 - VR drawn without the screen's post effects (no ambient occlusion,
   haze shafts, bloom or film look in the headset); no ladders; checked in an emulated headset only.
 - It renders with WebGPU where the browser has it; Hollow Spring uses WebGL2 only.
-- Fewer picture options: four presets to its five, no performance mode, no recovery when the
-  graphics fail, no "save still" picture, no installable app; motion blur only from the
+- Fewer picture options: four presets to its five, no performance mode, no "save still" picture, no installable app; motion blur only from the
   camera's own movement (things that move on their own are not smeared, and temporal smoothing
   does not follow them either: it only keeps them from leaving trails).
 - Its page speaks of about 290 texture sheets (not checked); ours are 30 photographed surfaces (CC0, about 90 maps) and about 86 CC0 models,

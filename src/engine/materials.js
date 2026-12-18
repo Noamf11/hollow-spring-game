@@ -606,6 +606,10 @@ export function createMaterials(tex) {
   std('canvas', tex.plaster, { color: 0xffffff, roughness: 0.95, vertexColors: true, macro: 0.5 });
   std('figure', null, { color: 0x9a9a9a, roughness: 0.85, vertexColors: true });   // (a little under white; the lamp's near field is squeezed in withFigure)
   withFigure(M.figure);   // (they drift, turn and wear their own colours: see withFigure)
+  // A thin film only: under the Deep's full silt every one of them came out the same sandy cream,
+  // a hall of plaster mannequins; with their own dark clothes and pale faces showing through they
+  // read as people, which is what makes them frightening.
+  M.figure.userData.wear = 0.3;
   M.bulb = patchStandard(new THREE.MeshStandardMaterial({ color: 0xfff1d0, roughness: 0.3, emissive: 0xffb45e, emissiveIntensity: 2.5 }));
   M.bulb.name = 'bulb'; M.bulb.userData.lightmap = false;
 

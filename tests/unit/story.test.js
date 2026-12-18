@@ -365,10 +365,31 @@ test('named rooms: a smaller title once per room, never on top of an area title'
   assert.equal(t(0, -36), undefined, 'the open square has no smaller name');
   assert.equal(roomOf('deep.opera', P(0, -38, -110)).title, 'The Arrival');
   assert.equal(roomOf('deep.opera', P(0, -39, -184)).title, 'The painted flats');
+  // the street, the hotel, the baths' entrance and roofs, from their own bookmarks
+  const r = (zone, x, y, z) => (roomOf(zone, P(x, y, z)) || {}).title;
+  assert.equal(r('street', -20.85, 6.8, 40.0), 'The footbridge');
+  assert.equal(r('street', 10.4, -0.75, 50.4), 'Pharmacie de la Source');
+  assert.equal(r('street', 0.6, -0.9, 34.4), 'The steps of the Grands Bains');
+  assert.equal(r('street', 24.5, -1.35, 41.0), undefined, 'the middle of the street has no smaller name');
+  assert.equal(r('street', 30, -2, 41.0), 'The flooded end');
+  assert.equal(r('hotel', -27.4, -0.6, 51.0), 'The porter’s lodge');
+  assert.equal(r('hotel', -11.0, 4.4, 50.6), 'The gallery');
+  assert.equal(r('hotel', -7.8, 0.2, 62.0), 'The lift');
+  assert.equal(r('hotel', -18.4, -0.6, 50.4), 'The lobby');
+  assert.equal(r('hotel', -18, -0.6, 60), 'The atrium');
+  assert.equal(r('bathsEntrance', -5.2, 0, 31.4), 'The cloakroom');
+  assert.equal(r('bathsEntrance', 0, 0, 27.3), 'The ticket booth');
+  assert.equal(r('bathsEntrance', 0.6, 0, 31.5), 'Under the dome');
+  assert.equal(r('baths', -33.2, 5.4, -20.4), 'The steam-wing roof');
+  assert.equal(r('baths', -23.6, 5.4, -1.6), 'Among the domes');
+  assert.equal(r('baths', -16.97, 5.4, 2.2), 'The ledge');
+  assert.equal(r('baths', -24.6, 9, 25.0), 'The boiler-house chimney');
+  assert.equal(r('baths', -30.6, 5.4, 10.4), 'The water tank');
+  assert.equal(r('baths', -41.0, -0.9, -16.0), 'The service lane');
   // a zone with a map names its map's rooms
   const map = { levels: [{ y: -5 }], rooms: [{ id: 'pool', name: 'The Great Pool', rect: [-5, -5, 5, 5] }] };
   assert.deepEqual(roomOf('greatHall', P(0, -5, 0), map), { id: 'greatHall.pool', title: 'The Great Pool' });
-  assert.ok(ROOM_COUNT >= 30, ROOM_COUNT + ' named rooms');
+  assert.ok(ROOM_COUNT >= 60, ROOM_COUNT + ' named rooms');
   // shown: once each, after the area's own title has had its moment
   const a = new Arrivals({ cool: 25, gap: 4 });
   const u = (dt, z, p) => { const r = a.update(dt, z, p); return r && [r.title, r.sub, !!r.room]; };

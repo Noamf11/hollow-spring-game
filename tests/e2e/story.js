@@ -92,7 +92,8 @@ try {
   // ---------------------------------------------------------------- the title
   await T(() => { __game.game.ui.showTitle(); __game.step(1); });
   const menu = await T(() => [...document.querySelectorAll('.hs-title .hs-btn')].map((b) => b.textContent));
-  check(menu.join() === 'Begin,Settings,Controls', 'the title offers Begin, Settings, Controls (no choosing a place)', menu.join(', '));
+  // "Begin in VR" is there too where the browser offers a headset (tests/e2e/xr.js plays it)
+  check(menu.filter((t) => t !== 'Begin in VR').join() === 'Begin,Settings,Controls', 'the title offers Begin, Settings, Controls (no choosing a place)', menu.join(', '));
   const tagline = await T(() => document.querySelector('.hs-title .hs-sub').textContent);
   check(/water/.test(tagline) && !/baths closed/.test(tagline), 'the tagline is the dive’s', tagline);
   await page.click('.hs-begin', { timeout: 180000 });

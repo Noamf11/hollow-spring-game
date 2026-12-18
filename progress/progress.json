@@ -1,6 +1,6 @@
 {
   "about": "Where the build of Hollow Spring stands. One file: the progress page (progress/index.html) and the terminal command (npm run progress) both read it. Update it whenever a task starts or finishes. Hours are building time, a guess: low and high. status is done, doing or todo.",
-  "updated": "2026-12-18T15:57:33Z",
+  "updated": "2026-12-18T16:01:48Z",
   "started": "2026-12-14T08:47:00Z",
   "picture": {
     "file": "hall.webp",
@@ -561,6 +561,10 @@
         },
         {
           "t": "VR headsets: Begin in VR on the title; walk with the left stick where you look, snap turn, trigger to use, A/B to swim up and dive; objective, place and air on a floating panel; exposure follows the light. Played in an emulated Quest 3 (tests/e2e/xr.js)",
+          "s": "done"
+        },
+        {
+          "t": "86 places named on screen (more than the inspiration's about 70): the street's footbridge, pharmacy and flooded end, the hotel's lodge, desk, atrium, gallery and lift, the baths' cloakroom, domes, tank and chimney",
           "s": "done"
         },
         {

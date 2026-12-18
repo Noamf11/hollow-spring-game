@@ -13,7 +13,7 @@ this machine, which draws in software (SwiftShader); the frame times and the pla
 | | The inspiration | Hollow Spring | Where ours is checked |
 |---|---|---|---|
 | Kind of game | A walk through one abandoned building, no goals | A story with missions in order: a calm spa town above, a flooded concert hall, a drowned city of performances below | `docs/dive.md`, `docs/story.md`, `tests/e2e/story.js` |
-| Places | About 70 named areas, all in one complex | 16 zones with baked light, 8 districts of the drowned city plus the shaft down; 59 places named on screen as you walk in | `assets/lightmaps/`, `src/world/zones/` |
+| Places | About 70 named areas, all in one complex | 16 zones with baked light, 8 districts of the drowned city plus the shaft down; 86 places named on screen as you walk in (more than its about 70) | `assets/lightmaps/`, `src/world/zones/` |
 | People | None | Townspeople and a company contact who talk; crowds of figures frozen mid-performance below | `tests/e2e/npc.js`, `src/world/zones/deep.crowd.js` |
 | Threat | None | Creatures that hunt, leap and kill; death and return to the last checkpoint | `tests/e2e/deep.js`, `docs/creatures.md` |
 | Diving | Swim and dive | Scuba dive with an air supply that lasts minutes, then forces a surface | `tests/e2e/dive.js` |
@@ -95,10 +95,6 @@ string). Results: `docs/evidence/gpu-a4000-2026-12-18.*.json`. The pod cost abou
 - Two kinds of edge smoothing, not the inspiration's mixes of them; motion blur only from the
   camera's own movement (things that move on their own are not smeared, and temporal smoothing
   does not follow them either: it only keeps them from leaving trails).
-- Fewer separately named places than the inspiration's about 70 in one building: ours are 59
-  (since 18 Dec 2026 each room's name shows the first time you walk in: the stalls, the boxes,
-  the prompt corner, the lyre fountain, the Opera Street...), spread over a town, a concert hall
-  and a much larger drowned city.
 - It ships about 290 photographic texture sheets; ours are 30 photographed surfaces (CC0),
   tinted and varied per use, on every building of the town, the hall and (since 18 Dec 2026)
   the drowned city, plus painted ornament and printed matter.

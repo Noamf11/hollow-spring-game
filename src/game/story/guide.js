@@ -101,6 +101,44 @@ const ROOMS = {
     { id: 'lowCorner', title: 'The sunken corner', at: rect(T.lowCorner) },
     { id: 'perron', title: 'The Great Hall’s steps', at: rect({ ...T.perron, z0: T.perron.steps.z0 }) },
   ],
+  // Rue Tiède: the shops are shut, so their fronts are named from the pavement.
+  street: [
+    { id: 'footbridge', title: 'The footbridge', sub: 'Over Rue Tiède', at: (p) => p.y > 4 && rect(T.roofs.bridge, 0.5)(p) },
+    { id: 'pharmacy', title: 'Pharmacie de la Source', at: rect(T.pharmacy) },
+    { id: 'phone', title: 'The telephone kiosk', at: rect(T.hotel.phoneKiosk, 0.8) },
+    { id: 'marquee', title: 'Under the hotel’s marquee', at: rect(T.hotel.marquee) },
+    { id: 'bathSteps', title: 'The steps of the Grands Bains', at: rect({ x0: -5.5, x1: 5.5, z0: 32.6, z1: 35.2 }) },
+    { id: 'music', title: 'Musique', sub: 'Sheet music, shut', at: rect({ x0: 0, x1: 6, z0: 45.6, z1: 48.6 }) },
+    { id: 'sideLane', title: 'The side lane', at: (p) => p.x > 16 && p.x < 20 && p.z > 45.6 },
+    { id: 'flood', title: 'The flooded end', sub: 'The street runs down into cold water', at: (p) => p.x > 27 },
+    { id: 'westEnd', title: 'The barber’s corner', at: (p) => p.x < -29 },
+  ],
+  // The Hôtel des Cures (hotel.js: LODGE, DESK, STAIR, ATR; numbers copied, that file needs three.js)
+  hotel: [
+    { id: 'lift', title: 'The lift', at: rect(T.hotel.elevator) },
+    { id: 'gallery', title: 'The gallery', at: (p) => p.y > T.hotel.gallery - 1.2 },
+    { id: 'lodge', title: 'The porter’s lodge', at: rect({ x0: -29.4, x1: -25.6, z0: 49.2, z1: 52.8 }) },
+    { id: 'stair', title: 'The stair', at: rect({ x0: -28.9, x1: -27.1, z0: 54.4, z1: 59 }) },
+    { id: 'desk', title: 'The front desk', at: rect({ x0: -21, x1: -15, z0: 55.6, z1: 58.6 }) },
+    { id: 'atrium', title: 'The atrium', sub: 'Under the glass roof', at: rect({ x0: -24, x1: -12, z0: 52, z1: 63.4 }) },
+    { id: 'lobby', title: 'The lobby', at: () => true },
+  ],
+  bathsEntrance: [
+    { id: 'booth', title: 'The ticket booth', at: near(T.entranceHall.booth, 1.6) },
+    { id: 'cloakroom', title: 'The cloakroom', at: (p) => p.x < -4.7 },
+    { id: 'towels', title: 'The towel room', at: (p) => p.x > 4.7 },
+    { id: 'dome', title: 'Under the dome', at: () => true },
+  ],
+  // The baths from outside: the roof route and the lane below it.
+  baths: [
+    { id: 'lane', title: 'The service lane', at: (p) => p.y < 3 },
+    { id: 'chimney', title: 'The boiler-house chimney', at: near([-24.6, 25.0], 2.2) },
+    { id: 'boilerRoof', title: 'The boiler-house roof', at: (p) => p.z > 22.6 },
+    { id: 'tank', title: 'The water tank', at: near([-30.6, 10.4], 2.4) },
+    { id: 'domes', title: 'Among the domes', at: (p) => Math.abs(p.x + 27.3) < 3.8 && [-12, 0, 12].some((z) => Math.abs(p.z - z) < 3.8) },
+    { id: 'ledge', title: 'The ledge', at: (p) => p.x > -17.6 },
+    { id: 'steamRoof', title: 'The steam-wing roof', at: () => true },
+  ],
   'deep.opera': [
     { id: 'arrival', title: 'The Arrival', sub: 'Under the breach', at: rect(OP.arrival) },
     { id: 'flats', title: 'The painted flats', at: (p) => rect(OP.street)(p) && p.z >= OP.flats.z0 && p.z <= OP.flats.z1 },

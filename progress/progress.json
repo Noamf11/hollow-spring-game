@@ -1,6 +1,6 @@
 {
   "about": "Where the build of Hollow Spring stands. One file: the progress page (progress/index.html) and the terminal command (npm run progress) both read it. Update it whenever a task starts or finishes. Hours are building time, a guess: low and high. status is done, doing or todo.",
-  "updated": "2026-12-18T00:45:00Z",
+  "updated": "2026-12-18T05:30:00Z",
   "started": "2026-12-14T08:47:00Z",
   "picture": {
     "file": "hall.webp",
@@ -464,6 +464,10 @@
         },
         {
           "t": "Baked light (golden hour and dusk) for the street, the hotel, the baths and their entrance hall; lighter sun shadows at medium",
+          "s": "done"
+        },
+        {
+          "t": "Lighter for ordinary laptops: one copy of each photographed surface in video memory (medium 1.5 GB to 1.1 GB), fewer shadow draws, the Kursaal's seats skipped through far doorways; a real work apron on the townsfolk",
           "s": "done"
         }
       ]

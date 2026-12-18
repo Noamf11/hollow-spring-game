@@ -3,8 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>Hollow Spring</title>
-  <!-- no icon file: without this line browsers ask the server for /favicon.ico and log a 404 -->
-  <link rel="icon" href="data:,">
+  <!-- the icon, and what lets the browser install the game as an app with its own window
+       (Chrome and Edge: the install button in the address bar; Safari: File, Add to Dock) -->
+  <link rel="icon" href="./assets/app/icon-192.png">
+  <link rel="apple-touch-icon" href="./assets/app/icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="theme-color" content="#050708">
 <meta name="claude:search" content="Hollow Spring: a first-person exploration game in an abandoned spa resort. Restore power and water, swim, climb, solve puzzles.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="./styles.css">

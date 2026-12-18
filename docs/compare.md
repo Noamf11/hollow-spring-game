@@ -20,7 +20,8 @@ this machine, which draws in software (SwiftShader); the frame times and the pla
 | Things to do with hands | Use, ladders, flashlight | Use (press or hold), carry and throw, push things over, tokens, puzzles | `tests/e2e/play.js`, `tests/e2e/physics.js` |
 | Physics | Cloth and floating things | Rapier rigid bodies, cloth that moves, hanging things that swing, floating things, ripples | `tests/e2e/motion-a.js`, `tests/e2e/motion-b.js` |
 | Playing together | Single player | Co-op in the hosted copy (shared flags and positions; tested in a simulated room, not yet by two people) | `tests/e2e/coop.js` |
-| Saving | Not shown | Saves and checkpoints | `src/game/` (unit tests) |
+| Saving | Not shown | Saves and checkpoints |
+| Installing | An installable web app | An installable web app (added 18 Dec 2026: its own window and icon; Chrome reports no installability errors) | `src/game/` (unit tests) |
 | Crouch, flashlight, climbing | Crouch, ladders, flashlight | Crouch, flashlight, climbing onto ledges, and ladders (the pool ladders, added 18 Dec 2026: swim to one and climb out, or crouch at its head to go down) | `src/player/motor.js`, `tests/e2e/movement.js`, `tests/e2e/ladder.js` |
 
 ## Picture and settings
@@ -100,7 +101,7 @@ string). Results: `docs/evidence/gpu-a4000-2026-12-18.*.json`. The pod cost abou
 - VR drawn without the screen's post effects (no ambient occlusion,
   haze shafts, bloom or film look in the headset); checked in an emulated headset only.
 - It renders with WebGPU where the browser has it; Hollow Spring uses WebGL2 only.
-- Fewer picture options: four presets to its five, no performance mode, no "save still" picture, no installable app; motion blur only from the
+- Fewer picture options: four presets to its five, no performance mode, no "save still" picture; motion blur only from the
   camera's own movement (things that move on their own are not smeared, and temporal smoothing
   does not follow them either: it only keeps them from leaving trails).
 - Its page speaks of about 290 texture sheets (not checked); ours are 30 photographed surfaces (CC0, about 90 maps) and about 86 CC0 models,

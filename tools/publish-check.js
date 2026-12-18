@@ -22,7 +22,7 @@ const arg = (name, def) => { const i = process.argv.indexOf('--' + name); return
 const port = Number(arg('port', 8140));
 
 // What gets published. Everything else in the project stays out.
-const INCLUDE = ['index.html', 'styles.css', 'src', 'vendor', 'assets'];
+const INCLUDE = ['index.html', 'styles.css', 'manifest.webmanifest', 'src', 'vendor', 'assets'];
 const SKIP = /(^|\/)(\.|node_modules\/)|\.map$/;            // hidden files, source maps
 const walk = (rel) => {
   const abs = path.join(root, rel);

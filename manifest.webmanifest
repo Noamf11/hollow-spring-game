@@ -1,0 +1,16 @@
+{
+  "name": "Hollow Spring",
+  "short_name": "Hollow Spring",
+  "description": "A salvage diver in an abandoned spa town, a flooded concert hall, and the drowned city of performances below it.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#050708",
+  "theme_color": "#050708",
+  "icons": [
+    { "src": "assets/app/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/app/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

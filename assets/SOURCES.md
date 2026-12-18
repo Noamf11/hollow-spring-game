@@ -336,3 +336,5 @@ Converted by glTF Transform: textures to WebP (512 or 1024 px), geometry simplif
 | `assets/surfaces/seabed/albedo.webp` | Poly Haven: Brown Mud (https://polyhaven.com/a/brown_mud) | CC0 1.0 | the Deep: the silt floor of the drowned city's streets and plazas | 17 Dec 2026 |
 | `assets/surfaces/seabed/normal.webp` | Poly Haven: Brown Mud (https://polyhaven.com/a/brown_mud) | CC0 1.0 | the Deep: the silt floor of the drowned city's streets and plazas | 17 Dec 2026 |
 | `assets/surfaces/seabed/arm.webp` | Poly Haven: Brown Mud (https://polyhaven.com/a/brown_mud) | CC0 1.0 | the Deep: the silt floor of the drowned city's streets and plazas | 17 Dec 2026 |
+| `assets/app/icon-192.png` | the game's own picture (Kursaal, `stallsBack` bookmark, `tools/shots.js --q high`), cropped, with a gilt frame | ours | the icon of the page and of the installed app | 18 Dec 2026 |
+| `assets/app/icon-512.png` | the same picture at 512 px | ours | the installed app's large icon | 18 Dec 2026 |

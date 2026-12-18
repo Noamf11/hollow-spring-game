@@ -1,6 +1,6 @@
 {
   "about": "Where the build of Hollow Spring stands. One file: the progress page (progress/index.html) and the terminal command (npm run progress) both read it. Update it whenever a task starts or finishes. Hours are building time, a guess: low and high. status is done, doing or todo.",
-  "updated": "2026-12-18T18:26:12Z",
+  "updated": "2026-12-18T18:29:43Z",
   "started": "2026-12-14T08:47:00Z",
   "picture": {
     "file": "hall.webp",
@@ -585,6 +585,10 @@
         },
         {
           "t": "Ladders: the Great Hall's four pool ladders can be climbed (swim to one and climb out onto the deck, or crouch at its head and go down looking down; hands in VR too); tests/e2e/ladder.js and two unit tests",
+          "s": "done"
+        },
+        {
+          "t": "Installable as an app (manifest and icons from the game's own Kursaal picture); Chrome reports no installability errors",
           "s": "done"
         },
         {

@@ -199,6 +199,7 @@ export async function townMaterials(mats, { size = 1024, anisotropy = 4, quality
   if (!mats.frosted) {
     const m = new THREE.MeshStandardMaterial({ color: 0xe4e6e0, roughness: 0.55, metalness: 0, transparent: true, opacity: 0.82,
       depthWrite: false, side: THREE.DoubleSide, map: mats.glass ? mats.glass.map : null });
+    m.forceSinglePass = true;   // (one draw for both faces, as the glass: src/engine/materials.js)
     m.name = 'frosted'; m.userData.texScale = mats.glass ? mats.glass.userData.texScale : 1; m.userData.lightmap = false;
     mats.frosted = patchStandard(m);
   }

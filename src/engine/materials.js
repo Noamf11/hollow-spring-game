@@ -602,6 +602,10 @@ export function createMaterials(tex) {
     depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.0,
   }));
   M.glass.name = 'glass'; M.glass.userData.texScale = tex.grime ? tex.grime.scale : 1;
+  // Both faces in one draw: three.js otherwise draws a see-through two-sided material twice (its
+  // back faces, then its front), and nearly all glass here is flat panes, where the order of two
+  // faces a centimetre apart cannot be seen. In the square that was 14 draws a frame for nothing.
+  M.glass.forceSinglePass = true;
   M.glass.userData.lightmap = false;   // see-through: lit by what it reflects, not by baked light
   // How the ray-traced view (engine/raytrace.js) should take it: the grime is a thin film that
   // light still passes through, tinted by it, not a coat of paint. (The drawn glass casts no

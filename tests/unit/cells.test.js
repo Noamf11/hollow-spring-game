@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { buildKursaal } from '../../src/world/zones/kursaal.js';
-import { decide, screenRect, cellAt } from '../../src/engine/cells.js';
+import { decide, screenRect, cellAt, onScreen, clusterTris } from '../../src/engine/cells.js';
 
 const fakeMats = () => new Proxy({}, { get(t, k) { if (typeof k !== 'string') return undefined; if (!t[k]) { t[k] = new THREE.MeshStandardMaterial(); t[k].name = k; t[k].userData.texScale = 1; } return t[k]; } });
 const zone = buildKursaal(fakeMats(), { detail: 0 });
@@ -81,4 +81,21 @@ test('a small thing without a part is drawn with the room it stands in', () => {
     assert.equal(fromPortico.get(big), undefined, 'big things are left alone');
     assert.equal(at('wings').get(onStage), undefined);
   } finally { zone.group.remove(onStage, onSteps, big); }
+});
+
+test('a wall behind and beside the camera is not on screen; one ahead is', () => {
+  const cam = new THREE.PerspectiveCamera(70, 16 / 9, 0.05, 3000);
+  cam.position.set(0.6, 1.62, 31.5); cam.lookAt(0, 2.6, 24); cam.updateMatrixWorld();
+  const vp = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+  const wall = (z) => [[-10.3, -0.1, z], [10.3, -0.1, z], [10.3, 12, z], [-10.3, 12, z]];
+  assert.equal(onScreen(wall(32.6), vp), false);   // the entrance hall's south wall, 1.1 m behind
+  assert.equal(onScreen(wall(22.3), vp), true);    // its north wall, ahead
+});
+
+test('coarse shadow stand-ins keep a flat wall flat and drop what shrinks to nothing', () => {
+  // a 2 m wall square (two triangles) and a 2 cm sliver that fits inside one 5 cm cell
+  const pos = [0, 0, 0, 2, 0, 0, 2, 2, 0, 0, 0, 0, 2, 2, 0, 0, 2, 0, 1.001, 1.001, 0.5, 1.02, 1.001, 0.5, 1.001, 1.02, 0.5];
+  const out = clusterTris(pos, 0.05);
+  assert.equal(out.length, 18);                    // the wall's two triangles, no sliver
+  for (let i = 2; i < out.length; i += 3) assert.equal(out[i], 0);
 });

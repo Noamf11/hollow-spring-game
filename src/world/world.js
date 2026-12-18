@@ -116,13 +116,15 @@ export class World {
   _drawNear(p) {
     const z = this.current, rules = z && z.drawNear;
     if (!rules) return;
-    for (const [n, near] of Object.entries(rules)) { const o = this.zones.get(n); if (o) o.group.visible = !!near(p, this.game); }
+    // (a rule may answer 'shadow': the zone is not drawn, but its shadows still fall: see cells.js)
+    for (const [n, near] of Object.entries(rules)) { const o = this.zones.get(n); if (!o) continue; const v = near(p, this.game); o.group.visible = !!v; o.shadowOnly = v === 'shadow'; }
   }
 
   // A neighbour's rooms that cannot be seen from here: from the square, the Kursaal's auditorium,
   // stage and fly tower stand behind its foyer's walls (zone.hideFrom: { zone name: [regions] },
   // the regions the kit's builder put its meshes in). They come back when that zone is current.
   _hideRooms(z) {
+    for (const o of this.zones.values()) o.shadowOnly = false;
     for (const m of this._hidden || []) m.visible = true;
     this._hidden = [];
     for (const [n, regions] of Object.entries(z.hideFrom || {})) {

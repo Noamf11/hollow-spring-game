@@ -38,6 +38,25 @@ const SMALL_FAR_PLAIN = 25;
 const LOOSE_SIZE = 8;         // m: bigger things without a part (water, the fire curtain) are always drawn
 const _v = new THREE.Vector4(), _m = new THREE.Matrix4(), _s = new THREE.Matrix4(), _sph = new THREE.Sphere(), _f = new THREE.Frustum();
 const _box = new THREE.Box3(), _c = new THREE.Vector3(), _size = new THREE.Vector3();
+// Tiny repeated pieces (coffer bosses, rosettes, rivets: instanced, casting no shadow) are skipped
+// at low and medium where each would be smaller than this share of the screen's half-height
+// (about 2.5 pixels on a laptop): from the square, the Kursaal foyer's 446 gilt bosses seen through
+// its windows were 27 000 triangles of single pixels. Set by Cells (off in unit tests).
+const TINY = 0.006;
+let tinyOn = false;
+const _bb = new THREE.Box3();
+function tinyFar(m, camera) {
+  let r = m.userData.hsInstR;
+  if (r === undefined) {
+    if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+    let k = 0; const e = new THREE.Matrix4(), v = new THREE.Vector3();
+    for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, e); k = Math.max(k, v.setFromMatrixScale(e).x, v.y, v.z); }
+    r = m.userData.hsInstR = m.geometry.boundingSphere.radius * k;
+  }
+  if (!m.boundingBox) m.computeBoundingBox();
+  const d = _bb.copy(m.boundingBox).applyMatrix4(m.matrixWorld).distanceToPoint(camera.position);
+  return d > 0 && r / d * camera.projectionMatrix.elements[5] < TINY;
+}
 const CHUNK = 48;             // m: the patch of ground one shadow-only mesh covers (see shadowChunks)
 
 // The shadow maps are drawn with one draw call per mesh, and a zone's still architecture is many
@@ -64,6 +83,36 @@ function thin(v) {
 // their stand-ins: a roof's shadow falls on the street even when the roof itself is out of view,
 // and one patch is one draw call instead of two.
 const TOGETHER = { low: 'outdoor', high: 'outdoor' };
+// At low and medium the stand-ins are also coarsened (vertex clustering): every corner inside the
+// same SHADOW_CELL-sized box of space becomes one, at the average of the corners it replaces, and
+// the triangles that shrink to nothing go: a cornice's finest mouldings and a column's fluting,
+// which the sun's map at medium cannot tell apart anyway. The average keeps a flat wall flat, and at
+// an outer edge it lies inside the stone, so a wall never shades itself. (10 cm was tried: iron bars
+// thinner than that lost their shadows, as at the buvette's door. 5 cm kept every shadow in the
+// town's pictures and took 12 000 to 40 000 triangles off each view.)
+const SHADOW_CELL = 0.05;
+export function clusterTris(pos, cell) {
+  const keys = new Map(), sum = [], id = new Int32Array(pos.length / 3);
+  for (let i = 0, n = pos.length / 3; i < n; i++) {
+    const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
+    const k = Math.floor(x / cell) + ',' + Math.floor(y / cell) + ',' + Math.floor(z / cell);
+    let j = keys.get(k);
+    if (j === undefined) { j = keys.size; keys.set(k, j); sum.push(0, 0, 0, 0); }
+    sum[j * 4] += x; sum[j * 4 + 1] += y; sum[j * 4 + 2] += z; sum[j * 4 + 3]++;
+    id[i] = j;
+  }
+  const out = [], seen = new Set();
+  for (let t = 0; t < id.length; t += 3) {
+    const a = id[t], b = id[t + 1], c = id[t + 2];
+    if (a === b || b === c || a === c) continue;
+    // the same three corners in the same turn once only (front and back are kept apart)
+    const r = a < b && a < c ? [a, b, c] : b < c ? [b, c, a] : [c, a, b], k = r.join(',');
+    if (seen.has(k)) continue; seen.add(k);
+    for (const j of r) out.push(sum[j * 4] / sum[j * 4 + 3], sum[j * 4 + 1] / sum[j * 4 + 3], sum[j * 4 + 2] / sum[j * 4 + 3]);
+  }
+  return new Float32Array(out);
+}
+
 function shadowChunks(zone, plain = false) {
   const chunks = [], members = [];
   if (!zone.full) return { chunks, members };
@@ -93,7 +142,7 @@ function shadowChunks(zone, plain = false) {
   }
   const mats = new Map();
   for (const [key, b] of bins) {
-    const g = new THREE.BufferGeometry(), attr = new THREE.BufferAttribute(new Float32Array(b.pos), 3);
+    const g = new THREE.BufferGeometry(), attr = new THREE.BufferAttribute(plain ? clusterTris(b.pos, SHADOW_CELL) : new Float32Array(b.pos), 3);
     g.setAttribute('position', attr); g.computeBoundingSphere();
     attr.onUpload(function () { this.array = null; });   // (the graphics card keeps it; the bounds are already known)
     const mk = b.side + '|' + b.shadowSide;
@@ -114,6 +163,25 @@ function shadowChunks(zone, plain = false) {
     if (e[0] * e[1] < 0.15) m.castShadow = false;   // the kit's size rule (world/kit/builder.js bigDims)
   });
   return { chunks, members };
+}
+
+// Whether any of a flat polygon is in the view through vp (projection x view): it is clipped
+// against the near plane and the four sides of the view. (screenRect clips at the near plane only,
+// so a wall beside and behind the camera can stretch its rect across the whole screen.)
+export function onScreen(quad, vp) {
+  let poly = quad.map((p) => new THREE.Vector4(p[0], p[1], p[2], 1).applyMatrix4(vp));
+  const sides = [(v) => v.w - 1e-3, (v) => v.w + v.x, (v) => v.w - v.x, (v) => v.w + v.y, (v) => v.w - v.y];
+  for (const f of sides) {
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], b = poly[(i + 1) % poly.length], da = f(a), db = f(b);
+      if (da >= 0) out.push(a);
+      if ((da >= 0) !== (db >= 0)) out.push(a.clone().lerp(b, da / (da - db)));
+    }
+    poly = out;
+    if (!poly.length) return false;
+  }
+  return true;
 }
 
 // The part of the screen ([x0, y0, x1, y1] in -1..1) a flat polygon covers, seen through the
@@ -243,6 +311,7 @@ export function decide(zone, camera, out = new Map()) {
   for (const m of zone.cullables) {
     const rg = m.userData.region;
     if (!named.has(rg)) continue;
+    if (tinyOn && m.isInstancedMesh && !m.castShadow && tinyFar(m, camera)) { out.set(m, 'off'); continue; }
     let draw = false;
     if (rects.has(rg)) {
       const list = rects.get(rg);
@@ -307,6 +376,7 @@ export class Cells {
     // map then draws the walls, roofs and cornices and not every baluster, which kept a view near
     // the Kursaal's portico at 776 000 triangles where medium allows 600 000.
     this.plainShadows = !!(game.Q && game.Q.detail === 0);
+    tinyOn = this.plainShadows;
     if (!game.post) return;
     const post = game.post, render = post.render.bind(post);
     post.render = (scene, camera, opts) => {
@@ -340,6 +410,18 @@ export class Cells {
         else if (how === 'off' || !m.castShadow || !m.layers.isEnabled(0)) m.visible = false;
         else m.layers.set(SHADOW_ONLY_LAYER);
       }
+    }
+    // A neighbour that cannot be seen from where the camera looks but still throws its shadows into
+    // sight (zone.shadowOnly, set by a zone's drawNear rule: the street seen from the baths'
+    // entrance hall while looking north, its sun shadows falling in through the street door).
+    const world = this.game.world;
+    if (world && world.zones) for (const z of world.zones.values()) {
+      if (!z.group.visible || !z.shadowOnly) continue;
+      z.group.traverse((m) => {
+        if (!m.isMesh || !m.visible || m.userData.shadowChunk) return;
+        this._done.push(m, m.layers.mask, m.visible, m.castShadow);
+        if (m.castShadow && m.layers.isEnabled(0)) m.layers.set(SHADOW_ONLY_LAYER); else m.visible = false;
+      });
     }
     this._chunks(camera);
   }

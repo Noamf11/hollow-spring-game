@@ -29,6 +29,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { patchStandard } from '../../engine/materials.js';
+import { loadSurface, photoMaterial } from '../../engine/textures/photo.js';
 import { isLoaded, ModelSet } from '../kit/models.js';
 import * as print from '../kit/print.js';
 import { rng } from '../../util.js';
@@ -65,6 +66,51 @@ export function deepMaterials(mats) {
   add('neonPink', { color: 0xff60c8, emissive: 0xff44b8, emissiveIntensity: 5 });
   add('neonGreen', { color: 0x60ffb0, emissive: 0x30f090, emissiveIntensity: 4 });
   add('growth', { color: 0xffffff, roughness: 1 }, true);
+}
+
+// The drowned city's buildings on photographed surfaces (CC0, assets/surfaces), as the town and the
+// hall are: the same pictures the town already loads (one copy in video memory), tinted for
+// eighty years under water: render gone grey-green, stucco cornices dulled, brass and gilt gone
+// dark, red plush nearly black. The districts keep asking for 'plaster', 'stone' and so on;
+// deepMats hands them these in place of the painted ones, which stay as they are for the hall.
+//   [the name asked for, the Deep's material, surface, colour (linear: what the photo's average
+//    becomes, divided by it), photoMaterial options]
+const DEEP_PHOTO = [
+  ['plaster', 'deepPlaster', 'plaster_damaged', [0.30, 0.28, 0.24], { macro: 1.0, wet: true }],
+  ['stone', 'deepStone', 'stucco', [0.42, 0.40, 0.36], { macro: 0.8 }],             // cornices, pilasters, sills
+  ['wood', 'deepWood', 'wood_peeling', [0.13, 0.11, 0.085], { macro: 0.8 }],        // painted scenery boards, peeling
+  ['marble', 'deepMarble', 'marble_white', [0.40, 0.37, 0.30], { macro: 0.8, wet: true }],
+  ['iron', 'deepIron', 'iron_rusty', [0.33, 0.23, 0.11], { metal: true, metalness: 0.35, macro: 0.8 }],
+  ['brass', 'deepBrass', 'gold_worn', [0.45, 0.40, 0.22], { metal: true, roughness: 1.2, macro: 0.6 }],   // tarnished
+  ['gilt', 'deepGilt', 'gold_worn', [0.70, 0.55, 0.25], { metal: true, roughness: 1.1, macro: 0.5 }],
+  ['velvet', 'deepVelvet', 'velvet', [0.12, 0.012, 0.02], { macro: 0.6 }],
+];
+const PHOTO_MEAN = {   // each photo's average colour (linear), measured from its albedo.webp
+  plaster_damaged: [0.302, 0.233, 0.176], stucco: [0.68, 0.652, 0.629], wood_peeling: [0.075, 0.061, 0.045],
+  marble_white: [0.441, 0.34, 0.194], iron_rusty: [0.414, 0.289, 0.136], gold_worn: [0.992, 0.774, 0.337], velvet: [0.423, 0.027, 0.063],
+};
+export async function deepPhotoMaterials(mats, { anisotropy = 4 } = {}) {
+  const todo = DEEP_PHOTO.filter((d) => !mats[d[1]]);
+  const names = [...new Set(todo.map((d) => d[2]))];
+  const sets = await Promise.all(names.map((n) => loadSurface(n, { anisotropy }).catch(() => null)));
+  const by = Object.fromEntries(names.map((n, i) => [n, sets[i]]));
+  for (const [, name, surface, want, opts] of todo) {
+    if (!by[surface]) continue;   // (the painted material stays in use)
+    const m0 = PHOTO_MEAN[surface], color = new THREE.Color().setRGB(want[0] / m0[0], want[1] / m0[1], want[2] / m0[2], THREE.LinearSRGBColorSpace);
+    mats[name] = photoMaterial(name, by[surface], Object.assign({ color }, opts));
+  }
+}
+// The materials the Deep's districts are built with: the game's own, with the photographed ones
+// above in place of the painted ones of the same name.
+const deepSets = new WeakMap();
+export function deepMats(mats) {
+  let d = deepSets.get(mats);
+  if (!d) {
+    d = Object.create(mats);
+    for (const [asked, name] of DEEP_PHOTO) if (mats[name]) d[asked] = mats[name];
+    deepSets.set(mats, d);
+  }
+  return d;
 }
 
 // ---------------------------------------------------------------- lettering

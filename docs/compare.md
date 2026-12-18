@@ -96,8 +96,9 @@ string). Results: `docs/evidence/gpu-a4000-2026-12-18.*.json`. The pod cost abou
   does not follow them either: it only keeps them from leaving trails).
 - Fewer separately named places than the inspiration's about 70 in one building; ours spread
   over a town, a concert hall and a much larger drowned city.
-- It ships photographic textures throughout (about 290 sheets); ours are photographic at eye
-  level in the town and hall, and more stylised in the drowned city.
+- It ships about 290 photographic texture sheets; ours are 30 photographed surfaces (CC0),
+  tinted and varied per use, on every building of the town, the hall and (since 18 Dec 2026)
+  the drowned city, plus painted ornament and printed matter.
 
 ## Not yet verified
 

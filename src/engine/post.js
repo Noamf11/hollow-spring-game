@@ -393,15 +393,15 @@ export class Post {
     this.mFinal = mat(/* glsl */ `
       #include <tonemapping_pars_fragment>
       uniform sampler2D tMap, tBloom, tAdapt; uniform float uKey, uAdapt, uEvMin, uEvMax; uniform float uBloom, uVignette, uGrain, uDistort, uChroma, uSat, uContrast, uFade, uTime, uAspect, uWobble, uHdrPeak;
-      // Film grain: random specks about 1.6 pixels across, softly joined, new every frame. (It was
+      // Film grain: random specks about 1.3 pixels across, softly joined, new every frame. (It was
       // a fixed screen pattern before, which only looked like grain while FXAA blurred it; with
       // temporal smoothing it showed as a fine mesh.)
       float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float grain(vec2 fc, float t) {
-        vec2 p = fc / 1.6 + fract(vec2(t * 17.13, t * 29.71)) * 512.0;   // (a new place in the noise each frame)
+        vec2 p = fc / 1.3 + fract(vec2(t * 17.13, t * 29.71)) * 512.0;   // (a new place in the noise each frame)
         vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         float a = hash12(i), b = hash12(i + vec2(1.0, 0.0)), c = hash12(i + vec2(0.0, 1.0)), d = hash12(i + vec2(1.0, 1.0));
-        return (mix(mix(a, b, f.x), mix(c, d, f.x), f.y) - 0.5) * 1.25;   // (x 1.25: about as strong as before; joining specks evens them out)
+        return (mix(mix(a, b, f.x), mix(c, d, f.x), f.y) - 0.5) * 0.8;   // (no stronger than the old pattern looked: plain noise shows more than a pattern)
       }
       uniform vec3 uTint, uFadeColor, uShadowTint, uHighTint;
       void main() {
@@ -419,7 +419,8 @@ export class Post {
         col = (col - 0.5) * uContrast + 0.5;
         col *= mix(uShadowTint, uHighTint, smoothstep(0.04, 0.75, l));
         col *= 1.0 - uVignette * smoothstep(0.25, 1.0, r2);
-        col += grain(gl_FragCoord.xy, uTime) * uGrain * (1.0 - 0.6 * l);
+        // (strongest in the middle tones, like film's: near black it would read as noise, not grain)
+        col += grain(gl_FragCoord.xy, uTime) * uGrain * (0.3 + 0.7 * smoothstep(0.02, 0.3, l)) * (1.0 - 0.6 * l);
         col = mix(max(col, 0.0), uFadeColor, uFade);
         // HDR screens (hdr.js): the picture above stays exactly as it is, but things that are truly
         // bright in the scene (the sun, a bulb, a glint, a sunbeam on stone) and already near white

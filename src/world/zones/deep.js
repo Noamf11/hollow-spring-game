@@ -21,7 +21,7 @@ import { Streamer } from '../stream.js';
 import { DeepMusic } from '../../audio/deepmusic.js';
 import { Silt } from '../../engine/silt.js';
 import { Skyline } from './deep.skyline.js';
-import { deepMaterials } from './deep.dress.js';
+import { deepMaterials, deepMats } from './deep.dress.js';
 import { buildShaft, buildOpera } from './deep.opera.js';
 import { buildCabaret, buildMarionette } from './deep.sets.js';
 import { buildCrossing, buildVariety, buildRock, buildCircus, buildCliffs } from './deep.districts.js';
@@ -66,7 +66,7 @@ export class Deep {
     this.loaded = [];
     for (const e of deepZones()) {
       const build = DEEP_BUILDERS[e.zone];
-      if (build) this.streamer.register(e.zone, { area: e.area, build: () => build(game.mats), onLoad: (z) => this._load(z), onUnload: (z) => this._unload(z) });
+      if (build) this.streamer.register(e.zone, { area: e.area, build: () => build(deepMats(game.mats)), onLoad: (z) => this._load(z), onUnload: (z) => this._unload(z) });
     }
     this.music = new DeepMusic(game);
     for (const s of DEEP.stages) this.music.addStage(s);

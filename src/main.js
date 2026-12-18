@@ -23,7 +23,7 @@ import { frontMaterials } from './world/zones/kursaal.front.mats.js';
 import { addKursaalMaterials } from './world/zones/kursaal.mats.js';
 import { loadDressing } from './world/zones/kursaal.dress.js';
 import { Deep } from './world/zones/deep.js';   // [deep] the drowned city under the Kursaal, streamed
-import { DEEP_MODELS } from './world/zones/deep.dress.js';
+import { DEEP_MODELS, deepPhotoMaterials } from './world/zones/deep.dress.js';
 import { DeepStory } from './world/zones/deep.story.js';   // [story] the breach, the Deep's stations and story flags
 import { Salvage } from './world/zones/finds.play.js';     // [story] the finds you take and the baskets that send them up
 import { buildTown, wireTown } from './world/zones/town.js';       // [town] the square (docs/town.md)
@@ -242,6 +242,7 @@ export class Game {
     // [deep] the things left lying in the drowned city (its dressing, deep.dress.js), then the Deep,
     // which builds nothing until the player goes down
     await loadModels(DEEP_MODELS, { anisotropy: aniso }).catch((e) => console.warn('deep models:', e.message));
+    await deepPhotoMaterials(this.mats, { anisotropy: aniso });   // its buildings' photographed surfaces
     this.deep = new Deep(this);
 
     // The baked light (assets/lightmaps/<zone>/), if it was baked for this exact geometry.

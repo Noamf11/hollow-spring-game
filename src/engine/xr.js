@@ -23,7 +23,8 @@
 //   left thumb + index   walk (or swim) where you look       right thumb + index   use (E)
 //   left thumb + middle  jump / swim up (Space)              right thumb + middle  throw what you
 //                                                            carry, else the flashlight (F)
-// Turning is done with the body.
+//   thumb + ring finger  turn 30 degrees that way (left hand left, right hand right), or turn
+//   with the body. Diving: look down and swim (the left pinch), as the body swims where it looks.
 //
 // Tests drive it with a headset emulator (tests/e2e/xr.js); the game never loads one itself.
 import * as THREE from 'three';
@@ -51,13 +52,13 @@ export const JOINTS = ['wrist', 'thumb-metacarpal', 'thumb-phalanx-proximal', 't
   ...['index-finger', 'middle-finger', 'ring-finger', 'pinky-finger'].flatMap((f) => FINGER.map((j) => f + '-' + j))];
 const CHAINS = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8, 9], [0, 10, 11, 12, 13, 14], [0, 15, 16, 17, 18, 19], [0, 20, 21, 22, 23, 24]];
 const BONES = CHAINS.flatMap((c) => c.slice(1).map((j, i) => [c[i], j]));
-const THUMB = 4, INDEX = 9, MIDDLE = 14;
+const THUMB = 4, INDEX = 9, MIDDLE = 14, RING = 19;
 // thumb tip to finger tip (m): a pinch closes below `on` and opens again only above `off`, so a
 // hand that trembles at the edge does not flicker between the two
 const PINCH = { on: 0.018, off: 0.035 };
 const pinched = (was, d) => (was ? d < PINCH.off : d < PINCH.on);
 const newHand = () => ({ seen: false, pos: JOINTS.map(() => new THREE.Vector3()), rad: new Float32Array(JOINTS.length),
-  index: false, middle: false, _index: false, _middle: false });
+  index: false, middle: false, ring: false, _index: false, _middle: false, _ring: false });
 
 export class XR {
   constructor(game) {
@@ -166,6 +167,10 @@ export class XR {
     if (R.index) want.add('KeyE');
     if (R.middle && !R._middle) { if (g.play && g.play.carried) throwNow = true; else want.add('KeyF'); }
     R._middle = R.middle;
+    // a turn per ring pinch, like one push of the right stick
+    if (L.ring && !L._ring) this.yaw += SNAP;
+    if (R.ring && !R._ring) this.yaw -= SNAP;
+    L._ring = L.ring; R._ring = R.ring;
     // press and release through the same path as the keyboard (presses count once, holds hold)
     for (const k of want) if (!this._keys.has(k)) inp.key(k, true);
     for (const k of this._keys) if (!want.has(k)) inp.key(k, false);
@@ -216,12 +221,13 @@ export class XR {
         if (!all) continue;
         h._index = pinched(h._index, h.pos[THUMB].distanceTo(h.pos[INDEX]));
         h.middle = pinched(h.middle, h.pos[THUMB].distanceTo(h.pos[MIDDLE]));
+        h.ring = pinched(h.ring, h.pos[THUMB].distanceTo(h.pos[RING]));
         // some browsers also report the index pinch as the hand's select button
         const gp = src.gamepad;
         h.index = h._index || !!(gp && gp.buttons[0] && gp.buttons[0].pressed);
       }
     }
-    for (const h of [H.left, H.right]) if (!h.seen) { h.index = h.middle = h._index = false; }
+    for (const h of [H.left, H.right]) if (!h.seen) { h.index = h.middle = h.ring = h._index = false; }
   }
 
   // The gloves: a ball at every joint and a rod along every bone, both hands in two draw calls.

@@ -486,10 +486,11 @@ export class Post {
     scene.updateMatrixWorld();
     const autoPlace = scene.matrixWorldAutoUpdate; scene.matrixWorldAutoUpdate = false;
     const ov = this.overlay, ovMix = ov && ov.texture ? Math.min(1, Math.max(0, ov.mix)) : 0;
-    // edge smoothing: 'taa' (over time), 'fxaa' (within the picture) or false; null: the preset's
+    // edge smoothing: 'taa' (over time), 'fxaa' (within the picture), 'both' (over time, then
+    // within the picture for what is left: softest, steadiest) or false; null: the preset's
     const aa = fx.aa == null ? (Q.taa ? 'taa' : Q.fxaa ? 'fxaa' : false) : fx.aa === true ? 'fxaa' : fx.aa;
     // (a traced picture averages its own frames: no shifting under it)
-    const taa = aa === 'taa' && ovMix <= 0;
+    const taa = (aa === 'taa' || aa === 'both') && ovMix <= 0;
     if (taa) {
       // shift the whole picture by a fraction of a pixel (see mTaa); undone after the scene
       const j = JITTER[this.frame % JITTER.length], e = camera.projectionMatrix.elements;
@@ -527,7 +528,7 @@ export class Post {
     const projInv = camera.projectionMatrixInverse;
 
     // light shafts
-    let volOn = Q.vol > 0 && env && env.sun.shadow.map && env.sun.shadow.map.depthTexture && fx.volDensity > 0;
+    let volOn = fx.shafts !== false && Q.vol > 0 && env && env.sun.shadow.map && env.sun.shadow.map.depthTexture && fx.volDensity > 0;
     if (volOn) {
       const u = this.mVol.uniforms;
       u.tDepth.value = depth; u.uProjInv.value.copy(projInv); u.uCamWorld.value.copy(camera.matrixWorld);
@@ -636,7 +637,7 @@ export class Post {
 
     // lens, film, tone mapping; then edge smoothing and sharpening, when either is on
     // (a history only a few frames old has not smoothed the edges yet: FXAA does, meanwhile)
-    const fxaa = aa === 'fxaa' || (taa && this.taaAge < 3), edge = fxaa || fx.sharp > 0.001;
+    const fxaa = aa === 'fxaa' || aa === 'both' || (taa && this.taaAge < 3), edge = fxaa || fx.sharp > 0.001;
     {
       const u = this.mFinal.uniforms;
       u.tMap.value = C.texture; u.tBloom.value = up.texture; u.toneMappingExposure.value = fx.exposure;

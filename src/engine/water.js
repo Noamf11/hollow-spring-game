@@ -462,6 +462,12 @@ export class Water {
   _beforeScene(scene, camera) {
     this.mirrorBody = null;
     if (!this.mirror) return;
+    // switched off in Settings: the water shows the room's reflection photo instead (as on Medium)
+    if (this.game.settings && this.game.settings.reflections === false) {
+      this.mirror.active = false;
+      for (const x of this.bodies) if (x.mat) x.mat.uniforms.uMirrorOn.value = 0;
+      return;
+    }
     const b = this.nearest, p = camera.position;
     const r = b && b.mesh.visible && p.y >= b.level + 0.05 && distanceTo(b, p.x, p.z) <= 30
       ? screenRect(camera.matrixWorldInverse, camera.projectionMatrix, camera.near, b.x0, b.z0, b.x1, b.z1, b.level, _rect) : null;

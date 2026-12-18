@@ -119,7 +119,7 @@ async function testMode([W, H]) {
   check(await page.textContent('.hs-begin') === 'Begin', `${tag}: a fresh game says Begin`);
   // the story leads the player: no "Choose a place" on the title (only with ?places=1, for tests)
   const menu = await ev(() => [...document.querySelectorAll('.hs-title .hs-btn')].map((b) => b.textContent).join());
-  check(menu === 'Begin,Settings,Controls', `${tag}: the title offers Begin, Settings and Controls`, menu);
+  check(menu.split(',').filter((t) => t !== 'Begin in VR').join() === 'Begin,Settings,Controls', `${tag}: the title offers Begin, Settings and Controls`, menu);
   // in test mode the title camera stands still unless the test moves it on
   const cam0 = await ev(() => window.__game.game.camera.position.toArray());
   await ev(() => window.__game.step(30));

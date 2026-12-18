@@ -113,6 +113,24 @@ try {
   await frames(6);
   const walkL2 = await T(() => ({ ...window.__game.game.xr.axes }));
   check(walkL.forward === 1 && walkL2.forward === 0, 'a left-hand pinch walks forward (the stick the left stick also drives), and stops', JSON.stringify([walkL, walkL2]));
+  // thumb on the ring finger turns: the emulator cannot bend that finger alone, so the reading of
+  // the joints is told the ring finger touched (the edge, not the joints, is what is tested here)
+  await T(() => { const X = window.__game.game.xr, r0 = X._readHands.bind(X); window.__ring = null; X._readHands = (...a) => { const v = r0(...a); X.hands.left.ring = window.__ring === 'L'; X.hands.right.ring = window.__ring === 'R'; return v; }; window.__yaw0 = X.yaw; window.__ring = 'L'; });
+  await frames(6);
+  await T(() => { window.__ring = null; });
+  await frames(4);
+  await T(() => { window.__ring = 'R'; });
+  await frames(6);
+  const turnL = await T(() => window.__game.game.xr.yaw - window.__yaw0);
+  await T(() => { window.__ring = null; });
+  await frames(4);
+  // left then right: back where it began; check the left step on its own too
+  await T(() => { window.__ring = 'L'; });
+  await frames(6);
+  const turnL2 = await T(() => window.__game.game.xr.yaw - window.__yaw0);
+  await T(() => { window.__ring = null; });
+  await frames(4);
+  check(Math.abs(turnL) < 1e-6 && Math.abs(turnL2 - Math.PI / 6) < 1e-6, 'thumb on the ring finger turns 30 degrees, once per touch (left hand left, right hand right)', JSON.stringify([turnL, turnL2]));
   await T(() => { window.__xrdev.primaryInputMode = 'controller'; });
   await frames(6);
   check(!(await T(() => window.__game.game.xr.handMesh[0].visible)), 'controllers back: the gloves go', '');

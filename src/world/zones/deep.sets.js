@@ -393,9 +393,12 @@ export function litter(C, R, x0, x1, z0, z1, y, n) {
     const x = x0 + R() * (x1 - x0), z = z0 + R() * (z1 - z0), k = R();
     if (k < 0.4) C.obox(x, y + 0.1, z, 0.25 + R() * 2.5, 0.12, 0.2 + R() * 0.3, R() * 3, 'wood', { collide: false });
     else if (k < 0.7) C.obox(x, y + 0.1, z, 0.3 + R() * 0.6, 0.2 + R() * 0.3, 0.3 + R() * 0.6, R() * 3, 'silt', { collide: false });
-    else C.obox(x, y + 0.03, z, 1 + R() * 2, 0.05, 0.6 + R() * 1.6, R() * 3, 'canvas', { collide: false });
+    else C.obox(x, y + 0.03, z, 1 + R() * 2, 0.05, 0.6 + R() * 1.6, R() * 3, 'canvas', { collide: false, tint: LITTER_CANVAS[Math.floor(R() * LITTER_CANVAS.length)] });
   }
 }
+// fallen scenery cloth, faded under the silt (untinted, the canvas lay on the floor as bright
+// white slabs)
+const LITTER_CANVAS = [[0.42, 0.38, 0.3], [0.3, 0.34, 0.36], [0.45, 0.3, 0.26], [0.34, 0.36, 0.24], [0.5, 0.46, 0.38]];
 
 // ---------------------------------------------------------------- the cabaret, 1925
 // A narrow lane falls from the opera's boxes east to a square of night-club fronts; at its east
@@ -543,6 +546,18 @@ export function* buildMarionette(mats) {
   // rows of benches for the audience, half of them filled
   audience(C, { x0: -6, x1: 6, z0: 44, rows: 6, y: F, face: Math.PI, pitch: -1.1, gap: 0.6, aisle: [0, 1.2], seed: 31, empty: 0.5, kinds: ['seatedBlue', 'seatedGown', 'seatedSuit'] });
   litter(C, R, -30, 30, 0, 40, F, 24);
+  // out in the square: life-size marionettes left standing where they were set down, each held up
+  // by its three strings, which run straight up into the dark water and end in nothing; and those
+  // whose strings gave way, fallen in the silt.
+  for (let i = 0; i < 9; i++) {
+    const x = (R() - 0.5) * 22, z = 12 + R() * 26, y = F + 0.05 + R() * 0.25, yaw = Math.atan2(-x, 60 - z) + (R() - 0.5) * 0.8;
+    C.put(figureGeo('puppet'), 'figure', x, y, z, { yaw, tilt: (R() - 0.5) * 0.12, s: 0.95 + R() * 0.15 });
+    for (const dx of [-0.45, 0, 0.45]) C.cyl(x + Math.cos(yaw) * dx, y + 1.5, z - Math.sin(yaw) * dx, 0.01, 12, 'black', { seg: 3, collide: false });
+  }
+  for (let i = 0; i < 8; i++) {
+    const x = (R() - 0.5) * 20, z = 9 + R() * 28;
+    C.put(figureGeo('puppet'), 'figure', x, F + 0.16, z, { yaw: R() * Math.PI * 2, tilt: -Math.PI / 2 + (R() - 0.5) * 0.2, roll: (R() - 0.5) * 0.6, s: 0.9 + R() * 0.2 });
+  }
   for (const [x, z] of [[-10, 4], [10, 4], [-10, 36], [10, 36]]) streetLamp(C, x, F, z, { power: 10, range: 10, color: 0xffd8a0 });
   yield* dressMarionette(C); dressed(C);
   C.marks.arrival = { pos: [2.5, F + 1.7, 28], look: [-0.5, F + 5, 56] };

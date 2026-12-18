@@ -425,9 +425,42 @@ function yard(b) {
   cyl(b, 43.2, Y, -35.4, 0.025, 2.1, 'tsMetal', { seg: 5, tint: TINTS.iron, collide: false });
   const line = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(49.6, Y + 2.05, -41.6), new THREE.Vector3(46.4, Y + 1.85, -38.5), new THREE.Vector3(43.2, Y + 2.05, -35.4)]), 10, 0.004, 3);
   b.add(line, 'tsGloss', { tint: [0.9, 0.9, 0.9], collide: false, proxy: false });
-  for (let i = 0; i < 4; i++) {
-    const t = 0.3 + i * 0.12, x = 49.6 - t * 6.4, z = -41.6 + t * 6.2;
-    b.obox(x, Y + 1.62, z, 0.5, 0.5, 0.01, Math.PI / 4 + 0.05 * i, 'tsCloth', { collide: false, bevel: 0, shadow: true });   // tea towels
+  // what was left on the line: a linen sheet folded over it, a faded blue tea towel, a vest and a
+  // floor cloth, each hanging from the line where it sags, gone stiff and limp with years of
+  // weather. (Flat white squares read as blank paper from the yard.)
+  const lineAt = (t) => { const a = Math.min(t, 1 - t) * 2; return [49.6 - t * 6.4, Y + 1.85 + 0.2 * (1 - a) ** 2, -41.6 + t * 6.2]; };
+  const ITEMS = [
+    { t: 0.22, w: 0.9, h: 0.95, tint: [0.86, 0.83, 0.74], sag: 0.06, curl: 0.05 },   // linen sheet, folded over the line
+    { t: 0.41, w: 0.48, h: 0.62, tint: [0.44, 0.52, 0.64], sag: 0.03, curl: 0.03, stripe: [0.7, 0.32, 0.28] },   // tea towel, a red stripe
+    { t: 0.56, w: 0.46, h: 0.66, tint: [0.78, 0.76, 0.7], sag: 0.04, curl: 0.06, vest: true },   // a vest by its shoulders
+    { t: 0.7, w: 0.4, h: 0.4, tint: [0.5, 0.45, 0.38], sag: 0.02, curl: 0.08 },    // a grey floor cloth
+  ];
+  const L = Math.hypot(6.4, 6.2), ux = -6.4 / L, uz = 6.2 / L, px = -uz, pz = ux;   // along the line, and across it
+  const ang = Math.atan2(uz, ux);
+  for (const it of ITEMS) {
+    const [cx, cy, cz] = lineAt(it.t), nx = 14, ny = 10;
+    const pt = (i, j) => {
+      const u = i / nx - 0.5, v = j / ny;   // u across the cloth, v from the line (0) down to the hem (1)
+      const narrow = it.vest && v > 0.12 ? 0.78 : 1;   // a vest: the arm holes taken in below the straps
+      const droop = it.sag * (1 - (2 * u) ** 2) * v + 0.02 * Math.sin(u * 9 + it.t * 30) * v;
+      const out = it.curl * v * v * Math.sin(u * 5 + it.t * 17) + 0.015 * Math.sin(v * 7 + u * 4);
+      return [cx + ux * u * it.w * narrow + px * out, cy - v * it.h - droop, cz + uz * u * it.w * narrow + pz * out];
+    };
+    // one band of rows (j0..j1) of the cloth, both sides: a cloth has two, the kit draws one per face
+    const band = (j0, j1, tint) => {
+      for (const side of [0, 1]) {
+        const pos = [], uv = [];
+        for (let i = 0; i < nx; i++) for (let j = j0; j < j1; j++) {
+          const q = [pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1)], quv = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]];
+          for (const k of side ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { pos.push(...q[k]); uv.push(quv[k][0] / nx * it.w, quv[k][1] / ny * it.h); }
+        }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
+        b.add(g, 'tsCloth', { tint: side ? tint.map((c) => c * 0.88) : tint, uv: 'keep', collide: false, proxy: false });
+      }
+    };
+    if (it.stripe) { band(0, 8, it.tint); band(8, 9, it.stripe); band(9, ny, it.tint); } else band(0, ny, it.tint);
+    // two wooden pegs on the line
+    for (const k of [-0.42, 0.42]) b.obox(cx + ux * k * it.w, cy + 0.01, cz + uz * k * it.w, 0.018, 0.08, 0.018, -ang, 'tsWood', { tint: [0.62, 0.54, 0.42], collide: false, bevel: 0, shadow: false });
   }
   void R;
 }

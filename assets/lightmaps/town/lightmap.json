@@ -1,7 +1,7 @@
 {
  "version": 1,
  "zone": "town",
- "hash": "40272777",
+ "hash": "6a7a4b6d",
  "size": 2048,
  "pages": 1,
  "pad": 2,
@@ -10,7 +10,7 @@
  "layers": [
   {
    "name": "sun",
-   "range": 1.400781273841858,
+   "range": 1.3932617902755737,
    "files": [
     {
      "rgb": "sun-0.webp",
@@ -20,7 +20,7 @@
   },
   {
    "name": "sky",
-   "range": 0.862060546875,
+   "range": 0.867431640625,
    "files": [
     {
      "rgb": "sky-0.webp",
@@ -30,7 +30,7 @@
   },
   {
    "name": "lamps",
-   "range": 69.1314468383789,
+   "range": 69.4830322265625,
    "files": [
     {
      "rgb": "lamps-0.webp",
@@ -46,7 +46,7 @@
   },
   {
    "name": "sunDusk",
-   "range": 0.775585949420929,
+   "range": 0.770751953125,
    "files": [
     {
      "rgb": "sunDusk-0.webp",
@@ -56,7 +56,7 @@
   },
   {
    "name": "skyDusk",
-   "range": 0.1811531037092209,
+   "range": 0.18154297769069672,
    "files": [
     {
      "rgb": "skyDusk-0.webp",
@@ -145,7 +145,7 @@
    "strength": 1.0,
    "glass": 0.6
   },
-  "seconds": 80,
+  "seconds": 50,
   "date": "2026-12-18",
   "meaning": {
    "sun": "sunlight after at least one bounce (direct sun is live)",

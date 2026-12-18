@@ -482,16 +482,28 @@ export function withFigure(mat) {
       .replace('#include <color_vertex>', '#include <color_vertex>\n#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )\n  vColor.rgb *= mix( vec3( 1.0 ), hsInst.rgb, hsPart.y );\n#endif')
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + FIGURE_MOVE + '\n  objectNormal = hsLean * ( hsHead * objectNormal );')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed = hsHead * ( transformed - hsPivot ) + hsPivot;\n  transformed = hsLean * ( transformed - hsHip ) + hsHip;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-  {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + KNEE_GLSL);
+  };
+  mat.customProgramCacheKey = () => KEY + '-figure';
+  return mat;
+}
+// The lamp's near field squeezed (as on the Deep's figures, above), for a material that is not
+// one of them: the Understudy's body, its mask and its rags. Up close the helmet lamp is far
+// brighter than anything else down there; without this, even black velvet's thin shine in it
+// turns a dark figure pale.
+const KNEE_GLSL = `{
     vec3 hsE = reflectedLight.directDiffuse / max( diffuseColor.rgb, vec3( 0.004 ) );
     float hsK = 1.0 / ( 1.0 + max( hsE.r, max( hsE.g, hsE.b ) ) / ${FIGURE_KNEE.toFixed(2)} );
     reflectedLight.directDiffuse *= hsK;
     reflectedLight.directSpecular *= hsK * 0.45;
-  }`);
+  }`;
+export function withLampKnee(mat) {
+  const base = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+  mat.onBeforeCompile = (shader, renderer) => {
+    base(shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + KNEE_GLSL);
   };
-  mat.customProgramCacheKey = () => KEY + '-figure';
+  mat.customProgramCacheKey = () => key + '-knee';
   return mat;
 }
 

@@ -14,7 +14,7 @@ import * as town from '../../src/game/quests/town.js';
 import * as deep from '../../src/game/quests/deep.js';
 import { FINDS, list, money, sentFlag, LAST } from '../../src/game/finds.js';
 import { RADIO, Radio } from '../../src/game/radio.js';
-import { objective, Nudge, Arrivals, areaOf } from '../../src/game/story/guide.js';
+import { objective, Nudge, Arrivals, areaOf, roomOf, ROOM_COUNT } from '../../src/game/story/guide.js';
 
 const ALL_FILES = [greatHall, kursaal, town, deep];
 // The files the story owns (the Kursaal's quests belong to its builder and have their own tests).
@@ -334,4 +334,47 @@ test('the guide: the objective follows the chain, the radio nudges, areas are na
   assert.deepEqual(t(5, 'deep.opera'), ['The drowned city', true]);
   assert.equal(areaOf('deep.opera').sub, 'The Opera Palace');
   assert.deepEqual(t(60, 'kursaal'), ['The Kursaal', false], 'later, named again without the dip');
+});
+
+test('named rooms: a smaller title once per room, never on top of an area title', () => {
+  const P = (x, y, z) => ({ x, y, z });
+  // the Kursaal, from the foyer to the flies (feet positions)
+  const k = (x, y, z) => (roomOf('kursaal', P(x, y, z)) || {}).title;
+  assert.equal(k(0, 0, -63), undefined, 'the portico is the Kursaal itself');
+  assert.equal(k(0, 0, -69), 'The vestibule');
+  assert.equal(k(-6, 0, -80), 'The foyer');
+  assert.equal(k(-10, 5.5, -80), 'The foyer gallery');
+  assert.equal(k(0, -1, -95), 'The stalls');
+  assert.equal(k(0, -4.2, -111), 'The orchestra pit');
+  assert.equal(k(-9, 4.3, -100), 'The dress circle');
+  assert.equal(k(-9, 8.8, -100), 'The upper circle');
+  assert.equal(k(-10, 5.5, -110), 'The boxes');
+  assert.equal(k(0, 12.6, -88), 'The projection booth');
+  assert.equal(k(0, 0.6, -120), 'The stage');
+  assert.equal(k(12, 0.6, -120), 'The wings');
+  assert.equal(k(-12, 0.6, -115), 'The prompt corner');
+  assert.equal(k(0, 8, -120), 'The fly galleries');
+  // the square and the drowned Opera
+  const t = (x, z, y = -0.9) => (roomOf('town', P(x, y, z)) || {}).title;
+  assert.equal(t(0, -41, 0.3), 'The bandstand');
+  assert.equal(t(22, -36), 'The lyre fountain');
+  assert.equal(t(-36.5, -42), 'Pianos Bressolier');
+  assert.equal(t(-41, -42), 'Bressolier’s back room');
+  assert.equal(t(38, -38, 3.6), 'The flat over the pâtisserie');
+  assert.equal(t(38, -38), 'The pâtisserie');
+  assert.equal(t(0, -36), undefined, 'the open square has no smaller name');
+  assert.equal(roomOf('deep.opera', P(0, -38, -110)).title, 'The Arrival');
+  assert.equal(roomOf('deep.opera', P(0, -39, -184)).title, 'The painted flats');
+  // a zone with a map names its map's rooms
+  const map = { levels: [{ y: -5 }], rooms: [{ id: 'pool', name: 'The Great Pool', rect: [-5, -5, 5, 5] }] };
+  assert.deepEqual(roomOf('greatHall', P(0, -5, 0), map), { id: 'greatHall.pool', title: 'The Great Pool' });
+  assert.ok(ROOM_COUNT >= 30, ROOM_COUNT + ' named rooms');
+  // shown: once each, after the area's own title has had its moment
+  const a = new Arrivals({ cool: 25, gap: 4 });
+  const u = (dt, z, p) => { const r = a.update(dt, z, p); return r && [r.title, r.sub, !!r.room]; };
+  assert.deepEqual(u(0.1, 'kursaal', P(0, 0, -69)), ['The Kursaal', 'The concert hall, 1912', false]);
+  assert.equal(u(1, 'kursaal', P(0, 0, -69)), null, 'not on top of the area title');
+  assert.deepEqual(u(4, 'kursaal', P(0, 0, -69)), ['The vestibule', 'The Kursaal', true]);
+  assert.deepEqual(u(5, 'kursaal', P(-6, 0, -80)), ['The foyer', 'The Kursaal', true]);
+  assert.equal(u(5, 'kursaal', P(0, 0, -69)), null, 'a room is named only the first time');
 });

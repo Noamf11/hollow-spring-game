@@ -94,8 +94,10 @@ string). Results: `docs/evidence/gpu-a4000-2026-12-18.*.json`. The pod cost abou
 - Two kinds of edge smoothing, not the inspiration's mixes of them; motion blur only from the
   camera's own movement (things that move on their own are not smeared, and temporal smoothing
   does not follow them either: it only keeps them from leaving trails).
-- Fewer separately named places than the inspiration's about 70 in one building; ours spread
-  over a town, a concert hall and a much larger drowned city.
+- Fewer separately named places than the inspiration's about 70 in one building: ours are 59
+  (since 18 Dec 2026 each room's name shows the first time you walk in: the stalls, the boxes,
+  the prompt corner, the lyre fountain, the Opera Street...), spread over a town, a concert hall
+  and a much larger drowned city.
 - It ships about 290 photographic texture sheets; ours are 30 photographed surfaces (CC0),
   tinted and varied per use, on every building of the town, the hall and (since 18 Dec 2026)
   the drowned city, plus painted ornament and printed matter.

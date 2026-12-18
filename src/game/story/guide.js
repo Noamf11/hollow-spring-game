@@ -3,6 +3,9 @@
 // you walk into. Pure logic, no three.js (src/play/story.js shows it; tests read it in Node).
 import { CHAIN } from './chain.js';
 import { DEEP } from '../../world/zones/deep.layout.js';
+import { K } from '../../world/zones/kursaal.layout.js';
+import { T } from '../../world/zones/town.layout.js';
+import { roomsAt } from '../places.js';
 
 // The open mission of the chain and its current step: { mission, title, step, text, target, hint }
 // (target: { zone, pos } or null; hint: the newest hint { level, text } or null), or null when no
@@ -56,20 +59,92 @@ export function areaOf(zone) {
   return d ? { id: zone, title: 'The drowned city', sub: d.title } : null;
 }
 
+// The named rooms inside an area: a smaller title the first time you walk (or swim) into each one,
+// so a large place reads as many places. Feet positions; the first room that holds you wins, so the
+// small rooms come before the big ones around them. A zone with a map (the Great Hall) names its
+// map's rooms instead.
+const near = (c, r) => (p) => Math.hypot(p.x - c[0], p.z - c[1]) < r;
+const rect = (b, m = 0) => (p) => p.x >= b.x0 - m && p.x <= b.x1 + m && p.z >= b.z0 - m && p.z <= b.z1 + m;
+const A = K.auditorium, ST = K.stage, OP = DEEP.districts.opera;
+const ROOMS = {
+  kursaal: [
+    { id: 'booth', title: 'The projection booth', at: (p) => p.y > 11 && p.z > -94 && p.z < A.z1 },
+    { id: 'upperCircle', title: 'The upper circle', at: (p) => p.y > A.upperCircle - 2 && p.z < A.z1 && p.z > -106.6 },
+    { id: 'boxes', title: 'The boxes', at: (p) => p.y > A.dressCircle - 2 && p.z <= -106.6 && p.z > A.z0 },
+    { id: 'dressCircle', title: 'The dress circle', at: (p) => p.y > A.dressCircle - 2 && p.z < A.z1 && p.z > A.z0 },
+    { id: 'flies', title: 'The fly galleries', at: (p) => p.y > K.flyTower.galleries[0] - 1 && p.z < A.z0 },
+    { id: 'promptCorner', title: 'The prompt corner', sub: 'The stage manager’s desk', at: rect(K.stageManager) },
+    { id: 'wings', title: 'The wings', at: (p) => p.z < A.z0 && Math.abs(p.x) > ST.x1 },
+    { id: 'stage', title: 'The stage', at: (p) => p.z < A.z0 },
+    { id: 'pit', title: 'The orchestra pit', at: (p) => p.y < A.stallsFront - 0.6 && rect(A.pit)(p) },
+    { id: 'stalls', title: 'The stalls', at: (p) => p.z < K.WALL.z1 },
+    { id: 'foyerGallery', title: 'The foyer gallery', at: (p) => p.y > K.foyer.balconyY - 1.5 && rect(K.foyer)(p) },
+    { id: 'foyer', title: 'The foyer', at: rect(K.foyer) },
+    { id: 'vestibule', title: 'The vestibule', at: rect(K.vestibule) },
+  ],
+  town: [
+    { id: 'van', title: 'The company van', at: rect(T.van, 2.5) },
+    { id: 'bandstand', title: 'The bandstand', at: near(T.bandstand.c, T.bandstand.r) },
+    { id: 'buvette', title: 'The buvette', sub: 'Where the spring water was drunk', at: near(T.buvette.c, T.buvette.r) },
+    { id: 'fountain', title: 'The lyre fountain', at: near(T.fountain.c, T.fountain.r + 1) },
+    { id: 'tramStop', title: 'The tram stop', at: rect(T.tramStop.shelter, 1.5) },
+    { id: 'kiosk', title: 'The newspaper kiosk', at: near(T.kiosk.c, 2.5) },
+    { id: 'backRoom', title: 'Bressolier’s back room', at: rect(T.backRoom) },
+    { id: 'pianoShop', title: 'Pianos Bressolier', at: rect(T.pianoShop) },
+    { id: 'cafe', title: 'The café', at: rect(T.cafe) },
+    { id: 'terrace', title: 'The café terrace', at: rect(T.terrace) },
+    { id: 'colonnade', title: 'The colonnade', at: rect(T.colonnade) },
+    { id: 'rueDuParc', title: 'Rue du Parc', at: rect(T.rueDuParc) },
+    { id: 'garage', title: 'The garage', at: rect(T.garage) },
+    { id: 'flat', title: 'The flat over the pâtisserie', at: (p) => p.y > 2.5 && rect(T.patisserie)(p) },
+    { id: 'patisserie', title: 'The pâtisserie', at: rect(T.patisserie) },
+    { id: 'lowCorner', title: 'The sunken corner', at: rect(T.lowCorner) },
+    { id: 'perron', title: 'The Great Hall’s steps', at: rect({ ...T.perron, z0: T.perron.steps.z0 }) },
+  ],
+  'deep.opera': [
+    { id: 'arrival', title: 'The Arrival', sub: 'Under the breach', at: rect(OP.arrival) },
+    { id: 'flats', title: 'The painted flats', at: (p) => rect(OP.street)(p) && p.z >= OP.flats.z0 && p.z <= OP.flats.z1 },
+    { id: 'street', title: 'The Opera Street', at: rect(OP.street) },
+    { id: 'stage', title: 'The sunken stage', at: rect(OP.stage) },
+  ],
+};
+// The named room a point (feet) is in, as { id: 'zone.room', title, sub }, or null.
+export function roomOf(zone, p, map = null) {
+  if (!zone || !p) return null;
+  const list = ROOMS[zone];
+  if (list) {
+    const r = list.find((x) => x.at(p));
+    return r ? { id: zone + '.' + r.id, title: r.title, sub: r.sub } : null;
+  }
+  if (!map || !map.rooms) return null;
+  const id = roomsAt(map, p.x, p.y, p.z)[0];
+  const r = id && map.rooms.find((x) => x.id === id);
+  return r ? { id: zone + '.' + r.id, title: r.name } : null;
+}
+export const ROOM_COUNT = Object.values(ROOMS).reduce((n, l) => n + l.length, 0);
+
 // When to show an area's title: each time you come into another area, unless you left it less than
 // `cool` seconds ago (walking along an edge between two must not flash titles). `first` is true the
-// first time ever, when the picture also dips to dark for a moment.
+// first time ever, when the picture also dips to dark for a moment. A room's title (`room: true`)
+// shows once ever, at least `gap` seconds after the last title, under the area's name.
 export class Arrivals {
-  constructor({ cool = 25 } = {}) { this.cool = cool; this.cur = null; this.left = new Map(); this.seen = new Set(); this.t = 0; }
-  update(dt, zone) {
+  constructor({ cool = 25, gap = 4 } = {}) { this.cool = cool; this.gap = gap; this.cur = null; this.left = new Map(); this.seen = new Set(); this.t = 0; this.shown = -Infinity; }
+  update(dt, zone, pos = null, map = null) {
     this.t += dt;
     const a = areaOf(zone);
-    if (!a || (this.cur && a.id === this.cur.id)) return null;
-    if (this.cur) this.left.set(this.cur.id, this.t);
-    this.cur = a;
-    const back = this.left.get(a.id);
-    if (back !== undefined && this.t - back < this.cool) return null;
-    const first = !this.seen.has(a.id); this.seen.add(a.id);
-    return { ...a, first };
+    if (a && !(this.cur && a.id === this.cur.id)) {
+      if (this.cur) this.left.set(this.cur.id, this.t);
+      this.cur = a;
+      const back = this.left.get(a.id);
+      if (back === undefined || this.t - back >= this.cool) {
+        const first = !this.seen.has(a.id); this.seen.add(a.id); this.shown = this.t;
+        return { ...a, first };
+      }
+    }
+    if (!pos || this.t - this.shown < this.gap) return null;
+    const r = roomOf(zone, pos, map);
+    if (!r || this.seen.has(r.id)) return null;
+    this.seen.add(r.id); this.shown = this.t;
+    return { ...r, sub: r.sub || (a ? a.title : ''), first: false, room: true };
   }
 }

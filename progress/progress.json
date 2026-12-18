@@ -1,6 +1,6 @@
 {
   "about": "Where the build of Hollow Spring stands. One file: the progress page (progress/index.html) and the terminal command (npm run progress) both read it. Update it whenever a task starts or finishes. Hours are building time, a guess: low and high. status is done, doing or todo.",
-  "updated": "2026-12-18T14:41:15Z",
+  "updated": "2026-12-18T15:02:55Z",
   "started": "2026-12-14T08:47:00Z",
   "picture": {
     "file": "hall.webp",
@@ -553,6 +553,10 @@
         },
         {
           "t": "The drowned city's buildings on photographed surfaces (render, stucco, boards, marble, rusty iron, brass, gilt, plush), reusing the town's pictures; film grain finer and strongest in the middle tones",
+          "s": "done"
+        },
+        {
+          "t": "Named rooms: 34 rooms inside the areas get a smaller title the first time you walk in (the stalls, the boxes, the prompt corner, the lyre fountain, the Opera Street...); 59 named places in all",
           "s": "done"
         },
         {

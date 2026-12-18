@@ -135,9 +135,11 @@ export class Hud {
   // { x, y (0..1 from the top left), inView, angle (0 = up, clockwise), dist } or null
   marker(m) { this._mark = m || null; }
 
-  // An area's name (and a smaller line under it); dip: the picture dips to dark under it first
-  place(title, sub = '', dip = false) {
+  // An area's name (and a smaller line under it); dip: the picture dips to dark under it first;
+  // room: a smaller title, for a named room inside the area
+  place(title, sub = '', dip = false, room = false) {
     this.placeTitle.textContent = title; this.placeSub.textContent = sub || '';
+    this.placeEl.classList.toggle('hs-room', !!room);
     this.placeSub.hidden = !sub;
     this._place = { t: 0, hold: 2.8 };
     if (dip) this._dip = { t: 0 };

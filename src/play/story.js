@@ -51,8 +51,9 @@ export class Story {
     if (!playing) return;
     const line = this.nudging ? this.nudge.update(dt, o) : null;
     if (line) { ui.toast('Radio  ' + line, 8); g.events.emit('radio', { id: 'nudge', text: line }); }
-    const a = this.arrivals.update(dt, g.world.current ? g.world.current.name : null);
-    if (a) hud.place(a.title, a.sub || '', a.first);
+    const z = g.world.current;
+    const a = this.arrivals.update(dt, z ? z.name : null, g.player ? g.player.position : null, z && z.map);
+    if (a) hud.place(a.title, a.sub || '', a.first, a.room);
   }
 
   // The marked place on the screen: { x, y } in 0..1 from the top left, whether it is in view, the
